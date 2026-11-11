@@ -20,6 +20,7 @@ function destinosPermitidos(sesion: Sesion): ClaveNav[] {
     ['empleados', puede(sesion, 'modulo:empleados', 'editar')],
     ['programa', puede(sesion, 'modulo:programa')],
     ['calendario', puede(sesion, 'modulo:calendario')],
+    ['jde', puede(sesion, 'modulo:jde')],
     ['reportes', puede(sesion, 'modulo:reportes')],
     ['usuarios', puede(sesion, 'modulo:usuarios')],
     ['roles', puede(sesion, 'modulo:roles')],

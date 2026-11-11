@@ -32,6 +32,15 @@ export const IconoPanel = (p: Props) => (
   </Base>
 )
 
+/** Un cilindro: los datos que llegan de JD Edwards. */
+export const IconoBaseDatos = (p: Props) => (
+  <Base {...p}>
+    <ellipse cx="12" cy="5.5" rx="7.5" ry="2.5" />
+    <path d="M4.5 5.5v6.5c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V5.5" />
+    <path d="M4.5 12v6.5c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V12" />
+  </Base>
+)
+
 export const IconoEntrevistas = (p: Props) => (
   <Base {...p}>
     <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />

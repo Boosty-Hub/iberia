@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import {
   IconoArchivos,
   IconoBandera,
+  IconoBaseDatos,
   IconoCalendario,
   IconoChat,
   IconoEntrevistas,
@@ -36,6 +37,7 @@ export type ClaveNav =
   | 'archivos'
   | 'programa'
   | 'calendario'
+  | 'jde'
   | 'reportes'
   | 'adiestramiento'
   | 'empleados'
@@ -70,6 +72,11 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
     items: [
       { clave: 'calendario', href: '/dashboard/calendario', etiqueta: 'Calendario', Icono: IconoCalendario },
     ],
+  },
+  {
+    // Lo que XSALE trae de JD Edwards, por módulo y en solo lectura (11 de noviembre de 2026).
+    titulo: 'JD Edwards',
+    items: [{ clave: 'jde', href: '/dashboard/jde', etiqueta: 'Datos de XSALE', Icono: IconoBaseDatos }],
   },
   {
     titulo: 'Cursos',

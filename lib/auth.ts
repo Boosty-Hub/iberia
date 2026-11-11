@@ -103,6 +103,7 @@ const PANTALLAS_PANEL: [ruta: string, recurso: string, accion: Accion][] = [
   ['/dashboard/archivos', 'modulo:archivos', 'ver'],
   ['/dashboard/programa', 'modulo:programa', 'ver'],
   ['/dashboard/calendario', 'modulo:calendario', 'ver'],
+  ['/dashboard/jde', 'modulo:jde', 'ver'],
   ['/dashboard/adiestramiento', 'modulo:adiestramiento', 'ver'],
   ['/dashboard/adiestramiento/certificados', 'modulo:certificados', 'ver'],
   ['/dashboard/adiestramiento/recordatorios', 'modulo:recordatorios', 'editar'],

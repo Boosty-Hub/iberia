@@ -1226,6 +1226,39 @@ Actualiza una actividad desde la agenda, recarga y mira, la devuelve a como esta
 producción, y la devuelve también si algo falla—, despliega la línea de tiempo por frente y entera, y
 mide que en un iPhone 14 la página no se desborde, tampoco con un frente abierto.
 
+## Los datos de JD Edwards (`/dashboard/jde`)
+
+Lo que la integración de XSALE trae de JD Edwards, en solo lectura, desde el 11 de noviembre de
+2026. Son las 34 orquestaciones del ejecutable de XSALE
+(`50_PROD_API_Autentificacion_Basica_IBERIA_TODOS_API.exe`, que pide cada tabla al AIS por
+`/jderest/v3/orchestrator/…`), ordenadas en siete módulos: fuerza de venta, producto e inventario,
+precios, catálogos, clientes, cobranza y planificación. Es el insumo del espejo de JD que propone
+la arquitectura (módulo Comercial y Finanzas).
+
+- **El catálogo vive en `lib/jde.ts`**: por tabla, su tabla de JD (F59…), la orquestación, la
+  clave, el campo que hace de nombre, las relaciones y qué campos se filtran por valor, por fecha
+  o por monto. **No guarda ni un dato**: el repositorio no es lugar para datos comerciales.
+- ⚠️ **Varias claves son compuestas y no las que parecen**: cobranza es documento + tipo (`colCode`
+  se repite), planificación es nodo + ruta, catálogo por cliente es catálogo + cliente (`ccuCode` se
+  repite). Comprobado contra la extracción del 11/11.
+- **Fase A: los datos se leen del disco** (`lib/jde-datos.ts`), de la carpeta de `JDE_DATOS_DIR` en
+  `.env.local` —la salida del ejecutable y un JSON por orquestación en `json/`—, fuera del
+  repositorio. Sin la variable, la sección lo dice y no muestra nada; en Netlify no está. **La fase
+  B los lleva a un esquema `jde` en Supabase con RLS** y este archivo pasa a leer de ahí.
+- **Al leer se normaliza**: los códigos llegan rellenos de espacios (`'        21'`) y un mismo
+  código es número en una tabla y texto en otra (`cusCode`), así que todo es texto salvo los montos;
+  las fechas `AAAA/MM/DD` pasan a ISO y los «0»/«1» se leen como sí o no.
+- **Todo filtro vive en la URL**: `q`, `f_<campo>` (valor exacto; cualquier campo, así llegan los
+  enlaces de una relación), `<campo>_desde/_hasta`, `<campo>_min/_max`, `rotas=1`, `orden`, `dir` y
+  `pagina`. Los filtros por valor salen como lista con cuántos registros tiene cada valor —con el
+  nombre si es una relación— y, con más de 300 valores, como campo para escribir el código.
+- **«Referencias rotas»**: un registro que apunta a una ruta o a un cliente que no vino en la
+  extracción. Se marca en ámbar, se cuenta y se filtra. No es un error de la pantalla: ListRoute y
+  ListCustomer traen menos de lo que usan cobranza y precios por cliente.
+- ⚠️ **La extracción del 11/11 es del ambiente de pruebas (DV920 / TESTDTA)** aunque el ejecutable
+  se llame `50_PROD_…`. La pantalla lo avisa leyendo la primera línea de la salida.
+- La casilla es `modulo:jde`, solo «ver».
+
 ## Los documentos para el cliente
 
 Van en `documentos/`, en HTML con la identidad de Iberia, y el PDF sale con
@@ -1265,9 +1298,9 @@ cambia `scripts/generar-guias.mjs` y se regeneran, igual que la marca y las fich
 
 ## El panel (`/dashboard`)
 
-La barra tiene cinco grupos: **Levantamiento** (panel, entrevistas, archivos y «Consumos», que
+La barra tiene seis grupos: **Levantamiento** (panel, entrevistas, archivos y «Consumos», que
 es `/dashboard/programa`), **Fase 2 · New Iberia** (el calendario, desde el 28 de octubre de
-2026), **Cursos** (adiestramiento, el padrón y el curso de Ajito, que abre en otra pestaña),
+2026), **JD Edwards** (los datos de XSALE, desde el 11 de noviembre de 2026), **Cursos** (adiestramiento, el padrón y el curso de Ajito, que abre en otra pestaña),
 **El canal** (los reportes, desde el 6 de noviembre de 2026) y **Administración** (usuarios,
 roles). Cada destino sale solo si la sesión
 tiene su permiso (`destinosPermitidos()` en `app/dashboard/layout.tsx`).

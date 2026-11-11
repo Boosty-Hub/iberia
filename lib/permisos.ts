@@ -108,6 +108,14 @@ export const MODULOS: Recurso[] = [
     detalle: { editar: 'Marcar estado, fecha confirmada y nota' },
   },
   {
+    // Lo que XSALE trae de JD Edwards, en solo lectura (11 de noviembre de 2026).
+    clave: 'modulo:jde',
+    nombre: 'Datos de JD Edwards',
+    grupo: 'panel',
+    acciones: ['ver'],
+    subtitulo: 'Las tablas que trae XSALE, por módulo',
+  },
+  {
     clave: 'modulo:adiestramiento',
     nombre: 'Adiestramiento',
     grupo: 'panel',
