@@ -310,7 +310,7 @@ async function Aprobaciones({ versiones }: { versiones: VersionDoc[] }) {
 async function codigosDocumentos(supabase: Awaited<ReturnType<typeof createClient>>) {
   const m = new Map<string, string>()
   for (let desde = 0; ; desde += 1000) {
-    const { data } = await supabase.schema('sgc').from('documento').select('id, codigo, estado').range(desde, desde + 999)
+    const { data } = await supabase.schema('sgc').from('documento').select('id, codigo, estado').order('id').range(desde, desde + 999)
     for (const d of data ?? []) if (!m.has(d.codigo) || d.estado === 'vigente') m.set(d.codigo, d.id)
     if (!data || data.length < 1000) break
   }

@@ -18,6 +18,7 @@
  * Idempotente: un documento ya dado de alta (mismo código y título) no se duplica; una transcripción ya cargada (mismo
  * archivo de origen) no se repite; si el proceso ya tiene borrador, la caracterización no se pisa.
  */
+import { existsSync } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { createClient } from '@supabase/supabase-js'
@@ -73,8 +74,70 @@ const altaNecesaria = (d) => {
   if (!inv.en_inventario || !inv.id) return true
   return /dar(lo|la)? de alta|separar/i.test(inv.nota_inventario ?? '')
 }
-const acciones = { altas: [], enlaces: [], versiones: [], borradores: [] }
+const acciones = { altas: [], enlaces: [], versiones: [], borradores: [], archivos: 0 }
 const docDeEntrada = new Map() // índice de la entrada → id del documento
+
+// Todas las rutas de origen ya colgadas de algún documento (28-nov-2026): la revisión lista archivos del SGC que el
+// inventario nunca enlazó (2.100 entre 1.1 y 3.1), y sin enlace no se subían ni contaban como pendientes de transcribir.
+const colgadas = new Set()
+for (let i = 0; ; i += 1000) {
+  const { data, error } = await sgc.from('documento').select('archivos').order('id').range(i, i + 999)
+  if (error) throw error
+  for (const r of data) for (const a of r.archivos ?? []) colgadas.add(a)
+  if (data.length < 1000) break
+}
+const raizSgc = path.resolve('Procesos Iberia')
+const existe = (ruta) => existsSync(path.join(raizSgc, ...ruta.split(String.fromCharCode(92))))
+// Le agrega a un documento las rutas de su entrada que no cuelgan de ningún otro y existen en disco.
+async function colgarArchivos(id, d) {
+  if (!id || String(id).startsWith('(')) return
+  const nuevas = [...new Set((d.archivos ?? []).map((a) => a?.ruta).filter((r) => r && !colgadas.has(r) && existe(r)))]
+  if (!nuevas.length) return
+  acciones.archivos += nuevas.length
+  for (const r of nuevas) colgadas.add(r)
+  if (revisar) return
+  const { data: doc } = await sgc.from('documento').select('archivos').eq('id', id).single()
+  const { error } = await sgc.from('documento').update({ archivos: [...(doc?.archivos ?? []), ...nuevas] }).eq('id', id)
+  if (error) throw new Error(`archivos de ${id}: ${error.message}`)
+}
+// Un documento hallado sin código ya dado de alta por otra revisión (mismo título): no se duplica.
+async function altaPorTitulo(titulo) {
+  const { data } = await sgc.from('documento').select('id, titulo').like('codigo', 'S/C-%')
+  return (data ?? []).find((x) => norm(x.titulo) === norm(titulo))?.id ?? null
+}
+// Alta de un documento que la revisión halló aquí pero cuyo proceso principal es de OTRO macroproceso (28-nov-2026: antes
+// se saltaba, y como ese macroproceso ya se había cargado, el documento no se creaba nunca). Código S/C-<macro>-8x.
+let nFuera = 80
+async function altaFuera(d) {
+  const estado = ESTADO(d.estado)
+  const proc = procPorCodigo.get(d.proceso)
+  if (!estado || !proc) return
+  const conCodigo = d.codigo && /^II-[\d-]+$/.test(d.codigo.split(' ')[0])
+  const codigo = conCodigo ? d.codigo.split(' ')[0] : `S/C-${macro}-${++nFuera}`
+  const titulo = d.titulo.trim().slice(0, 300)
+  const { data: ya } = await sgc.from('documento').select('id').eq('codigo', codigo).eq('titulo', titulo).maybeSingle()
+  let id = ya?.id ?? (conCodigo ? null : await altaPorTitulo(titulo))
+  if (!id) {
+    const fila = {
+      codigo, titulo, tipo_yy: tipoYY(d.tipo), estado, version: d.version ?? null, fecha: /^\d{4}-\d{2}-\d{2}$/.test(d.fecha ?? '') ? d.fecha : null,
+      proceso_ref: proc.ref, archivos: [],
+      nota: `${NOTA} (hallado aquí, de ${d.proceso}): ${d.estado_evidencia ?? d.nota ?? ''}`.slice(0, 2000), evidencia_estado: d.estado_evidencia?.slice(0, 1000) ?? null,
+    }
+    acciones.altas.push(fila)
+    if (revisar) return
+    const { data: x, error } = await sgc.from('documento').insert(fila).select('id').single()
+    if (error) throw new Error(`${codigo} ${titulo}: ${error.message}`)
+    id = x.id
+  }
+  await colgarArchivos(id, d)
+  if (revisar) return
+  for (const [cod, rol] of [[d.proceso, 'principal'], ...(d.tambien ?? []).map((c) => [c, 'tambien'])]) {
+    const p = procPorCodigo.get(cod)
+    if (!p) continue
+    const { error } = await sgc.from('documento_proceso').insert({ documento_id: id, proceso_ref: p.ref, rol, estado: 'sugerido', confianza: 'alta', origen: ORIGEN, razon: `${NOTA}.` })
+    if (error && !/duplicate|unique/i.test(error.message)) throw error
+  }
+}
 
 // Un documento que la clasificación automática puso en este macroproceso y la revisión manda a otro: su enlace
 // sugerido aquí se mueve allá (o se descarta si allá ya estaba). Lo confirmado por una persona no se toca.
@@ -98,11 +161,24 @@ async function moverFuera(d) {
     await sgc.from('documento_proceso').update({ estado: 'descartado', origen: ORIGEN, razon }).eq('id', e.id)
     if (e.rol === 'principal' && enDestino?.rol === 'tambien' && enDestino.estado === 'sugerido') await sgc.from('documento_proceso').update({ rol: 'principal', origen: ORIGEN, razon }).eq('id', enDestino.id)
   }
+  // Los «también» que la revisión pide en ESTE macroproceso para un documento de otro (28-nov-2026: antes solo se descartaba).
+  for (const c of (d.tambien ?? []).filter(enMacro)) {
+    const p = procPorCodigo.get(c)
+    if (!p || (ex ?? []).some((x) => x.proceso_ref === p.ref)) continue
+    acciones.enlaces.push({ id, codigo: c, rol: 'tambien' })
+    if (revisar) continue
+    const { error } = await sgc.from('documento_proceso').insert({ documento_id: id, proceso_ref: p.ref, rol: 'tambien', estado: 'sugerido', confianza: 'alta', origen: ORIGEN, razon: `${NOTA}.` })
+    if (error && !/duplicate|unique/i.test(error.message)) throw error
+  }
 }
 
 let n = 0
 for (const [i, d] of documentos.entries()) {
-  if (!enMacro(d.proceso)) { await moverFuera(d); continue }
+  if (!enMacro(d.proceso)) {
+    if (altaNecesaria(d) && !/^nunca/i.test(norm(d.estado))) await altaFuera(d)
+    else await moverFuera(d)
+    continue
+  }
   const estado = ESTADO(d.estado)
   if (!estado) continue // nunca elaborado: va como brecha de la caracterización
   const proc = procPorCodigo.get(d.proceso)
@@ -114,7 +190,8 @@ for (const [i, d] of documentos.entries()) {
     const codigo = conCodigo ? d.codigo.split(' ')[0] : `S/C-${macro}-${String(++n).padStart(2, '0')}`
     const titulo = d.titulo.trim().slice(0, 300)
     const { data: ya } = await sgc.from('documento').select('id').eq('codigo', codigo).eq('titulo', titulo).maybeSingle()
-    if (ya) id = ya.id
+    const otro = ya ? null : conCodigo ? null : await altaPorTitulo(titulo)
+    if (ya || otro) id = ya?.id ?? otro
     else {
       const fila = {
         codigo, titulo, tipo_yy: tipoYY(d.tipo), estado, version: d.version ?? null, fecha: /^\d{4}-\d{2}-\d{2}$/.test(d.fecha ?? '') ? d.fecha : null,
@@ -130,6 +207,7 @@ for (const [i, d] of documentos.entries()) {
     }
   }
   docDeEntrada.set(i, id)
+  await colgarArchivos(id, d)
   // Enlaces: principal en su proceso de 1.1 y «también» donde corresponda.
   const destinos = [{ codigo: d.proceso, rol: 'principal' }, ...(d.tambien ?? []).map((c) => ({ codigo: c, rol: 'tambien' }))]
   for (const t of destinos) {
@@ -301,5 +379,5 @@ for (const c of caract.procesos ?? []) {
   if (error) throw new Error(`${c.codigo}: ${error.message}`)
 }
 
-console.log(JSON.stringify({ altas: acciones.altas.map((a) => `${a.codigo} · ${a.titulo} (${a.estado})`), enlaces: acciones.enlaces.length, versiones: acciones.versiones, borradores: acciones.borradores }, null, 1))
+console.log(JSON.stringify({ altas: acciones.altas.map((a) => `${a.codigo} · ${a.titulo} (${a.estado})`), archivos_colgados: acciones.archivos, enlaces: acciones.enlaces.length, versiones: acciones.versiones, borradores: acciones.borradores }, null, 1))
 console.log(revisar ? 'Revisión: no se escribió nada.' : 'Listo.')

@@ -22,10 +22,10 @@ const docs = [], vs = [], rs = [], as = []
 for (let i = 0; i < ids.length; i += 150) {
   const t = ids.slice(i, i + 150)
   const r = await Promise.all([
-    sgc.from('documento').select('id, codigo, titulo, tipo_yy, archivos').in('id', t),
+    sgc.from('documento').select('id, codigo, titulo, tipo_yy, archivos, datos_sensibles').in('id', t),
     sgc.from('documento_version').select('documento_id, archivo_ruta').in('documento_id', t),
     sgc.from('documento_registro').select('documento_id, archivo_ruta').in('documento_id', t),
-    sgc.from('documento_archivo').select('documento_id, nombre, transcripcion').in('documento_id', t),
+    sgc.from('documento_archivo').select('documento_id, nombre, transcripcion, estado').in('documento_id', t),
   ])
   for (const x of r) if (x.error) throw x.error
   docs.push(...r[0].data); vs.push(...r[1].data); rs.push(...r[2].data); as.push(...r[3].data)
@@ -33,15 +33,19 @@ for (let i = 0; i < ids.length; i += 150) {
 const barra = String.fromCharCode(92)
 const nombre = (r) => r.split(barra).pop().split('/').pop()
 const lista = []
+let nRetenidos = 0
 for (const d of docs) {
   const hechos = new Set([...vs, ...rs].filter((x) => x.documento_id === d.id && x.archivo_ruta).map((x) => nombre(x.archivo_ruta)))
   for (const a of as.filter((x) => x.documento_id === d.id && x.transcripcion?.startsWith('Mismo contenido'))) hechos.add(a.nombre)
+  // Retenidos (perímetro sensible o registro con datos personales/de salud): no se transcriben; se cuentan aparte.
+  const retenidos = new Set(as.filter((x) => x.documento_id === d.id && x.estado === 'retenido').map((x) => x.nombre))
   for (const ruta of d.archivos ?? []) {
     if (hechos.has(nombre(ruta))) continue
+    if (retenidos.has(nombre(ruta)) || (d.datos_sensibles)) { nRetenidos++; continue }
     if (/\.lnk$/i.test(ruta) || /^~\$/.test(nombre(ruta))) continue // accesos directos y archivos de bloqueo de Office (~$…): sin contenido propio
     const txt = 'levantamiento-iso/texto/' + ruta.split(barra).join('/') + '.txt'
     lista.push({ documento_id: d.id, codigo: d.codigo, titulo: d.titulo, tipo_yy: d.tipo_yy, archivo: ruta, texto: existsSync(txt) ? txt : null })
   }
 }
-console.log(`${docs.length} documentos · ${lista.length} archivos sin cuenta de su contenido`)
+console.log(`${docs.length} documentos · ${lista.length} archivos sin cuenta de su contenido · ${nRetenidos} retenidos por datos sensibles`)
 if (opc('--salida')) writeFileSync(opc('--salida'), JSON.stringify(lista, null, 1))

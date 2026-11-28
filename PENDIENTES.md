@@ -34,12 +34,14 @@ entregable 2. El resto no se ha vuelto a revisar desde el 9, y lo que salió el 
 
 ## 🟠 Procesos y documentos vivos (rediseño, desde el 28 de noviembre de 2026)
 
-Rama `procesos/rediseno`, solo en PRUEBAS (migración `20261128100000_documentos_vivos`). Se trabaja **macroproceso por
-macroproceso** y Gabriel aprueba cada uno antes de seguir. Plan, prototipo y revisión en `plataforma/propuestas/` (fuera de git).
+En producción desde el 28-nov lo de 1.1–2.7 de esa mañana (migraciones `20261128100000` a `120000`). Lo que siguió se trabaja en
+PRUEBAS y **pasa a producción todo junto al final** (Gabriel, 28-nov). Plan, prototipo y revisión en `plataforma/propuestas/`
+(fuera de git).
 
 | Qué | De quién | Estado |
 |---|---|---|
-| **Seguir con todos los macroprocesos sin detenerse** (Gabriel, 28-nov). Hechos y verificados: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3. A medias: 2.4 (falta 1 lote), 2.5 y 2.7 (revisión cargada, falta transcripción), 2.6 (todo). Faltan 2.8, 2.9 y 3.1–3.8. **Dónde quedamos y el método paso a paso: `plataforma/propuestas/macros/CONTINUAR.md`** | Equipo Boosty | 🟠 en curso |
+| **Terminar la transcripción y pasar todo a producción.** Al 28-nov (noche): las 20 revisiones (1.1–3.8) cargadas en pruebas; transcritos y verificados 1.1–2.7 y 3.5; 2.8, 2.9 y 3.1 casi; en cola 3.2–3.4 y 3.6–3.8 (~4.000 archivos); al final los ~2.100 archivos sin enlazar de 1.1–2.7 (Gabriel: «los ubicas al final»). **Dónde quedamos, el orden y los comandos: `plataforma/propuestas/macros/CONTINUAR.md`** | Equipo Boosty | 🟠 en curso |
+| Resolver a mano los choques entre revisiones (II-63-40-002, e3f89a8b, enlaces sobrantes de 3.8, las dos altas de II-11-20-001) — lista en `CONTINUAR.md` | Equipo Boosty | Antes del paso a producción |
 | Las 6 preguntas de 1.1 a la Gerencia General (dueño de misión y política, versión 2024 perdida, plan estratégico, Junta Directiva, ISO 9001, dueño de 1.1.4) | Iberia vía Gabriel | 🟠 |
 | Las 12 preguntas del plan por macroproceso (Asesor Jurídico, Olympia, POP, Archivo Central, metrología, repuestos, crédito, maquila, código 81, códigos 21/22, codificación nueva) | Iberia vía Gabriel | 🟠 |
 | Aprobar la lista de macroprocesos propuesta (5 procesos nuevos, 6 que se mueven, 3 duplicados, retiro de II-14) y aplicarla al mapa | Gabriel | 🟠 «Como ya tenemos los 20 macroprocesos» (28-nov); los cambios de procesos se aplican al llegar a cada macroproceso |

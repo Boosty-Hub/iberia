@@ -39,7 +39,7 @@ for (const p of procesos) {
 
 const existentes = new Set()
 for (let desde = 0; ; desde += 1000) {
-  const { data, error } = await sgc.from('documento_proceso').select('documento_id, proceso_ref').range(desde, desde + 999)
+  const { data, error } = await sgc.from('documento_proceso').select('documento_id, proceso_ref').order('id').range(desde, desde + 999)
   if (error) throw error
   for (const x of data) existentes.add(`${x.documento_id}|${x.proceso_ref}`)
   if (data.length < 1000) break

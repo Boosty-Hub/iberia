@@ -52,6 +52,15 @@ console.log(`${altas.length} dados de alta y ${inventario.length} del inventario
 const OFFICE = new Set(['.doc', '.docx', '.rtf', '.xls', '.xlsx', '.ppt', '.pptx'])
 const LIBRE = new Set(['.vsd', '.vsdx', '.pub'])
 const SOFFICE = ['C:/Program Files/LibreOffice/program/soffice.exe', 'C:/Program Files (x86)/LibreOffice/program/soffice.exe'].find((x) => existsSync(x))
+// Archivos que la revisión marcó «solo metadatos» (registros llenos con datos personales o de salud, 28-nov-2026): se
+// retienen —no se suben ni se transcriben— aunque el documento no sea de perímetro sensible.
+const retener = new Set()
+const revision = path.resolve('plataforma/propuestas/macros', macro, 'documentos.json')
+if (existsSync(revision)) {
+  let D = JSON.parse(await readFile(revision, 'utf8'))
+  if (!Array.isArray(D)) D = D.documentos ?? []
+  for (const x of D) for (const a of x.archivos ?? []) if (a?.ruta && /solo metadatos|no transcribir/i.test(a.nota ?? '')) retener.add(a.ruta)
+}
 const tareas = []
 for (const d of docs) {
   for (const [orden, ruta] of (d.archivos ?? []).entries()) {
@@ -64,7 +73,7 @@ for (const d of docs) {
     const t = { d, ruta, orden, huella, ext, tam: bytes.length, src, pdf: path.join(TRABAJO, `${huella.slice(0, 20)}.pdf`) }
     const previo = pdfDeHuella.get(huella)
     if (previo && existsSync(previo) && !existsSync(t.pdf) && !revisar) await copyFile(previo, t.pdf)
-    if (d.datos_sensibles) t.estado = 'retenido'
+    if (d.datos_sensibles || retener.has(ruta)) t.estado = 'retenido'
     else if (existsSync(t.pdf)) t.estado = 'disponible'
     else if (ext === '.pdf') { t.estado = 'disponible'; if (!revisar && !existsSync(t.pdf)) await copyFile(src, t.pdf) }
     else if (OFFICE.has(ext)) t.estado = 'convertir'
@@ -109,6 +118,7 @@ for (const t of tareas) {
   const { error: ei } = await db.schema('sgc').from('documento_archivo').upsert({
     documento_id: t.d.id, nombre: path.basename(t.ruta), formato: t.ext.replace('.', ''), huella: t.huella, tamano_original: t.tam,
     estado: t.estado, pdf_ruta, pdf_tamano, paginas: null, original_ruta: null, orden: t.orden, actualizado_en: new Date().toISOString(),
+    ...(t.estado === 'retenido' ? { transcripcion: 'Retenido: registro con datos personales o de salud; solo metadatos, no se transcribe hasta sanearlo.' } : {}),
   }, { onConflict: 'documento_id,huella' })
   if (ei) console.warn('  fila:', ei.message)
 }

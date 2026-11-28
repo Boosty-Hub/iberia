@@ -89,10 +89,11 @@ export async function leerMapa(supabase: Cliente, opciones: { conDocs?: boolean 
     ),
     opciones.conDocs === false
       ? Promise.resolve([])
-      : todo((a, b) => sgc.from('documento_proceso').select('id, documento_id, proceso_ref, rol, estado, confianza, razon').neq('estado', 'descartado').range(a, b)),
+      // Paginar sin orden fijo repite y salta filas entre páginas (28-nov-2026: 3.5.3 salía «sin documentos» con 3 enlaces).
+      : todo((a, b) => sgc.from('documento_proceso').select('id, documento_id, proceso_ref, rol, estado, confianza, razon').neq('estado', 'descartado').order('id').range(a, b)),
     opciones.conDocs === false
       ? Promise.resolve([])
-      : todo((a, b) => sgc.from('documento').select('id, codigo, titulo, tipo_yy, estado, version, fecha').range(a, b)),
+      : todo((a, b) => sgc.from('documento').select('id, codigo, titulo, tipo_yy, estado, version, fecha').order('id').range(a, b)),
   ])
   const docPorId = new Map(docs.map((d) => [d.id, d]))
   const porRef = new Map<string, ProcesoMapa>()

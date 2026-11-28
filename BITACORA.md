@@ -61,8 +61,30 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 > **Asistente de IA:** las siete fases, las ventanas de 5 horas y «Preguntar a la IA» **en producción desde el 26/11**
 > (sesión 61); Mis archivos, la Guía, la ventana flotante, el widget de soporte y 18 tutoriales con voz, también (sesión 62).
 > Correos por Resend con diseño desde el 27/11 (sesión 63). Falta lo de Iberia: la dirección de retorno nueva en Entra y
-> la prueba de Microsoft 365, y la plantilla de WhatsApp (`PENDIENTES.md`). **Procesos y documentos vivos**: en pruebas,
-> macroproceso por macroproceso (sesión 64).
+> la prueba de Microsoft 365, y la plantilla de WhatsApp (`PENDIENTES.md`). **Procesos y documentos vivos**: 1.1–2.7 en
+> producción desde el 28/11 (mañana); las 20 revisiones cargadas en pruebas y la transcripción en curso, todo a producción
+> junto al final (sesiones 64 y 65; `plataforma/propuestas/macros/CONTINUAR.md`).
+
+---
+
+## 28 de noviembre · Sesión 65 — las 20 revisiones de procesos cargadas, y la transcripción en curso
+
+**Pedidos de Gabriel** (Telegram): seguir con 2.4 y el resto sin detenerse, verificar cada uno en pruebas y **pasar todo a
+producción al final, junto** (no macro por macro); los archivos sin enlazar de 1.1–2.7, **al final**. Paso a paso y estado
+exacto: `plataforma/propuestas/macros/CONTINUAR.md`.
+
+- **Hecho en pruebas**: las revisiones de 2.6, 2.8, 2.9 y 3.1–3.8 (ya están las 20, con caracterización ISO 4.4 propuesta por
+  proceso); transcritos y verificados 2.4, 2.5, 2.6, 2.7 y 3.5; 2.8, 2.9 y 3.1 casi; en cola 3.2–3.4 y 3.6–3.8 (~4.000
+  archivos; solo 3.6 tiene 1.679, sobre todo descripciones de cargo). Producción no se tocó en esta sesión.
+- 🔴 **Encontrado**: las revisiones asignan muchos archivos del SGC que el inventario nunca enlazó (~2.100 en 1.1–2.7, 899
+  solo en 2.4), así que no contaban como pendientes; y el cargador no creaba las altas cuyo principal era de otro macro ni
+  los «también» hacia el macro cargado. Corregido en `cargar-macro.mjs` (sin commit).
+- 🔴 **`leerMapa` paginaba sin orden**: con más de 1.000 enlaces Postgres repetía y saltaba filas, y un proceso salía «sin
+  documentos» (3.5.3). Ahora ordena por id (sin commit, va con el paso a producción). Hay que re-verificar 1.1–2.7.
+- **Datos sensibles**: lo que la revisión marca «solo metadatos» (historias médicas, expedientes llenos) se retiene y no se
+  transcribe (76 en 3.6, 89 en 3.7); en registros de personal y de TI se deja solo nombre y cargo. ⚠️ Un lote de 3.1 copió
+  gastos de viaje con montos por persona antes de la regla: se depura antes de producción.
+- Con 6 agentes a la vez el cupo de 5 horas se agotó una vez a mediodía (se retomó a las 2 p. m.).
 
 ---
 
@@ -424,41 +446,15 @@ Todo, con su dueño, en `PENDIENTES.md`.
 
 ## 3 al 6 de noviembre · Sesión 55 — la app va a revisión, y Apple pregunta
 
-**Lo que salió a producción:**
+Compactada el 28/11; la versión larga: `git show 49ac286:BITACORA.md`. Cómo funciona: `AGENTS.md`.
 
-- **Avisos nativos y enlaces universales** (`7a83549`): migración `dispositivos` aplicada, variables
-  `APNS_*` en Netlify y el archivo de asociación de Apple en línea.
-- **Reportar contenido y bloquear personas** (`a273da4`, `f04f10c`, `17d75f3`): migración
-  `20261106120000_reportes_y_bloqueos` aplicada y pantalla del equipo en `/dashboard/reportes`.
-  `probar:bloqueos` pasó sus 68 comprobaciones contra producción. Cómo funciona, en `AGENTS.md`.
-
-**Apple:**
-
-- La ficha de App Store Connect se llenó por la API, con capturas nuevas y notas para la revisión.
-- **La build 3 se mandó a revisión el 4/11, y el 5/11 Apple la devolvió por la guía 2.1**: pide una
-  grabación de pantalla en un dispositivo físico que muestre el login y cómo se reporta y se bloquea,
-  más el propósito de la app, cómo acceder, los servicios externos y las diferencias regionales.
-  Advierte además sobre la 2.3.3 (una captura del login no sirve) y la 3.2 (apps para una sola
-  organización).
-- **Decidido: pedir distribución no listada después de volver a enviarla**
-  (<https://developer.apple.com/contact/request/unlisted-app/>). Apple exige que la app ya esté
-  enviada.
-- **Dos cuentas de ejemplo en producción para la revisión**, con las fichas `REVISION-APPLE` y
-  `REVISION-APPLE-2`. ⚠️ **Salen en el directorio real** y se borran cuando Apple apruebe. Las
-  credenciales están en la carpeta de secretos, fuera del repositorio.
-
-**Lo que se rompió o se encontró:**
-
-- ⚠️ **Netlify no despliega solo los push del usuario de GitHub `Smarin19`**: quedan «pending review»
-  porque no es miembro del equipo de Netlify. Los builds se lanzaron por la API
-  (`POST /sites/{id}/builds`, rama `main`). Sigue sin resolverse (`PENDIENTES.md`). Es probable que
-  esto explique lo de `e9090f7` el 23/10, pero no se comprobó.
-- ⚠️ **La compuerta de `pre-push` no quedó satisfecha.** El push salió con resultado «invalidated»:
-  primero por una falla de credenciales, y luego porque tres commits iban bajo tres linajes revisados.
-  Cada uno de los tres se revisó y se aprobó por separado.
-
-**Dónde quedamos**: el video, el correo de soporte y el nuevo envío, y después la distribución no
-listada. Todo, con dueño, en `PENDIENTES.md`.
+- **En producción**: avisos nativos y enlaces universales (`7a83549`, migración `dispositivos`, variables `APNS_*`) y
+  reportar y bloquear (`a273da4`…`17d75f3`, migración `20261106120000_reportes_y_bloqueos`; `probar:bloqueos` 68/68).
+- **Apple**: la build 3 fue a revisión el 4/11 y volvió el 5/11 por la guía 2.1 (video en un dispositivo físico con login,
+  reportar y bloquear, propósito y acceso; avisos sobre la 2.3.3 y la 3.2). **Decidido**: pedir distribución no listada
+  después de reenviarla. Dos cuentas de revisión en producción (`REVISION-APPLE` y `-2`) ⚠️ salen en el directorio real.
+- ⚠️ Netlify no despliega solos los push de `Smarin19` («pending review»; se lanzaron por la API). Lo que falta, en
+  `PENDIENTES.md`.
 
 ---
 

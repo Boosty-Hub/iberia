@@ -11,7 +11,7 @@ const db = createClient(process.env.SUPABASE_PRUEBAS_URL, process.env.SUPABASE_P
 const { data: p } = await db.from('proceso').select('ref, codigo_informe').is('escenario_id', null).eq('estado', 'vigente')
 const cod = new Map(p.filter(x => x.codigo_informe === macro || (x.codigo_informe ?? '').startsWith(macro + '.')).map(x => [x.ref, x.codigo_informe]))
 const all = []
-for (let i = 0; ; i += 1000) { const { data } = await db.from('documento_proceso').select('proceso_ref, documento_id, rol, estado').range(i, i + 999); all.push(...data); if (data.length < 1000) break }
+for (let i = 0; ; i += 1000) { const { data } = await db.from('documento_proceso').select('proceso_ref, documento_id, rol, estado').order('id').range(i, i + 999); all.push(...data); if (data.length < 1000) break }
 const en = all.filter(e => cod.has(e.proceso_ref) && e.estado !== 'descartado')
 const ids = [...new Set(en.map(e => e.documento_id))]
 const docs = []
