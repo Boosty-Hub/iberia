@@ -16,6 +16,7 @@ import type { AccionFicha, ResultadoAccionFicha, SeccionFicha, TonoFicha } from 
 import type { EntradaAccionFicha } from '@/lib/plataforma/fichas/acciones'
 import { fechaHora, fechaLarga, numero } from '@/lib/plataforma/formato'
 import { createClient } from '@/lib/supabase/server'
+import { nombrePersona, proponer } from '@/lib/plataforma/cambios'
 import { comoSeLee } from '@/lib/telefono'
 import { estaLista, type Conexion } from '@/lib/whatsapp'
 
@@ -45,15 +46,24 @@ const ESTADO_CURSO: Record<string, { etiqueta: string; tono: TonoFicha }> = {
 
 export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: string): Promise<SeccionFicha[]> {
   if (!veePadron(sesion)) return []
-  const [{ data: p }, { data: accesos }, { data: correcciones }, { data: conexion }, cruces] = await Promise.all([
+  const [{ data: p }, { data: accesos }, { data: correcciones }, { data: conexion }, cruces, { data: areas }, { data: ultima }, { data: egreso }] = await Promise.all([
     supabase.from('padron_estado').select('*').eq('id', id).maybeSingle(),
     // Columnas elegidas a mano: ni la huella ni `mensaje`, que lleva el enlace en claro.
     supabase.from('accesos_estado').select('id, motivo, canal, enviado_en, expira_en, usado_en, ultimo_uso, usos, created_at, vigente').eq('empleado_id', id).order('created_at', { ascending: false }).range(0, 19),
     supabase.from('correcciones_padron').select('id, nombre, area, nombre_padron, cargo_padron, area_padron, created_at, resuelta_en').eq('empleado_id', id).order('created_at', { ascending: false }).range(0, 19),
     supabase.from('ajustes_whatsapp').select('activo, id_numero, plantilla, token').eq('id', true).maybeSingle(),
     cruzarPadron(supabase),
+    supabase.from('areas').select('id, nombre').order('nombre').range(0, 299),
+    supabase.rpc('versiones_empleado', { p_id: id }).limit(1),
+    supabase.from('empleados').select('fecha_egreso').eq('id', id).maybeSingle(),
   ])
   if (!p) return []
+  const ingreso = (ultima ?? [])[0]?.fecha_ingreso ?? null
+  // Cada dato del padrón se corrige por propuesta (`org.editar_persona`): entra cuando otra persona aprueba el lote, y la
+  // versión anterior queda en «Versiones».
+  const ed = (campo: string, control: 'texto' | 'opciones' | 'fecha', valor: string, opciones?: { valor: string; etiqueta: string }[], ayuda?: string) =>
+    p.activo ? { editar: { accion: `padron.editar.${campo}`, control, valor, opciones, conFecha: true, ayuda: ayuda ?? 'Se propone y entra cuando se aprueba el lote; la versión anterior queda en «Versiones».' } } : {}
+  const opc = (r: Record<string, string>) => Object.entries(r).map(([valor, etiqueta]) => ({ valor, etiqueta }))
   const whatsapp = estaLista(conexion as Conexion | null) && Boolean(conexion?.activo)
   const duplicada = cruces.duplicadas.get(id) ?? null
   const propuesta = !p.cuenta_email ? (cruces.propuestas.get(id) ?? null) : null
@@ -75,17 +85,63 @@ export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: str
         tipo: 'datos',
         titulo: 'Lo que dice el padrón de Capital Humano',
         filas: [
-          { etiqueta: 'Ficha', valor: p.ficha ?? 'Cargada a mano (sin número)', mono: Boolean(p.ficha) },
-          { etiqueta: 'Cédula', valor: p.cedula ?? 'No la trae el listado' },
-          { etiqueta: 'Cargo', valor: p.cargo ? legible(p.cargo) : '—' },
-          { etiqueta: 'Área', valor: p.area_nombre ?? 'Sin área asignada' },
-          { etiqueta: 'Nivel', valor: (NIVELES_EMPLEADO as Record<string, string>)[p.nivel ?? ''] ?? p.nivel ?? '—' },
-          { etiqueta: 'Oficio (para el curso)', valor: FAMILIAS_OFICIO[familia] ?? familia },
-          { etiqueta: 'Nómina', valor: p.tipo_nomina === 'diaria' ? 'Diaria' : p.tipo_nomina === 'mensual' ? 'Mensual' : '—' },
-          { etiqueta: 'Sede', valor: p.sede ?? '—' },
-          { etiqueta: 'Teléfono', valor: comoSeLee(p.telefono) ?? p.telefono ?? 'Falta: sin número no hay por dónde mandarle el enlace' },
-          { etiqueta: 'Estado', valor: activa ? 'Activa' : 'Inactiva' },
+          { etiqueta: 'Nombre', valor: p.nombre_completo ?? '—', ...ed('nombre_completo', 'texto', p.nombre_completo ?? '') },
+          { etiqueta: 'Ficha', valor: p.ficha ?? 'Cargada a mano (sin número)', mono: Boolean(p.ficha), ...ed('ficha', 'texto', p.ficha ?? '') },
+          { etiqueta: 'Cédula', valor: p.cedula ?? 'No la trae el listado', ...ed('cedula', 'texto', p.cedula ?? '', undefined, 'Con sus números (V12345678). No queda en el lote que ve quien aprueba.') },
+          { etiqueta: 'Cargo', valor: p.cargo ? legible(p.cargo) : '—', ...ed('cargo', 'texto', p.cargo ?? '', undefined, 'Como lo escribe Capital Humano. La plaza que ocupa se cambia en Organización.') },
+          {
+            etiqueta: 'Área',
+            valor: p.area_nombre ?? 'Sin área asignada',
+            ...ed('area_id', 'opciones', p.area_id ?? '', [{ valor: '', etiqueta: 'Sin área' }, ...(areas ?? []).map((a) => ({ valor: a.id, etiqueta: a.nombre }))]),
+          },
+          { etiqueta: 'Nivel', valor: (NIVELES_EMPLEADO as Record<string, string>)[p.nivel ?? ''] ?? p.nivel ?? '—', ...ed('nivel', 'opciones', p.nivel ?? '', opc(NIVELES_EMPLEADO)) },
+          { etiqueta: 'Oficio (para el curso)', valor: FAMILIAS_OFICIO[familia] ?? familia, ...ed('familia_oficio', 'opciones', familia, opc(FAMILIAS_OFICIO)) },
+          {
+            etiqueta: 'Nómina',
+            valor: p.tipo_nomina === 'diaria' ? 'Diaria' : p.tipo_nomina === 'mensual' ? 'Mensual' : '—',
+            ...ed('tipo_nomina', 'opciones', p.tipo_nomina ?? 'mensual', [
+              { valor: 'mensual', etiqueta: 'Mensual' },
+              { valor: 'diaria', etiqueta: 'Diaria' },
+            ]),
+          },
+          {
+            etiqueta: 'Sede',
+            valor: p.sede ?? '—',
+            ...ed('sede', 'opciones', p.sede ?? '', [
+              { valor: '', etiqueta: 'Sin sede' },
+              { valor: 'caracas', etiqueta: 'Caracas' },
+              { valor: 'cagua', etiqueta: 'Cagua' },
+              { valor: 'campo', etiqueta: 'Campo' },
+            ]),
+          },
+          { etiqueta: 'Teléfono', valor: comoSeLee(p.telefono) ?? p.telefono ?? 'Falta: sin número no hay por dónde mandarle el enlace', ...ed('telefono', 'texto', p.telefono ?? '') },
+          { etiqueta: 'Correo', valor: p.email ?? '—', ...ed('email', 'texto', p.email ?? '') },
+          { etiqueta: 'Ingreso', valor: ingreso ? fechaLarga(ingreso) : '—', ...ed('fecha_ingreso', 'fecha', ingreso ?? '') },
+          { etiqueta: 'Estado', valor: activa ? (egreso?.fecha_egreso ? `Activa · egresa el ${fechaLarga(egreso.fecha_egreso)}` : 'Activa') : egreso?.fecha_egreso ? `Egresó el ${fechaLarga(egreso.fecha_egreso)}` : 'Inactiva' },
         ],
+      },
+      ...(activa && !egreso?.fecha_egreso
+        ? [
+            {
+              tipo: 'acciones' as const,
+              acciones: [
+                {
+                  accion: 'padron.egreso',
+                  etiqueta: 'Dar egreso',
+                  tono: 'peligro' as const,
+                  motivo: 'obligatorio' as const,
+                  rotuloMotivo: 'Motivo del egreso (solo lo ve quien trabaja el padrón)',
+                  conFecha: true,
+                  rotuloFecha: 'Deja de trabajar desde',
+                  confirmar: 'Desde esa fecha deja de ocupar sus plazas (quedan en su trayectoria) y queda inactiva: sin enlace ni directorio. Entra cuando otra persona apruebe el lote.',
+                },
+              ],
+            },
+          ]
+        : []),
+      {
+        tipo: 'texto' as const,
+        texto: 'Los datos del padrón se corrigen aquí por propuesta: entran cuando otra persona aprueba el lote, con la fecha que se elija, y la versión anterior queda en «Versiones».',
       },
       {
         tipo: 'pasos',
@@ -227,8 +283,52 @@ const diaCaracas = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)) : null
 
 /** Las acciones `padron.*` de la ficha de la persona. Cada una pide su permiso otra vez. */
+const CAMPO_EDITABLE: Record<string, string> = {
+  nombre_completo: 'nombre',
+  ficha: 'ficha',
+  cedula: 'cédula',
+  cargo: 'cargo del padrón',
+  area_id: 'área',
+  nivel: 'nivel',
+  familia_oficio: 'oficio',
+  tipo_nomina: 'nómina',
+  sede: 'sede',
+  telefono: 'teléfono',
+  email: 'correo',
+  fecha_ingreso: 'fecha de ingreso',
+}
+// Lo que no se escribe en la descripción del lote (la lee quien aprueba): se dice que cambia, no el valor.
+const SENSIBLE = new Set(['cedula', 'telefono', 'email', 'fecha_ingreso', 'tipo_nomina'])
+
 export async function manejarPadron(sesion: Sesion, id: string, accion: string, e: EntradaAccionFicha): Promise<ResultadoAccionFicha> {
   if (!veePadron(sesion)) return { error: 'Tu rol no trabaja el padrón.' }
+  if (accion.startsWith('padron.editar.')) {
+    const campo = accion.slice('padron.editar.'.length)
+    if (!CAMPO_EDITABLE[campo]) return { error: 'Ese dato del padrón no se edita aquí.' }
+    const supabase = await createClient()
+    const valor = (e.valor ?? '').trim()
+    const nombre = await nombrePersona(supabase, id)
+    return proponer(
+      supabase,
+      'editar_persona',
+      { p_id: id },
+      `${nombre}: ${CAMPO_EDITABLE[campo]} ${SENSIBLE.has(campo) ? '(dato del padrón, actualizado)' : `→ ${valor || '—'}`}`,
+      { parche: { [campo]: valor }, objeto: 'persona', ref: id }
+    )
+  }
+  if (accion === 'padron.egreso') {
+    const motivo = (e.motivo ?? '').trim()
+    if (motivo.length < 3) return { error: 'Escribe el motivo del egreso.' }
+    const supabase = await createClient()
+    const fecha = e.fecha ?? ''
+    return proponer(
+      supabase,
+      'egreso_persona',
+      { p_id: id, p_motivo: motivo, ...(fecha ? { p_fecha: fecha } : {}) },
+      `Egreso de ${await nombrePersona(supabase, id)}${fecha ? ` desde el ${fechaLarga(fecha)} (o la fecha del lote, si es después)` : ''}: termina sus ocupaciones y queda inactiva`,
+      { objeto: 'persona', ref: id }
+    )
+  }
   switch (accion) {
     case 'padron.matricular':
       return matricularFichas([id])

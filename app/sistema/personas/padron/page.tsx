@@ -10,6 +10,7 @@ import type { LoteTabla } from '@/lib/plataforma/tabla'
 import { estaLista, type Conexion } from '@/lib/whatsapp'
 import { BOTON_CABECERA, CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
+import { BotonNuevaPersona } from '@/components/sistema/organizacion/boton-nueva-persona'
 import { acunar, mandarPorWhatsapp, marcarMandados, matricular, yaSeLePaso } from './acciones'
 
 const ESTADO = 'inline-flex h-7 items-center rounded-full bg-[#eef0f3] px-2.5 text-[11.5px] font-semibold text-marca-600'
@@ -86,6 +87,7 @@ export default async function PadronPage({ searchParams }: PageProps<'/sistema/p
             <Link href="/sistema/nucleo/formacion/recordatorios" className={BOTON_CABECERA}>
               El empujón
             </Link>
+            <BotonNuevaPersona sesion={sesion} />
           </>
         }
         descripcion={

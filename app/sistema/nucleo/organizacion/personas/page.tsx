@@ -5,6 +5,7 @@ import { leerContexto } from '@/lib/plataforma/servidor'
 import { TABLA_PERSONAS } from '@/lib/plataforma/tablas-organizacion'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
+import { BotonNuevaPersona } from '@/components/sistema/organizacion/boton-nueva-persona'
 
 export const metadata: Metadata = { title: 'Personas · Organización' }
 
@@ -24,6 +25,7 @@ export default async function PersonasPage({ searchParams }: PageProps<'/sistema
         codigo="NUC-ORG"
         titulo="Organización"
         migas={[{ etiqueta: 'Personas' }]}
+        acciones={<BotonNuevaPersona sesion={sesion} />}
         descripcion={`Las personas que ocupan plazas al ${fechaLarga(ctx.al)}. «Por nombre del cargo» marca lo que la carga casó solo por el texto del cargo: conviene confirmarlo. Los datos personales los lleva Capital Humano en el padrón.`}
       />
       <TablaServidor fuente={TABLA_PERSONAS} sp={sp} sesion={sesion} ctx={ctx} vacio="Nadie con estos filtros a esa fecha." />

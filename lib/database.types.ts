@@ -3146,6 +3146,7 @@ export type Database = {
           objeto_ref: string | null
           orden: number
           parche: Json | null
+          provisional: string | null
         }
         Insert: {
           args?: Json
@@ -3158,6 +3159,7 @@ export type Database = {
           objeto_ref?: string | null
           orden?: never
           parche?: Json | null
+          provisional?: string | null
         }
         Update: {
           args?: Json
@@ -3170,6 +3172,7 @@ export type Database = {
           objeto_ref?: string | null
           orden?: never
           parche?: Json | null
+          provisional?: string | null
         }
         Relationships: [
           {
@@ -3177,6 +3180,29 @@ export type Database = {
             columns: ["escenario_id"]
             isOneToOne: false
             referencedRelation: "escenario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cambio_sensible: {
+        Row: {
+          cambio_id: string
+          datos: Json
+        }
+        Insert: {
+          cambio_id: string
+          datos?: Json
+        }
+        Update: {
+          cambio_id?: string
+          datos?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cambio_sensible_cambio_id_fkey"
+            columns: ["cambio_id"]
+            isOneToOne: true
+            referencedRelation: "cambio"
             referencedColumns: ["id"]
           },
         ]
@@ -3323,6 +3349,62 @@ export type Database = {
             columns: ["escenario_id"]
             isOneToOne: false
             referencedRelation: "escenario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cargo_version: {
+        Row: {
+          activo: boolean
+          cambiado_por: string | null
+          cambio_id: string | null
+          cargo_id: string
+          creado_en: string
+          familia: string | null
+          id: string
+          nivel: number | null
+          nombre: string
+          proposito: string | null
+          reemplazado_por: string | null
+          sinonimos: string[]
+          vigencia: unknown
+        }
+        Insert: {
+          activo: boolean
+          cambiado_por?: string | null
+          cambio_id?: string | null
+          cargo_id: string
+          creado_en?: string
+          familia?: string | null
+          id?: string
+          nivel?: number | null
+          nombre: string
+          proposito?: string | null
+          reemplazado_por?: string | null
+          sinonimos?: string[]
+          vigencia: unknown
+        }
+        Update: {
+          activo?: boolean
+          cambiado_por?: string | null
+          cambio_id?: string | null
+          cargo_id?: string
+          creado_en?: string
+          familia?: string | null
+          id?: string
+          nivel?: number | null
+          nombre?: string
+          proposito?: string | null
+          reemplazado_por?: string | null
+          sinonimos?: string[]
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cargo_version_cargo_id_fkey"
+            columns: ["cargo_id"]
+            isOneToOne: false
+            referencedRelation: "cargo"
             referencedColumns: ["id"]
           },
         ]
@@ -3875,6 +3957,11 @@ export type Database = {
         Args: { p_id: string; p_parche: Json }
         Returns: undefined
       }
+      alta_persona: {
+        Args: { p_datos: Json; p_fecha: string }
+        Returns: string
+      }
+      aplicar_egresos: { Args: never; Returns: number }
       aplicar_requisicion: { Args: { p_req: string }; Returns: undefined }
       aprobar_plan_dotacion: { Args: { p_plan: string }; Returns: undefined }
       asignar_ocupacion: {
@@ -3887,6 +3974,15 @@ export type Database = {
           p_tipo: string
         }
         Returns: string
+      }
+      cambiar_cargo_plaza: {
+        Args: {
+          p_cargo_id: string
+          p_fecha: string
+          p_motivo?: string
+          p_ref: string
+        }
+        Returns: Json
       }
       cancelar_requisicion: {
         Args: { p_motivo?: string; p_req: string }
@@ -3940,6 +4036,17 @@ export type Database = {
           antes: Json
           cambio: string
           despues: Json
+          objeto: string
+          ref: string
+        }[]
+      }
+      comparar_fechas: {
+        Args: { p_a: string; p_b: string }
+        Returns: {
+          antes: Json
+          cambio: string
+          despues: Json
+          nombre: string
           objeto: string
           ref: string
         }[]
@@ -4057,6 +4164,15 @@ export type Database = {
         Args: { p_empleado: string; p_fecha: string; p_req: string }
         Returns: string
       }
+      dar_de_baja_cargo: {
+        Args: {
+          p_fecha: string
+          p_id: string
+          p_motivo: string
+          p_reemplazado_por?: string
+        }
+        Returns: undefined
+      }
       dependencias: {
         Args: { p_cargo: string; p_plaza?: string }
         Returns: Json
@@ -4093,6 +4209,19 @@ export type Database = {
         Args: { p_fecha?: string; p_unidad: string }
         Returns: string
       }
+      dotacion_por_mes: {
+        Args: { p_desde: string; p_hasta?: string }
+        Returns: {
+          al: string
+          aprobada: number
+          mes: string
+          ocupada: number
+          plazas: number
+          por_encima: number
+          unidades: number
+          vacantes: number
+        }[]
+      }
       editar_cargo: {
         Args: { p_campo: string; p_id: string; p_valor: string }
         Returns: undefined
@@ -4114,6 +4243,10 @@ export type Database = {
           p_valor: number
         }
         Returns: string
+      }
+      editar_persona: {
+        Args: { p_fecha: string; p_id: string; p_parche: Json }
+        Returns: undefined
       }
       editar_plaza: {
         Args: {
@@ -4143,6 +4276,10 @@ export type Database = {
           p_tipo: string
         }
         Returns: string
+      }
+      egreso_persona: {
+        Args: { p_fecha: string; p_id: string; p_motivo: string }
+        Returns: number
       }
       ejecutar_cambio: {
         Args: { c: Database["org"]["Tables"]["cambio"]["Row"]; d: string }
@@ -4181,10 +4318,12 @@ export type Database = {
       }
       exigir_editar_vinculos: { Args: never; Returns: undefined }
       exigir_fecha: { Args: { p_fecha: string }; Returns: undefined }
+      exigir_padron: { Args: never; Returns: undefined }
       exigir_permiso: {
         Args: { p_accion: string; p_mensaje: string; p_recurso: string }
         Returns: undefined
       }
+      fecha_del_cambio: { Args: never; Returns: string }
       fijar_costo_referencia: {
         Args: {
           p_bonos_usd: number
@@ -4205,6 +4344,15 @@ export type Database = {
           p_valor: number
         }
         Returns: string
+      }
+      fusionar_cargos: {
+        Args: {
+          p_absorbido: string
+          p_fecha: string
+          p_motivo?: string
+          p_queda: string
+        }
+        Returns: Json
       }
       guardar_lineas_plan: {
         Args: { p_lineas: Json; p_plan: string }
@@ -4342,6 +4490,13 @@ export type Database = {
       retirar_componente_costo: {
         Args: { p_fecha: string; p_id: string }
         Returns: undefined
+      }
+      sensibles_del_lote: {
+        Args: { p_esc: string }
+        Returns: {
+          cambio_id: string
+          datos: Json
+        }[]
       }
       simular_cambios: {
         Args: {
@@ -5397,6 +5552,112 @@ export type Database = {
           },
         ]
       }
+      empleado_version: {
+        Row: {
+          activo: boolean | null
+          aprobado_por: string | null
+          area_id: string | null
+          cambiado_por: string | null
+          cambio_id: string | null
+          campos: string[]
+          cargo: string | null
+          cedula: string | null
+          creado_en: string
+          email: string | null
+          empleado_id: string
+          familia_oficio: string | null
+          fecha_egreso: string | null
+          fecha_ingreso: string | null
+          ficha: string | null
+          id: string
+          motivo_egreso: string | null
+          nivel: string | null
+          nombre_completo: string | null
+          numero: number
+          origen: string
+          sede: string | null
+          telefono: string | null
+          tipo_nomina: string | null
+          vigencia: unknown
+        }
+        Insert: {
+          activo?: boolean | null
+          aprobado_por?: string | null
+          area_id?: string | null
+          cambiado_por?: string | null
+          cambio_id?: string | null
+          campos?: string[]
+          cargo?: string | null
+          cedula?: string | null
+          creado_en?: string
+          email?: string | null
+          empleado_id: string
+          familia_oficio?: string | null
+          fecha_egreso?: string | null
+          fecha_ingreso?: string | null
+          ficha?: string | null
+          id?: string
+          motivo_egreso?: string | null
+          nivel?: string | null
+          nombre_completo?: string | null
+          numero: number
+          origen: string
+          sede?: string | null
+          telefono?: string | null
+          tipo_nomina?: string | null
+          vigencia: unknown
+        }
+        Update: {
+          activo?: boolean | null
+          aprobado_por?: string | null
+          area_id?: string | null
+          cambiado_por?: string | null
+          cambio_id?: string | null
+          campos?: string[]
+          cargo?: string | null
+          cedula?: string | null
+          creado_en?: string
+          email?: string | null
+          empleado_id?: string
+          familia_oficio?: string | null
+          fecha_egreso?: string | null
+          fecha_ingreso?: string | null
+          ficha?: string | null
+          id?: string
+          motivo_egreso?: string | null
+          nivel?: string | null
+          nombre_completo?: string | null
+          numero?: number
+          origen?: string
+          sede?: string | null
+          telefono?: string | null
+          tipo_nomina?: string | null
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "empleado_version_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "empleados"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "empleado_version_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "padron_estado"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "empleado_version_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "recordatorios_pendientes"
+            referencedColumns: ["empleado_id"]
+          },
+        ]
+      }
       empleados: {
         Row: {
           activo: boolean
@@ -5408,10 +5669,12 @@ export type Database = {
           email: string | null
           es_moderador: boolean
           familia_oficio: string
+          fecha_egreso: string | null
           fecha_ingreso: string | null
           ficha: string | null
           foto_url: string | null
           id: string
+          motivo_egreso: string | null
           nivel: string
           nombre_completo: string
           perfil_id: string | null
@@ -5431,10 +5694,12 @@ export type Database = {
           email?: string | null
           es_moderador?: boolean
           familia_oficio?: string
+          fecha_egreso?: string | null
           fecha_ingreso?: string | null
           ficha?: string | null
           foto_url?: string | null
           id?: string
+          motivo_egreso?: string | null
           nivel?: string
           nombre_completo: string
           perfil_id?: string | null
@@ -5454,10 +5719,12 @@ export type Database = {
           email?: string | null
           es_moderador?: boolean
           familia_oficio?: string
+          fecha_egreso?: string | null
           fecha_ingreso?: string | null
           ficha?: string | null
           foto_url?: string | null
           id?: string
+          motivo_egreso?: string | null
           nivel?: string
           nombre_completo?: string
           perfil_id?: string | null
@@ -7415,6 +7682,34 @@ export type Database = {
         }[]
       }
       soy_miembro: { Args: { grupo: string }; Returns: boolean }
+      versiones_empleado: {
+        Args: { p_id: string }
+        Returns: {
+          activo: boolean
+          aprobo: string
+          area: string
+          campos: string[]
+          cargo: string
+          cedula: string
+          desde: string
+          email: string
+          familia_oficio: string
+          fecha_egreso: string
+          fecha_ingreso: string
+          ficha: string
+          hasta: string
+          motivo_egreso: string
+          nivel: string
+          nombre_completo: string
+          numero: number
+          origen: string
+          quien: string
+          sede: string
+          telefono: string
+          tipo_nomina: string
+          vacia: boolean
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

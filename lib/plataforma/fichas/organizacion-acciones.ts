@@ -6,6 +6,7 @@ import type { ResultadoAccionFicha, TipoFicha } from '@/lib/plataforma/ficha-tip
 import { fechaLarga, hoyCaracas } from '@/lib/plataforma/formato'
 import type { EntradaAccionFicha, ManejadorFicha } from '@/lib/plataforma/fichas/acciones'
 import { describirParche, nombreCargo, nombrePersona, nombrePlaza, nombreUnidad, proponer } from '@/lib/plataforma/cambios'
+import { NIVEL_CARGO } from '@/lib/types'
 
 /**
  * Lo que se edita desde las fichas y las tablas de Organización. **Nada entra a la realidad sin aprobación** (24-nov-2026,
@@ -94,50 +95,76 @@ export async function terminarOcupacion(supabase: Cliente, id: string, _fecha: s
 // Cargos: catálogo directo, con auditoría
 // -----------------------------------------------------------------------------
 
+/**
+ * Un campo del cargo, por `org.ajustar_cargo` (29-nov-2026): el cambio deja la versión anterior en `org.cargo_version`
+ * con la fecha del lote, y un nombre que cambia queda entre los anteriores. Los sinónimos se proponen como lo que se
+ * agrega y lo que se quita (se completan con lo que haya al aprobarse: dos cambios no se pisan). Pasar a histórico no
+ * es «inactivo»: es «Dar de baja», que pide motivo y comprueba que no queden plazas.
+ */
 export async function editarCargo(supabase: Cliente, id: string, campo: string, valor: string): Promise<ResultadoAccionFicha> {
   const org = supabase.schema('org')
   const v = valor.trim()
-  let cambio: { nombre?: string; familia?: string | null; nivel?: number | null; sinonimos?: string[]; proposito?: string | null; activo?: boolean }
+  const { data: c } = await org.from('cargo').select('nombre, familia, nivel, sinonimos, proposito, activo').eq('id', id).maybeSingle()
+  if (!c) return { error: 'Ese cargo no existe.' }
+  let parche: Record<string, unknown>
+  let texto: string
   switch (campo) {
     case 'nombre': {
       if (v.length < 3) return { error: 'El nombre del cargo necesita al menos tres letras.' }
       const { data: iguales } = await org.from('cargo').select('id').ilike('nombre', v).neq('id', id)
-      if (iguales?.length) return { error: 'Ya hay otro cargo con ese nombre. Si es el mismo cargo con otro nombre, agrégalo como sinónimo.' }
-      cambio = { nombre: v }
+      if (iguales?.length) return { error: 'Ya hay otro cargo con ese nombre. Si es el mismo cargo, fusiónalos desde la ficha del que sobra.' }
+      parche = { nombre: v }
+      texto = `nombre «${c.nombre}» → «${v}» (el de antes queda entre los anteriores)`
       break
     }
     case 'familia':
-      cambio = { familia: nulo(v) }
+      parche = { familia: nulo(v) }
+      texto = `familia ${c.familia ?? '—'} → ${nulo(v) ?? '—'}`
       break
     case 'nivel': {
-      if (!v) {
-        cambio = { nivel: null }
-        break
-      }
-      const n = Number.parseInt(v, 10)
-      if (!Number.isInteger(n) || n < 0 || n > 30) return { error: 'El nivel es un número entero de 0 a 30.' }
-      cambio = { nivel: n }
+      const n = v ? Number.parseInt(v, 10) : null
+      if (n !== null && (!Number.isInteger(n) || !NIVEL_CARGO[n])) return { error: 'El nivel va del 1 (Gobierno) al 8 (Operativo).' }
+      parche = { nivel: n ?? '' }
+      texto = `nivel ${c.nivel ? `${c.nivel} ${NIVEL_CARGO[c.nivel]}` : '—'} → ${n ? `${n} ${NIVEL_CARGO[n]}` : '—'}`
       break
     }
-    case 'sinonimos':
-      cambio = { sinonimos: [...new Set(v.split(/[\n;]+/).map((s) => s.trim()).filter(Boolean))] }
+    case 'sinonimos': {
+      const nuevos = [...new Set(v.split(/[\n;]+/).map((s) => s.trim()).filter(Boolean))]
+      const antes = c.sinonimos ?? []
+      const agregar = nuevos.filter((s) => !antes.includes(s))
+      const quitar = antes.filter((s) => !nuevos.includes(s))
+      if (!agregar.length && !quitar.length) return { error: 'No hay cambios que guardar.' }
+      parche = { ...(agregar.length ? { sinonimos_agregar: agregar } : {}), ...(quitar.length ? { sinonimos_quitar: quitar } : {}) }
+      texto = `sinónimos${agregar.length ? ` + ${agregar.join(', ')}` : ''}${quitar.length ? ` − ${quitar.join(', ')}` : ''}`
       break
+    }
     case 'proposito':
-      cambio = { proposito: nulo(v) }
+      parche = { proposito: nulo(v) }
+      texto = 'propósito'
       break
     case 'activo':
-      if (!['activo', 'inactivo'].includes(v)) return { error: 'Elige activo o inactivo.' }
-      cambio = { activo: v === 'activo' }
+      if (v === 'inactivo') return { error: 'Para pasarlo a histórico usa «Dar de baja»: pide el motivo y comprueba que no le queden plazas.' }
+      if (c.activo) return { error: 'El cargo ya está activo.' }
+      parche = { activo: true }
+      texto = 'vuelve a estar activo'
       break
     default:
       return { error: 'Ese campo del cargo no se edita.' }
   }
-  const valorBase =
-    campo === 'sinonimos' ? (cambio.sinonimos ?? []).join(';') : campo === 'activo' ? String(cambio.activo) : String(Object.values(cambio)[0] ?? '')
-  const nombre = await nombreCargo(supabase, id)
-  const etiqueta = { nombre: 'nombre', familia: 'familia', nivel: 'nivel', sinonimos: 'sinónimos', proposito: 'propósito', activo: 'estado' }[campo] ?? campo
-  const texto = campo === 'activo' ? (cambio.activo ? 'activo' : 'inactivo') : valorBase || '—'
-  return proponer(supabase, 'editar_cargo', { p_id: id, p_campo: campo, p_valor: valorBase }, `Cargo «${nombre}»: ${etiqueta} → ${texto}`, { objeto: 'cargo', ref: id })
+  return proponer(supabase, 'ajustar_cargo', { p_id: id }, `Cargo «${c.nombre}»: ${texto}`, { parche, objeto: 'cargo', ref: id })
+}
+
+/** Cambiar el cargo de una plaza: la misma plaza (ocupantes, dueño de procesos, dependencias) con otro cargo desde la fecha. */
+export async function cambiarCargoPlaza(supabase: Cliente, ref: string, cargo: string, motivo?: string): Promise<ResultadoAccionFicha> {
+  if (!cargo) return { error: 'Elige el cargo nuevo de la plaza.' }
+  const antes = await nombrePlaza(supabase, ref)
+  return proponer(
+    supabase,
+    'cambiar_cargo_plaza',
+    { p_ref: ref, p_cargo_id: cargo, p_motivo: motivo ?? '' },
+    `Plaza «${antes}»: el cargo pasa a «${await nombreCargo(supabase, cargo)}» (conserva ocupantes, dueño de procesos y vínculos)`,
+    { objeto: 'plaza', ref }
+  )
 }
 
 // -----------------------------------------------------------------------------
@@ -267,6 +294,8 @@ const plaza: ManejadorFicha = async (sesion, ref, accion, e) => {
       return editarPlaza(supabase, ref, fecha, { unidad_ref: v })
     case 'plaza.confirmar':
       return editarPlaza(supabase, ref, fecha, { certeza: 'hecho' })
+    case 'plaza.cargo':
+      return cambiarCargoPlaza(supabase, ref, nulo(v) ?? '', e.motivo)
     case 'plaza.cerrar':
       return proponer(supabase, 'cerrar_plaza', { p_ref: ref, p_motivo: e.motivo ?? '' }, `Cerrar la plaza «${await nombrePlaza(supabase, ref)}»${e.motivo ? `: ${e.motivo}` : ''}`, { objeto: 'plaza', ref })
     case 'ocupacion.terminar':
@@ -288,6 +317,27 @@ const cargo: ManejadorFicha = async (sesion, id, accion, e) => {
     return fijarCostoCargo(supabase, id, fecha, accion === 'cargo.salario' ? { salario: n } : { bonos: n })
   }
   if (!puede(sesion, 'sistema:estructura', 'editar')) return sinPermiso('editar el catálogo de cargos')
+  if (accion === 'cargo.baja') {
+    return proponer(
+      supabase,
+      'dar_de_baja_cargo',
+      { p_id: id, p_motivo: e.motivo ?? '', p_reemplazado_por: null },
+      `Cargo «${await nombreCargo(supabase, id)}» pasa a histórico${e.motivo ? `: ${e.motivo}` : ''}`,
+      { objeto: 'cargo', ref: id }
+    )
+  }
+  if (accion === 'cargo.fusionar') {
+    const queda = nulo(v)
+    if (!queda) return { error: 'Elige el cargo que queda.' }
+    if (queda === id) return { error: 'Elige otro cargo: uno se absorbe en el otro.' }
+    return proponer(
+      supabase,
+      'fusionar_cargos',
+      { p_absorbido: id, p_queda: queda, p_motivo: '' },
+      `Fusionar «${await nombreCargo(supabase, id)}» en «${await nombreCargo(supabase, queda)}»: sus plazas, vínculos, descripciones y rutas pasan al que queda; el absorbido queda histórico`,
+      { objeto: 'cargo', ref: id }
+    )
+  }
   const campo = accion.replace(/^cargo\./, '')
   return editarCargo(supabase, id, campo, v)
 }

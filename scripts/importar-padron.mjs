@@ -1,8 +1,17 @@
 /**
- * Carga el padrón de Capital Humano al módulo de empleados.
+ * Lleva el padrón de Capital Humano al módulo de empleados **como propuesta** (desde el 29-nov-2026).
  *
- *   npm run importar:padron
- *   npm run importar:padron -- --revisar     # dice qué haría, sin escribir
+ *   node --env-file=.env.local scripts/importar-padron.mjs --revisar                       # las diferencias, sin escribir
+ *   node --env-file=.env.local scripts/importar-padron.mjs --como <correo> [--enviar]      # las propone a nombre de esa cuenta
+ *   … --destino produccion --confirmo                                                     # en producción (por defecto, PRUEBAS)
+ *
+ * 🔴 **Ya no pisa el padrón.** Antes escribía directo con la clave de servicio y la versión anterior se perdía. Ahora
+ * compara el listado con lo que hay y cada diferencia es un cambio del pipeline de siempre (`org.proponer_cambio`):
+ * `alta_persona` para quien no está y `editar_persona` con solo los campos que cambian. Van al borrador de la cuenta
+ * de `--como` (que necesita `modulo:empleados` · editar) y entran cuando otra persona aprueba el lote; con `--enviar`
+ * el lote sale a aprobación (rige hoy). Quien está en el padrón y no viene en el listado se lista como posible egreso:
+ * el egreso pide fecha y motivo, así que se da desde la ficha de la persona. Y aunque algo escriba directo en
+ * `empleados`, el trigger `z_empleados_versionar` guarda la versión anterior.
  *
  * Lee el `.xlsx` del bucket de archivos, no de la carpeta de descargas de nadie:
  * el expediente es la fuente. Un `.xlsx` es un ZIP con XML adentro, así que se
@@ -17,26 +26,27 @@
  * puesta manda a alguien al ejercicio equivocado**, así que se deja vacía y se
  * pide. Ver `--sedes` para el reparto que sugieren los centros de costo.
  *
- * Idempotente por ficha: reimportar actualiza, no duplica, y **no pisa lo que se
- * haya editado a mano** en teléfono, correo, cédula ni sede.
+ * Idempotente por ficha: reimportar no duplica (lo que ya cuadra no se propone), y **nunca propone** teléfono, correo,
+ * cédula ni sede: el archivo no los trae y vaciarlos sería pisar lo conseguido a mano.
  */
 
-import { createClient } from '@supabase/supabase-js'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { opciones, proyecto } from './plataforma/estructura/comun.mjs'
 
 const RUTA_STORAGE = 'referencia/listado-de-personal-activo-julio-2026.xlsx'
 
-const admin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SECRET_KEY,
-  { auth: { persistSession: false } }
-)
-
-const revisar = process.argv.includes('--revisar')
-const verSedes = process.argv.includes('--sedes')
+const { opc, produccion, revisar, tiene } = opciones()
+const { admin, sesion, nombre: destino } = proyecto(produccion)
+const verSedes = tiene('--sedes')
+const como = opc('--como')
+if (!revisar && !verSedes && !como) {
+  console.error('\n✖ Di qué hacer: --revisar (solo mirar) o --como <correo> (proponer a nombre de esa cuenta). Ya no se escribe directo.\n')
+  process.exit(1)
+}
+console.log(`Proyecto: ${destino}`)
 
 // --- Leer el .xlsx ------------------------------------------------------------
 
@@ -255,17 +265,26 @@ if (verSedes) {
 
 // --- Escribir -------------------------------------------------------------------
 
-const { data: yaEstan } = await admin
-  .from('empleados')
-  .select('id, ficha, nombre_completo, cedula, telefono, email, sede')
+const yaEstan = []
+for (let i = 0; ; i += 1000) {
+  const { data, error } = await admin
+    .from('empleados')
+    .select('id, ficha, nombre_completo, cargo, area_id, nivel, tipo_nomina, familia_oficio, fecha_ingreso, activo')
+    .range(i, i + 999)
+  if (error) throw new Error(error.message)
+  yaEstan.push(...data)
+  if (data.length < 1000) break
+}
 
-const porFicha = new Map((yaEstan ?? []).filter((e) => e.ficha).map((e) => [e.ficha, e]))
-const porNombreExistente = new Map(
-  (yaEstan ?? []).map((e) => [normalizar(e.nombre_completo), e])
-)
+const porFicha = new Map(yaEstan.filter((e) => e.ficha).map((e) => [e.ficha, e]))
+const porNombreExistente = new Map(yaEstan.map((e) => [normalizar(e.nombre_completo), e]))
 
-let nuevos = 0
-let actualizados = 0
+// Lo que el listado trae y se compara. Teléfono, correo, cédula y sede no: el archivo no los trae.
+const CAMPOS = ['ficha', 'nombre_completo', 'cargo', 'area_id', 'nivel', 'tipo_nomina', 'familia_oficio', 'fecha_ingreso']
+const altas = []
+const ediciones = []
+const reactivar = []
+const vistos = new Set()
 let sinArea = []
 const porFamilia = {}
 const porNivel = {}
@@ -279,12 +298,9 @@ for (const p of gente) {
   const areaId = areaDe(p.departamento, p.direccion)
   if (!areaId) sinArea.push(`${p.departamento} · ${p.direccion}`)
 
-  if (revisar) continue
-
   // Se casa por ficha; y si la ficha no está todavía, por nombre — así las 17
   // fichas de muestra sembradas a mano se enganchan en vez de duplicarse.
   const previo = porFicha.get(p.ficha) ?? porNombreExistente.get(normalizar(p.nombre_completo))
-
   const fila = {
     ficha: p.ficha,
     nombre_completo: p.nombre_completo,
@@ -294,26 +310,71 @@ for (const p of gente) {
     tipo_nomina: p.tipo_nomina,
     familia_oficio: familia,
     fecha_ingreso: p.fecha_ingreso,
-    activo: true,
   }
+  if (!previo) {
+    altas.push(fila)
+    continue
+  }
+  vistos.add(previo.id)
+  if (!previo.activo) reactivar.push(previo)
+  // Solo lo que cambia, y nunca un vacío del archivo sobre un dato que sí está.
+  const parche = {}
+  for (const k of CAMPOS) {
+    const nuevo = fila[k] ?? null
+    if (nuevo === null || nuevo === '') continue
+    if ((previo[k] ?? null) !== nuevo) parche[k] = nuevo
+  }
+  if (Object.keys(parche).length) ediciones.push({ previo, parche })
+}
+const noVienen = yaEstan.filter((e) => e.activo && e.ficha && !vistos.has(e.id))
 
-  if (previo) {
-    // Lo que alguien haya conseguido a mano —teléfono, correo, cédula, sede— no
-    // se pisa con los vacíos del archivo.
-    await admin.from('empleados').update(fila).eq('id', previo.id)
-    actualizados++
-  } else {
-    const { error } = await admin.from('empleados').insert(fila)
-    if (error) {
-      console.error(`\n✖ ficha ${p.ficha} · ${p.nombre_completo}: ${error.message}\n`)
-      process.exit(1)
-    }
-    nuevos++
+console.log(`\n── Padrón · ${gente.length} personas en el listado`)
+console.log(`   ${altas.length} nuevas · ${ediciones.length} con cambios · ${gente.length - altas.length - ediciones.length} iguales`)
+const cuenta = {}
+for (const { parche } of ediciones) for (const k of Object.keys(parche)) cuenta[k] = (cuenta[k] ?? 0) + 1
+if (Object.keys(cuenta).length) console.log(`   Campos que cambian: ${Object.entries(cuenta).map(([k, n]) => `${k} ${n}`).join(' · ')}`)
+if (noVienen.length) console.log(`   ${noVienen.length} activas con ficha que no vienen en el listado (¿egresos? se dan desde su ficha, con fecha y motivo)`)
+if (reactivar.length) console.log(`   ${reactivar.length} vienen en el listado pero están inactivas en el padrón: revísalas a mano`)
+
+if (como && !revisar) {
+  const quien = await sesion(como)
+  const org = quien.c.schema('org')
+  let propuestos = 0
+  for (const f of altas) {
+    const { error } = await org.rpc('proponer_cambio', {
+      p_funcion: 'alta_persona',
+      p_args: { p_datos: f },
+      p_descripcion: `Padrón (listado de Capital Humano): alta de ${f.nombre_completo}${f.ficha ? `, ficha ${f.ficha}` : ''}`,
+      p_parche: null,
+      p_objeto: 'persona',
+      p_objeto_ref: null,
+    })
+    if (error) console.error(`   ✖ alta ${f.ficha} · ${f.nombre_completo}: ${error.message}`)
+    else propuestos++
+  }
+  for (const { previo, parche } of ediciones) {
+    const { error } = await org.rpc('proponer_cambio', {
+      p_funcion: 'editar_persona',
+      p_args: { p_id: previo.id },
+      // La descripción dice qué campos cambian, nunca los valores sensibles (nómina, ingreso).
+      p_descripcion: `Padrón (listado de Capital Humano): ${previo.nombre_completo} · ${Object.keys(parche).join(', ')}`,
+      p_parche: parche,
+      p_objeto: 'persona',
+      p_objeto_ref: previo.id,
+    })
+    if (error) console.error(`   ✖ ${previo.ficha ?? 's/f'} · ${previo.nombre_completo}: ${error.message}`)
+    else propuestos++
+  }
+  console.log(`\n   ${propuestos} cambios propuestos en el borrador de ${como}.`)
+  if (tiene('--enviar') && propuestos) {
+    const { data: lote } = await admin.schema('org').from('escenario').select('id').eq('tipo', 'cambios').eq('estado', 'borrador').eq('creado_por', quien.id).single()
+    const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)
+    const { error } = await org.rpc('enviar_cambios', { p_esc: lote.id, p_vigente_desde: hoy, p_nota: 'Listado de Capital Humano' })
+    console.log(error ? `   ✖ No se pudo enviar: ${error.message}` : '   Enviado a aprobación: entra cuando otra persona lo apruebe.')
+  } else if (propuestos) {
+    console.log('   Envíalo desde «Mis cambios» (o vuelve a correr con --enviar). Otra persona lo aprueba.')
   }
 }
-
-console.log(`\n── Padrón · ${gente.length} personas`)
-console.log(`   ${nuevos} nuevas · ${actualizados} actualizadas`)
 
 console.log('\n── Por nivel')
 for (const [k, n] of Object.entries(porNivel).sort((a, b) => b[1] - a[1]))

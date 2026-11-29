@@ -26,6 +26,7 @@ import { BuscarPersona, Formulario, Plegable } from '@/components/sistema/organi
 import { EncabezadoPagina, Insignia } from '@/components/ui'
 import { puede, requerirPermiso } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
+import { provisionalesDelBorrador } from '@/lib/plataforma/cambios'
 import {
   asignarOcupacion,
   buscarEmpleados,
@@ -430,6 +431,8 @@ export default async function UnidadPage({ params, searchParams }: PageProps<'/s
   const editar = puede(sesion, 'sistema:estructura', 'editar') && fecha === hoy && Boolean(nodo)
   const crear = puede(sesion, 'sistema:estructura', 'crear') && fecha === hoy && Boolean(nodo)
   const asignar = (crear || editar) && Boolean(nodo)
+  // Las plazas que el borrador de quien mira le crea a esta unidad: ya se les asigna gente en el mismo lote.
+  const nuevasAqui = asignar ? (await provisionalesDelBorrador(supabase, sesion.userId)).filter((n) => n.funcion === 'crear_plaza' && n.args.p_unidad_ref === ref) : []
 
   const u = nodo?.unidad
   const titulo = u?.nombre ?? ultima.nombre
@@ -522,6 +525,42 @@ export default async function UnidadPage({ params, searchParams }: PageProps<'/s
             </ul>
           ) : (
             <p className="tarjeta px-4 py-8 text-center text-sm text-marca-500">Esta unidad no tiene plazas propias.</p>
+          )}
+          {nuevasAqui.length > 0 && (
+            <div className="mt-4">
+              <h3 className="mb-2 text-sm font-semibold text-marca-800">
+                Plazas nuevas en tu borrador <span className="font-normal text-marca-500">· {nuevasAqui.length}</span>
+              </h3>
+              <p className="mb-2 text-xs text-marca-500">
+                Todavía no existen: entran con tu lote cuando lo aprueben. Ya puedes asignarles gente en el mismo lote.
+              </p>
+              <ul className="space-y-3">
+                {nuevasAqui.map((n) => (
+                  <li key={n.provisional} className="tarjeta border-dashed p-4">
+                    <p className="text-sm font-semibold text-marca-900">{n.descripcion}</p>
+                    <Plegable titulo="Asignar una persona">
+                      <Formulario accion={asignarOcupacion} boton="Asignar" pendiente="Asignando…">
+                        <input type="hidden" name="plaza_ref" value={n.provisional} />
+                        <input type="hidden" name="unidad_actual" value={ref} />
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="sm:col-span-2">
+                            <BuscarPersona buscar={buscarEmpleados} id={`nv-persona-${n.provisional.slice(0, 8)}`} />
+                          </div>
+                          <Campo id={`nv-tipo-${n.provisional.slice(0, 8)}`} etiqueta="Tipo de ocupación" requerido>
+                            <select id={`nv-tipo-${n.provisional.slice(0, 8)}`} name="tipo" defaultValue="titular" className="campo">
+                              <Opciones lista={catalogos.tipo_ocupacion} />
+                            </select>
+                          </Campo>
+                          <Campo id={`nv-motivo-${n.provisional.slice(0, 8)}`} etiqueta="Motivo (opcional)">
+                            <input id={`nv-motivo-${n.provisional.slice(0, 8)}`} name="motivo" className="campo" placeholder="Ingreso, promoción…" />
+                          </Campo>
+                        </div>
+                      </Formulario>
+                    </Plegable>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 

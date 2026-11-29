@@ -5,7 +5,7 @@ import { puede, requerirPermiso, requerirSesion } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { hoyCaracas, VIGENTE_EN } from '@/components/sistema/organizacion/datos'
 import type { Estado, PersonaEncontrada } from '@/components/sistema/organizacion/formulario'
-import { nombreCargo, nombrePersona, nombrePlaza, nombreUnidad, proponer } from '@/lib/plataforma/cambios'
+import { nombreCargo, nombrePersona, nombrePlaza, nombreUnidad, proponer, proponerConId } from '@/lib/plataforma/cambios'
 import {
   editarPlaza as editarPlazaFicha,
   editarUnidad as editarUnidadFicha,
@@ -215,6 +215,47 @@ export async function terminarOcupacion(_a: Estado, fd: FormData): Promise<Estad
   const supabase = await createClient()
   const r = await terminarOcupacionFicha(supabase, texto(fd, 'id'), hoyCaracas(), texto(fd, 'motivo'))
   refrescar(texto(fd, 'unidad_actual'))
+  return resultado(r)
+}
+
+/**
+ * Alta de una persona en el padrón, por propuesta (`org.alta_persona`; pide `modulo:empleados` · editar). Si se elige
+ * una plaza, en el mismo lote se propone su ocupación con el id provisional de la persona (y la plaza puede ser una
+ * nueva del mismo borrador). Lo sensible (cédula, teléfono, correo, nómina, ingreso) no queda en el lote que ve quien
+ * aprueba: la base lo guarda aparte.
+ */
+export async function crearPersona(_a: Estado, fd: FormData): Promise<Estado> {
+  const sesion = await requerirSesion()
+  if (!puede(sesion, 'modulo:empleados', 'editar')) return { error: 'Tu rol no trabaja el padrón: el alta es de Capital Humano.' }
+  const supabase = await createClient()
+  const nombre = texto(fd, 'nombre_completo')
+  if (nombre.length < 5 || !nombre.includes(' ')) return { error: 'Escribe nombre y apellido de la persona.' }
+  const datos: Record<string, string> = {}
+  for (const k of ['nombre_completo', 'ficha', 'cedula', 'cargo', 'area_id', 'nivel', 'tipo_nomina', 'sede', 'familia_oficio', 'telefono', 'email', 'fecha_ingreso']) {
+    const v = texto(fd, k)
+    if (v) datos[k] = v
+  }
+  const r = await proponerConId(supabase, 'alta_persona', { p_datos: datos }, `Alta de ${nombre}${datos.ficha ? `, ficha ${datos.ficha}` : ''}`, { objeto: 'persona' })
+  if (r.error || !r.provisional) return resultado(r)
+  const plaza = texto(fd, 'plaza_ref')
+  if (plaza) {
+    if (!puede(sesion, 'sistema:estructura', 'crear') && !puede(sesion, 'sistema:estructura', 'editar')) {
+      revalidatePath('/sistema/nucleo/organizacion', 'layout')
+      return { ok: r.ok, aviso: 'La plaza no se le asignó: tu rol no asigna personas a plazas. Pídeselo a Organización cuando se apruebe el alta.' }
+    }
+    const a = await proponer(
+      supabase,
+      'asignar_ocupacion',
+      { p_plaza_ref: plaza, p_empleado_id: r.provisional, p_tipo: texto(fd, 'tipo') || 'titular', p_excede: false, p_motivo: 'Ingreso' },
+      `${nombre} (alta en este lote) entra a la plaza «${await nombrePlaza(supabase, plaza)}»`,
+      { objeto: 'plaza', ref: plaza }
+    )
+    revalidatePath('/sistema/nucleo/organizacion', 'layout')
+    if (a.error) return { ok: r.ok, aviso: `El alta quedó en tu borrador, pero la plaza no: ${a.error}` }
+    return { ok: `${a.ok} El alta y su plaza van juntas en el mismo lote.` }
+  }
+  revalidatePath('/sistema/nucleo/organizacion', 'layout')
+  revalidatePath('/sistema/personas/padron')
   return resultado(r)
 }
 

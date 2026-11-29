@@ -867,7 +867,8 @@ fuente. Descomprime en un temporal y lo borra al salir, que es material bajo NDA
   certificados. Sin cédula no se acuña el enlace, y eso es correcto.
 - **La sede no se deduce.** El archivo no la trae y adivinarla por centro de costo manda a
   alguien al ejercicio equivocado. `--sedes` enseña el reparto crudo, sin cargarlo.
-- **Reimportar no pisa lo conseguido a mano**: teléfono, correo, cédula y sede se respetan.
+- **Reimportar no pisa nada** (desde el 29-nov-2026): las diferencias se proponen al pipeline y la versión anterior queda en
+  `empleado_version` (ver «Organización autogestionable»). Teléfono, correo, cédula y sede nunca se proponen desde el listado.
 
 ⚠️ **Una suite de verificación que corre contra producción no puede escribir.** Pasó:
 `probar:supabase` comprobaba que `matricular_pendientes` existiera llamándola con el curso
@@ -1186,8 +1187,10 @@ procesos. Migraciones `20261124040000_cambios_con_aprobacion.sql` y `20261124050
   publicar). **Enviar y publicar se niegan** (`org.choques_escenario`) si una plaza que cierra tiene gente vigente, o si algo
   que el escenario cambia se editó en la realidad después de su fecha base (publicar lo habría pisado). Al cerrar una unidad
   en el escenario, lo que le reportaba sube al jefe de afuera más cercano (antes quedaba sin jefe).
-- **Límite conocido**: una plaza o unidad nueva no existe hasta que se aprueba, así que no se le asigna gente ni se le cuelgan
-  plazas en el mismo lote. Para eso está el escenario de diseño.
+- **Lo nuevo de un lote se usa en el mismo lote** (desde el 29-nov-2026; antes era un límite): lo que un cambio crea (unidad,
+  plaza, cargo, persona) recibe un id provisional (`org.cambio.provisional`, lo devuelve `proponer_cambio`) que los cambios
+  siguientes usan como si existiera; al simular y al publicar, `ejecutar_cambio` lo traduce al real (`cambios.mapa`). No se
+  quita del borrador lo que otro cambio usa. Ver «Organización autogestionable».
 - Pruebas, contra PRUEBAS y con sesiones reales: `scripts/plataforma/probar-cambios.mjs` (14) y `probar-escenarios.mjs` (5).
 
 ## Organización y personas · cargos ↔ procesos (Fase 0, desde el 29 de noviembre de 2026)
@@ -1218,6 +1221,51 @@ Insumos y hallazgos en `plataforma/_trabajo/estructura/` (fuera de git; los info
   lote) → `cargar-cargo-proceso.mjs` (alta y media como sugeridos, más las propuestas de dueño; resuelve con el catálogo
   APROBADO) → `separar-descripciones.mjs` (necesita aprobados los cargos históricos). `probar-cargo-proceso.mjs`: 32 comprobaciones
   con sesiones reales.
+
+## Organización autogestionable (desde el 29 de noviembre de 2026)
+
+Pedido de Gabriel: crear, reducir, fusionar y modificar cargos, plazas y personas desde la plataforma, y que todo quede como
+versión anterior. Migración `20261129140000_organizacion_autogestionable.sql`. Todo entra por el pipeline de siempre
+(`org.proponer_cambio` → aprobación por casilla → `org.publicar_cambios`, el autor no se aprueba) con la fecha del lote, que la
+base deja a mano en `cambios.fecha` (`org.fecha_del_cambio()`).
+
+- **Cambiar el cargo de una plaza** (`cambiar_cargo_plaza`; en la ficha de plaza, el dato «Cargo»): versión nueva de la misma
+  plaza (mismo `ref`), así que conserva ocupantes, dueño de procesos y dependencias. Lo que el cargo viejo hacía en los procesos
+  y toca a esa plaza pasa al nuevo (`privado.pasar_vinculos`: cierra el vínculo viejo con fecha y abre uno igual); los del cargo
+  sin plaza se cierran solo si el cargo se queda sin plazas.
+- **Cargos con historia**: `org.cargo_version` (vigencia daterange, como unidad y plaza) la escribe el trigger `z_cargo_versionar`
+  en cada alta o cambio de nombre, familia, nivel, sinónimos, propósito o estado; un nombre que cambia entra solo a
+  `nombres_anteriores`. **`org.estructura_al` nombra el cargo como se llamaba en la fecha.** Ficha de cargo: los campos van por
+  `ajustar_cargo` (nivel 1–8 con `NIVEL_CARGO`), pestaña «Versiones», «Dar de baja (histórico)» (`dar_de_baja_cargo`: falla si
+  le quedan plazas vigentes, firma en una ruta activa o es dueño de un proceso) y «Fusionar en» (`fusionar_cargos`: plazas,
+  vínculos, descripciones —si el que queda ya tiene una viva, la del absorbido queda retirada colgada de él— y rutas pasan al
+  que queda; el absorbido queda histórico con `reemplazado_por`, y su nombre y sinónimos se suman al que queda).
+  ⚠️ El catálogo (`org.cargo`) muestra lo último aprobado aunque el lote rija en el futuro; la fecha vive en `cargo_version`.
+- **Personas desde la plataforma** (`modulo:empleados` · editar para proponer): `alta_persona` («+ Nueva persona» en
+  Organización › Personas y en el Padrón, con su plaza en el mismo lote —también una plaza nueva del borrador—),
+  `editar_persona` (los datos de la pestaña Padrón de la ficha, con «Editar») y `egreso_persona` («Dar egreso»: con fecha y
+  motivo; cierra sus ocupaciones y la deja inactiva —sin enlace ni directorio—; con fecha futura sigue activa hasta ese día y la
+  apaga `org.aplicar_egresos()`, programado con pg_cron si existe). Columnas nuevas `empleados.fecha_egreso` (del directorio) y
+  `motivo_egreso` (sin privilegio de columna).
+  - **`public.empleado_version`** guarda cada versión de la persona (qué campos cambiaron, desde/hasta, origen, cambio, quién
+    propuso y quién aprobó). La escribe el trigger `z_empleados_versionar` en **cualquier** escritura, también la clave de
+    servicio. Lo sensible (cédula, teléfono, correo, ingreso, nómina, motivo del egreso) no tiene privilegio de columna: se lee
+    por `public.versiones_empleado(id)`, que lo da solo al equipo editor y a `modulo:empleados` · editar.
+  - 🔴 **En el lote, lo sensible viaja aparte**: `proponer_cambio` lo saca de `args`/`parche` a `org.cambio_sensible` (sin acceso
+    para sesiones) y `ejecutar_cambio` lo devuelve al ejecutar. La descripción del cambio dice qué campo cambia, nunca el valor;
+    quien aprueba con la casilla del padrón lo ve con `org.sensibles_del_lote(lote)`.
+  - El trigger de columnas de `empleados` deja pasar lo que viene del pipeline (`empleados.por_propuesta`).
+  - `scripts/importar-padron.mjs` **ya no escribe**: `--revisar` muestra las diferencias; `--como <correo> [--enviar]` las
+    propone (altas y solo los campos que cambian; nunca teléfono, correo, cédula ni sede). Pruebas por defecto; producción con
+    `--destino produccion --confirmo`. Quien no viene en el listado sale como posible egreso (se da desde su ficha).
+- **Ver el tiempo** (Organización › Historial, arriba de la auditoría): «Comparar fechas» (`org.comparar_fechas(a, b)`: unidades,
+  plazas —alta, baja, cargo, unidad, dotación, a quién reporta—, personas que entran o salen de plazas y cargos), con las métricas
+  `dotacion_aprobada`/`dotacion_ocupada` a cada fecha, y la dotación al cierre de cada mes (`org.dotacion_por_mes`, hasta 36
+  meses). Las dos corren como su dueña con la puerta `sistema:estructura` · ver (para nombrar también a quien ya egresó).
+- `node --env-file=.env.local scripts/plataforma/estructura/probar-autogestion.mjs`: 42 comprobaciones con sesiones reales en
+  cuatro lotes (provisionales, cambio de cargo de una plaza dueña, versiones, baja que choca, fusión, alta/edición/egreso,
+  privacidad) y deja todo como estaba. ⚠️ Escoge cargos reales: si un cargo se queda sin plazas en la prueba, una baja suya
+  pasa (pasó en la primera corrida y hubo que reparar pruebas a mano).
 
 ## Los tutoriales (desde el 24 de noviembre de 2026)
 

@@ -84,6 +84,26 @@ como documento vivo. Cargado en pruebas: catálogo aprobado (110 ajustes, 1 carg
 | Descripciones: 66 transcripciones por validar (se envían por «Documento del SGC»: dueño de 3.6.11 y Calidad; ¿debería firmar también el jefe del cargo?) y 36 cargos con plaza sin ninguna descripción (Director de Operaciones, Gerente de Distribución, casi todos los de 2024-2026) | Iberia (Capital Humano) vía Gabriel | Pendiente |
 | La familia funcional del catálogo propuesto (hoy `familia` repite el nivel) no se cargó: decidir si es columna nueva | Gabriel | Pendiente |
 
+### Organización autogestionable (29-nov-2026, misma rama, solo PRUEBAS)
+
+✅ Migración `20261129140000_organizacion_autogestionable.sql` en pruebas: cambiar el cargo de una plaza, cargos con versiones
+(baja a histórico y fusión), alta/edición/egreso de personas con `empleado_version`, referencia provisional en el lote y
+«Comparar fechas» + dotación por mes en Organización › Historial. `probar-autogestion.mjs` 42/42; `probar-cambios` 14/14,
+`probar-escenarios` y `probar-cargo-proceso` sin fallos. Cómo funciona, en `AGENTS.md` («Organización autogestionable»).
+
+| Qué | De quién | Estado |
+|---|---|---|
+| **OK para producción**: la migración `20261129140000` (después de las tres de la Fase 0) y regenerar `lib/database.types.ts`. Siembra la versión 1 de cada cargo y de cada persona «desde la carga inicial» | Gabriel; Equipo Boosty | Pendiente |
+| `importar-padron.mjs` ya no escribe: se probó solo la sintaxis y el «Di qué hacer»; en pruebas no está el `.xlsx` del listado (`referencia/listado-de-personal-activo-julio-2026.xlsx` en el bucket `archivos`). Correr `--revisar` contra pruebas cuando se suba allá, y en producción `--revisar` primero (solo lee) | Equipo Boosty | Pendiente |
+| El egreso apaga la ficha (sin enlace ni directorio) pero no la **cuenta** (`profiles.activo`) ni la sesión abierta en su teléfono: decidir si el egreso también desactiva la cuenta | Gabriel | Pendiente |
+| Egresos con fecha futura: `org.aplicar_egresos()` los apaga el día que toca, programado con pg_cron **solo si la extensión existe** (en pruebas no está). En producción, revisar que quedó el trabajo `aplicar-egresos` o montarlo | Equipo Boosty | Pendiente |
+| Reingreso: una persona con egreso no se reactiva desde la plataforma (el alta de alguien que ya estuvo choca con su ficha o cédula). Falta `reingreso_persona` | Equipo Boosty | Pendiente |
+| Un lote con fecha futura: plazas, unidades y ocupaciones rigen desde esa fecha, pero el catálogo de cargos y la ficha de la persona muestran el cambio desde que se aprueba (la fecha vive en `cargo_version` / `empleado_version`). Si molesta, aplicar lo programado con un reloj | Gabriel | Para decidir |
+| La pantalla del lote (`/sistema/cambios/[id]`) no muestra los datos sensibles de un alta o edición de persona a quien aprueba con la casilla del padrón: `org.sensibles_del_lote` ya existe | Equipo Boosty | Pendiente |
+| Fusionar desde la ficha no pide motivo (el campo de opciones no lo trae) y la baja no ofrece «reemplazado por»; las dos funciones lo aceptan | Equipo Boosty | Pendiente |
+| Regrabar los tutoriales de Organización que cambian (Historial, ficha de cargo y de plaza, Personas) y del Padrón | Equipo Boosty | Pendiente |
+| El módulo unificado de Organización y personas (estas pantallas viven hoy en Organización y en el Padrón) | Equipo Boosty | Siguiente fase |
+
 ---
 
 ## 🔴 Lo que bloquea desde el 23 de octubre

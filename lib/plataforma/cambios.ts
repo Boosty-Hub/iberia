@@ -19,6 +19,7 @@ export type FuncionCambio =
   | 'crear_plaza'
   | 'editar_plaza'
   | 'cerrar_plaza'
+  | 'cambiar_cargo_plaza'
   | 'asignar_ocupacion'
   | 'mover_ocupacion'
   | 'terminar_ocupacion'
@@ -26,6 +27,11 @@ export type FuncionCambio =
   | 'editar_cargo'
   | 'ajustar_cargo'
   | 'crear_cargo_historico'
+  | 'dar_de_baja_cargo'
+  | 'fusionar_cargos'
+  | 'alta_persona'
+  | 'editar_persona'
+  | 'egreso_persona'
   | 'crear_vinculo_proceso'
   | 'confirmar_vinculo_proceso'
   | 'confirmar_vinculos_proceso'
@@ -69,11 +75,72 @@ export async function nombreUnidad(supabase: Cliente, ref: string | null | undef
   return data?.nombre ?? 'una unidad'
 }
 
+/**
+ * Lo que el borrador de quien mira va a crear (unidades, plazas, cargos, personas): su id provisional, que otros cambios
+ * del mismo lote pueden usar como si ya existiera (`org.cambio.provisional`; al aprobarse, la base lo traduce al real).
+ */
+export type Provisional = { provisional: string; funcion: string; descripcion: string; args: Record<string, unknown> }
+
+export async function provisionalesDelBorrador(supabase: Cliente, usuario: string): Promise<Provisional[]> {
+  const org = supabase.schema('org')
+  const { data: e } = await org.from('escenario').select('id').eq('tipo', 'cambios').eq('estado', 'borrador').eq('creado_por', usuario).maybeSingle()
+  if (!e) return []
+  const { data } = await org.from('cambio').select('provisional, funcion, descripcion, args').eq('escenario_id', e.id).not('provisional', 'is', null).order('orden').range(0, 199)
+  return (data ?? []).map((c) => ({ provisional: c.provisional as string, funcion: c.funcion, descripcion: c.descripcion, args: (c.args ?? {}) as Record<string, unknown> }))
+}
+
+/** Como `proponer`, y además el id provisional de lo que el cambio crea (para usarlo en el siguiente del mismo lote). */
+export async function proponerConId(
+  supabase: Cliente,
+  funcion: FuncionCambio,
+  args: Record<string, unknown>,
+  descripcion: string,
+  extra: { parche?: Record<string, unknown>; objeto?: string; ref?: string | null } = {}
+): Promise<ResultadoAccionFicha & { provisional?: string | null }> {
+  const { data, error } = await supabase.schema('org').rpc('proponer_cambio', {
+    p_funcion: funcion,
+    p_args: args as never,
+    p_descripcion: descripcion,
+    p_parche: (extra.parche ?? null) as never,
+    p_objeto: extra.objeto ?? undefined,
+    p_objeto_ref: extra.ref ?? undefined,
+  })
+  if (error) return { error: mensajeDeError(error) }
+  const d = data as { cambios?: number; provisional?: string | null } | null
+  return { ok: `${AVISO_PROPUESTO} (${d?.cambios ?? 1} en tu borrador). Entra a la realidad cuando lo aprueben: envíalo desde «Mis cambios».`, provisional: d?.provisional ?? null }
+}
+
+/**
+ * Las plazas a las que se puede asignar a alguien hoy: las vigentes con vacante y las plazas nuevas del borrador de
+ * quien mira (por su id provisional: entran a la realidad con el mismo lote).
+ */
+export async function plazasParaAsignar(supabase: Cliente, usuario: string): Promise<{ valor: string; etiqueta: string }[]> {
+  const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)
+  const [{ data }, nuevas] = await Promise.all([
+    supabase.schema('ui').rpc('plazas', { p_al: hoy }).select('ref, cargo, unidad, vacantes').gt('vacantes', 0).order('unidad').range(0, 499),
+    provisionalesDelBorrador(supabase, usuario),
+  ])
+  return [
+    ...nuevas
+      .filter((n) => n.funcion === 'crear_plaza')
+      .map((n) => ({ valor: n.provisional, etiqueta: `${n.descripcion.replace(/^Plaza nueva de /, '')} · nueva, en tu borrador` })),
+    ...(data ?? []).map((p) => ({ valor: p.ref as string, etiqueta: `${p.cargo ?? 'Plaza'} · ${p.unidad ?? ''} (${p.vacantes} vacante${p.vacantes === 1 ? '' : 's'})` })),
+  ]
+}
+
+async function provisional(supabase: Cliente, ref: string): Promise<string | null> {
+  const { data } = await supabase.schema('org').from('cambio').select('descripcion').eq('provisional', ref).limit(1).maybeSingle()
+  return data?.descripcion ?? null
+}
+
 export async function nombrePlaza(supabase: Cliente, ref: string | null | undefined): Promise<string> {
   if (!ref) return 'nadie'
   const org = supabase.schema('org')
   const { data: p } = await org.from('plaza').select('cargo_id, unidad_ref').eq('ref', ref).is('escenario_id', null).order('vigencia', { ascending: false }).limit(1).maybeSingle()
-  if (!p) return 'una plaza'
+  if (!p) {
+    const d = await provisional(supabase, ref)
+    return d ? `${d.replace(/^Plaza nueva de /, '')} (nueva, en este lote)` : 'una plaza'
+  }
   const [{ data: c }, u] = await Promise.all([org.from('cargo').select('nombre').eq('id', p.cargo_id).maybeSingle(), nombreUnidad(supabase, p.unidad_ref)])
   return `${c?.nombre ?? 'Plaza'} · ${u}`
 }
@@ -87,7 +154,9 @@ export async function nombreCargo(supabase: Cliente, id: string | null | undefin
 export async function nombrePersona(supabase: Cliente, empleado: string | null | undefined): Promise<string> {
   if (!empleado) return 'una persona'
   const { data } = await supabase.from('empleados').select('nombre_completo').eq('id', empleado).maybeSingle()
-  return data?.nombre_completo ?? 'una persona'
+  if (data) return data.nombre_completo
+  const d = await provisional(supabase, empleado)
+  return d ? `${d.replace(/^Alta de /, '')} (alta en este lote)` : 'una persona'
 }
 
 const ETIQUETA: Record<string, string> = {

@@ -13,7 +13,8 @@ import type { Row } from '@/lib/types'
 export const COLUMNAS_EMPLEADO =
   'id, ficha, nombre_completo, cargo, area_id, sede, nivel, familia_oficio, foto_url, activo, perfil_id, puede_publicar, es_moderador, created_at, updated_at' as const
 
-export type Empleado = Omit<Row<'empleados'>, 'cedula' | 'telefono' | 'email' | 'fecha_ingreso' | 'tipo_nomina' | 'busqueda'>
+// El egreso (29-nov-2026) tampoco viaja aquí: su fecha se pide aparte donde hace falta y el motivo no sale por la API.
+export type Empleado = Omit<Row<'empleados'>, 'cedula' | 'telefono' | 'email' | 'fecha_ingreso' | 'tipo_nomina' | 'busqueda' | 'fecha_egreso' | 'motivo_egreso'>
 
 export type EmpleadoConArea = Empleado & {
   areas: { id: string; nombre: string } | null
