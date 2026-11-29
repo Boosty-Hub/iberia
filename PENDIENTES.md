@@ -40,8 +40,8 @@ externas aparte. Plan y revisión en `plataforma/propuestas/` (fuera de git).
 
 | Qué | De quién | Estado |
 |---|---|---|
-| **Estructura y personas**: revisar el rediseño (`rediseno-estructura-personas.html`) y decidir si el vínculo organigrama–proceso es por caja o por área; mientras, organigramas y descripciones de cargo siguen en sus procesos | Gabriel | 🟠 |
-| Separar los cargos distintos guardados como «versiones» de un documento (en Compras, 6 versiones son 5 cargos) antes de aprobar nada | Equipo Boosty | 🟠 |
+| **Estructura y personas**: revisar el rediseño (`rediseno-estructura-personas.html`) y decidir si el vínculo organigrama–proceso es por caja o por área; mientras, organigramas y descripciones de cargo siguen en sus procesos | Gabriel | 🟠 En pruebas va **por cargo** (la caja se resuelve al leer; el dueño, por plaza): ver «Organización y personas · Fase 0» |
+| Separar los cargos distintos guardados como «versiones» de un documento (en Compras, 6 versiones son 5 cargos) antes de aprobar nada | Equipo Boosty | 🟠 Las descripciones de cargo, hechas en pruebas (`separar-descripciones.mjs`); falta producción |
 | Guías y publicaciones de terceros transcritas antes de la regla «solo origen»: ¿se les quita el texto? (las normas externas se quedan, ya decidido) | Gabriel | Pendiente |
 | 12 archivos sin subir por tamaño y 188 sin vista previa (quedan con su editable) | Equipo Boosty | Pendiente |
 | 🔴 **Cambiar las claves de ISODocument** (30 personas): la hoja estuvo publicada desde el 24-nov; hoy solo la ven los administradores. Lo mismo con las claves visibles en los originales de usuarios y dominio de TI | Iberia (TI) vía Gabriel | 🔴 |
@@ -58,6 +58,31 @@ externas aparte. Plan y revisión en `plataforma/propuestas/` (fuera de git).
 | Aprobar la lista de macroprocesos propuesta (5 procesos nuevos, 6 que se mueven, 3 duplicados, retiro de II-14) y aplicarla al mapa | Gabriel | 🟠 «Como ya tenemos los 20 macroprocesos» (28-nov); los cambios de procesos se aplican al llegar a cada macroproceso |
 | Probar de punta a punta la firma del flujo «Documento del SGC» (dueño → Calidad) con dos cuentas y la publicación de la versión | Equipo Boosty | Pendiente: `probar-documentos-vivos.mjs` llega hasta la solicitud |
 | Atar «Gestión de la Calidad» a un cargo (hoy: casilla «Aprobar cambios») y «Dueño del proceso» a la plaza dueña (hoy: jefe de la unidad dueña) | Equipo Boosty con Iberia | Pendiente |
+
+---
+
+## 🟠 Organización y personas · Fase 0 (desde el 29 de noviembre de 2026)
+
+✅ **En PRUEBAS, rama `organizacion-personas/fase-0` (sin push)**: `org.cargo_proceso` con RLS y escritura solo por propuesta, el dueño
+único que cuadra con `dueno_plaza_ref`, el catálogo con nivel, nombres anteriores y cargos históricos, y la descripción de cada cargo
+como documento vivo. Cargado en pruebas: catálogo aprobado (110 ajustes, 1 cargo nuevo, 30 históricos), 2.709 vínculos sugeridos +
+72 dueños confirmados, 227 versiones de descripciones en 96 documentos. `probar-cargo-proceso.mjs` 32/32. Cómo funciona, en
+`AGENTS.md`; los informes de cada carga, en `plataforma/_trabajo/estructura/informes/`.
+
+| Qué | De quién | Estado |
+|---|---|---|
+| **OK para producción** y pasarlo en orden: las 3 migraciones (`20261129110000`–`130000`) → `proponer-catalogo.mjs --destino produccion --confirmo --como <correo> --enviar` y que otra persona apruebe el lote → `cargar-cargo-proceso.mjs --destino produccion --confirmo` → `separar-descripciones.mjs --destino produccion --confirmo` → regenerar `lib/database.types.ts` | Gabriel; Equipo Boosty | Pendiente |
+| Antes de aprobar el lote del catálogo en producción, revisar los sinónimos que trae (p. ej. «Gerente de Gestión de la Calidad» → Gerente de Calidad y Desarrollo) y los 11 nombres anteriores: al aprobarse, el cargador enlaza con ellos. Quedaron fuera 8 (de una palabra, o «Auxiliar de Oficina», que es de dos cargos) | Iberia (Capital Humano) vía Gabriel | Pendiente |
+| Las 22 acciones del catálogo que no son de catálogo: fusiones (Comprador, Analista de Almacén de Repuestos, Coordinador de Servicios Generales), plazas por crear, dependencias y dotación por corregir, Director/Sub Director, plantilla propia o de terceros | Iberia (Capital Humano) vía Gabriel | Pendiente · lista en `informes/catalogo-*.md` |
+| 127 nombres de cargo sin enlazar: ¿cargo nuevo, sinónimo o nombre viejo? Los que más pesan: Gerente de Aseguramiento de la Calidad (333 menciones), Director de Calidad y Logística (127), Representante de la Dirección, Mecánico. Aprobado el sinónimo, el cargador los enlaza al volver a correrlo | Iberia (Capital Humano) vía Gabriel | Pendiente · `informes/cargo-proceso-sin-resolver-*.csv` |
+| Cargos históricos con menciones en procesos (Jefe de Distribución 128, Asistente de Comercialización 76, Vigilante, Analista de Tesorería…): no reciben vínculos; decidir qué cargo hace hoy ese trabajo (`reemplazado_por`) | Iberia (Capital Humano) vía Gabriel | Pendiente |
+| Revisar los dueños: 151 sugeridos (132 propuestas, 78 de confianza baja, una por una), 15 procesos con más de un candidato (Tesorería, Reclutamiento, Recepción de insumos, SGC…) y 19 dueños actuales que las firmas contradicen (2.4.2 Laboratorio) | Iberia vía Gabriel | Pendiente · en el informe |
+| 561 menciones de 82 documentos de perímetro o con datos sensibles no entraron (su cita no se expone): ¿se cargan sin cita? | Gabriel | Pendiente |
+| **La pantalla**: en las fichas de cargo, plaza y proceso, «Qué hace en los procesos» con las funciones de lectura, confirmar en lote / descartar / crear (proponen), la descripción del cargo (`org.descripcion_de_cargo`) y su tutorial. Una cifra en pantalla es una `ui.m_*` | Equipo Boosty | Pendiente |
+| Los vínculos en un escenario de diseño: la columna `escenario_id` existe, pero comparar y publicar escenario no los mueven todavía | Equipo Boosty | Pendiente |
+| Un proceso que se retira deja sus vínculos abiertos: cerrarlos al retirar | Equipo Boosty | Pendiente |
+| Descripciones: 66 transcripciones por validar (se envían por «Documento del SGC»: dueño de 3.6.11 y Calidad; ¿debería firmar también el jefe del cargo?) y 36 cargos con plaza sin ninguna descripción (Director de Operaciones, Gerente de Distribución, casi todos los de 2024-2026) | Iberia (Capital Humano) vía Gabriel | Pendiente |
+| La familia funcional del catálogo propuesto (hoy `familia` repite el nivel) no se cargó: decidir si es columna nueva | Gabriel | Pendiente |
 
 ---
 

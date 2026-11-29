@@ -227,3 +227,60 @@ export const PARTES_INFORME_ORDEN: ParteInforme[] = [
 export type EntrevistaConArea = Entrevista & {
   areas: Pick<Area, 'id' | 'nombre' | 'slug'> | null
 }
+
+// -----------------------------------------------------------------------------
+// Organización y personas (Fase 0, 29-nov-2026): qué hace cada cargo en cada
+// proceso (org.cargo_proceso) y el nivel del cargo (org.cargo.nivel).
+// -----------------------------------------------------------------------------
+
+export type RolCargoProceso = 'dueno' | 'aprueba' | 'revisa' | 'ejecuta' | 'apoya' | 'informado'
+
+/** «Aprueba» es un rol, nunca un sinónimo de dueño. */
+export const ROLES_CARGO_PROCESO: Record<RolCargoProceso, string> = {
+  dueno: 'Dueño',
+  aprueba: 'Aprueba',
+  revisa: 'Revisa',
+  ejecuta: 'Ejecuta',
+  apoya: 'Apoya',
+  informado: 'Informado',
+}
+
+export type RolGenerico =
+  | 'jefe_del_area'
+  | 'supervisor_del_area'
+  | 'jefe_inmediato'
+  | 'area_solicitante'
+  | 'personal_del_area'
+  | 'designado'
+  | 'otras_areas'
+
+/** Puestos relativos que nombran las plantillas: no son cargos del catálogo. */
+export const ROLES_GENERICOS: Record<RolGenerico, string> = {
+  jefe_del_area: 'Jefe o gerente del área',
+  supervisor_del_area: 'Supervisor del área',
+  jefe_inmediato: 'Jefe inmediato',
+  area_solicitante: 'Área solicitante',
+  personal_del_area: 'Personal del área',
+  designado: 'Persona designada',
+  otras_areas: 'Otras áreas',
+}
+
+export type EstadoVinculo = 'sugerido' | 'confirmado' | 'descartado'
+
+export const ESTADOS_VINCULO: Record<EstadoVinculo, string> = {
+  sugerido: 'Sugerido',
+  confirmado: 'Confirmado',
+  descartado: 'Descartado',
+}
+
+/** org.cargo.nivel (CHECK 1–8). */
+export const NIVEL_CARGO: Record<number, string> = {
+  1: 'Gobierno',
+  2: 'Dirección',
+  3: 'Gerencia',
+  4: 'Jefatura',
+  5: 'Coordinación / Supervisión',
+  6: 'Profesional / Analista / Técnico',
+  7: 'Auxiliar / Administrativo',
+  8: 'Operativo',
+}

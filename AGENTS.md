@@ -1190,6 +1190,35 @@ procesos. Migraciones `20261124040000_cambios_con_aprobacion.sql` y `20261124050
   plazas en el mismo lote. Para eso está el escenario de diseño.
 - Pruebas, contra PRUEBAS y con sesiones reales: `scripts/plataforma/probar-cambios.mjs` (14) y `probar-escenarios.mjs` (5).
 
+## Organización y personas · cargos ↔ procesos (Fase 0, desde el 29 de noviembre de 2026)
+
+Migraciones `20261129110000_catalogo_cargos.sql`, `20261129120000_cargo_proceso.sql` y `20261129130000_descripcion_cargo.sql`.
+Insumos y hallazgos en `plataforma/_trabajo/estructura/` (fuera de git; los informes de cada carga, en `informes/`).
+
+- **`org.cargo_proceso`**: qué hace cada cargo en cada proceso (`dueno`, `aprueba`, `revisa`, `ejecuta`, `apoya`, `informado`; la
+  etiqueta en `ROLES_CARGO_PROCESO`). Se enlaza por **cargo**; `plaza_ref` solo cuando es de una caja (el dueño, o un cargo con
+  varias plazas). Los genéricos de las plantillas («Gerente del Área», «Jefe Inmediato»…) van en `rol_generico`, no como cargos; el
+  del área le llega al jefe de la unidad del dueño (`org.procesos_de_plaza`). Un vínculo por proceso × cargo × rol × plaza, con
+  toda su evidencia en `evidencias` y la mejor en `documento_id` + `cita`. «Aprueba» nunca es sinónimo de dueño.
+- **El dueño es uno** (`cargo_proceso_un_dueno`) y siempre igual a `sgc.proceso.dueno_plaza_ref`: confirmar otro dueño cierra el
+  anterior y publica una versión nueva del proceso con él (`privado.fijar_dueno_proceso`; falla si hay una versión en revisión o
+  programada); y una versión que se publica con otro dueño ajusta el vínculo sola (trigger `z_sincronizar_dueno`).
+- **Escritura solo por propuesta**: sin políticas de escritura; `crear_vinculo_proceso`, `confirmar_vinculo_proceso(s)`,
+  `descartar_vinculos_proceso` y `cerrar_vinculo_proceso` (y para el catálogo `ajustar_cargo` y `crear_cargo_historico`) son
+  funciones de `org.proponer_cambio`, sin EXECUTE para las sesiones. El vínculo guarda `decidido_por` (el autor) y `aprobado_por`.
+  Los sugeridos los carga el script con la clave de servicio. Lectura: `sistema:estructura` o `sistema:procesos`; las pantallas usan
+  `org.cargos_de_proceso`, `org.procesos_de_cargo` y `org.procesos_de_plaza` (la cita sale solo si quien mira ve el documento).
+- **El catálogo con historia**: `nivel` 1–8 (`NIVEL_CARGO`), `sinonimos` (cómo se escribe hoy), `nombres_anteriores` (cómo se llamó,
+  con fecha y fuente) y los cargos que ya no existen como `activo = false` con `visto_hasta`: tienen su historia, no plazas ni
+  vínculos nuevos.
+- **La descripción de un cargo es un documento vivo** de tipología `descripcion_cargo`, con `sgc.documento.cargo_id` (uno vivo por
+  cargo, `org.descripcion_de_cargo`): versiones, edición y la ruta «Documento del SGC» de siempre.
+- Los scripts, en `scripts/plataforma/estructura/` (pruebas por defecto; producción con `--destino produccion --confirmo`; todos con
+  `--revisar` e idempotentes), **en este orden**: `proponer-catalogo.mjs --como <correo> --enviar` (y que otra persona apruebe el
+  lote) → `cargar-cargo-proceso.mjs` (alta y media como sugeridos, más las propuestas de dueño; resuelve con el catálogo
+  APROBADO) → `separar-descripciones.mjs` (necesita aprobados los cargos históricos). `probar-cargo-proceso.mjs`: 32 comprobaciones
+  con sesiones reales.
+
 ## Los tutoriales (desde el 24 de noviembre de 2026)
 
 «Ver tutorial» en la cabecera del módulo abre un popup con el video de la pestaña activa (Gabriel: todas las de
@@ -1664,6 +1693,9 @@ Todo el contenido es material de Iberia bajo NDA (sección 09 de la propuesta).
   compartidas van aparte — por eso existe `lib/storage.ts`.
 - Los tipos de ruta (`PageProps<'/…'>`) se generan: tras añadir una ruta, correr
   `npx next typegen` antes de `tsc --noEmit`.
+- ⚠️ **PostgREST no fija `request.jwt.claim.sub`: trae el usuario en `request.jwt.claims`.** `auth.uid()` lee los dos, pero un
+  `current_setting('request.jwt.claim.sub')` devuelve nulo en una sesión de verdad (así se perdía el aprobador en
+  `org.publicar_cambios`). Para saber quién llama, `auth.uid()`.
 - Regenerar tipos de base tras cada migración:
   `supabase gen types typescript --project-id <ref> --schema public > lib/database.types.ts`
 

@@ -3191,8 +3191,12 @@ export type Database = {
           id: string
           nivel: number | null
           nombre: string
+          nombres_anteriores: Json
+          nota: string | null
           proposito: string | null
+          reemplazado_por: string | null
           sinonimos: string[]
+          visto_hasta: string | null
         }
         Insert: {
           activo?: boolean
@@ -3203,8 +3207,12 @@ export type Database = {
           id?: string
           nivel?: number | null
           nombre: string
+          nombres_anteriores?: Json
+          nota?: string | null
           proposito?: string | null
+          reemplazado_por?: string | null
           sinonimos?: string[]
+          visto_hasta?: string | null
         }
         Update: {
           activo?: boolean
@@ -3215,10 +3223,109 @@ export type Database = {
           id?: string
           nivel?: number | null
           nombre?: string
+          nombres_anteriores?: Json
+          nota?: string | null
           proposito?: string | null
+          reemplazado_por?: string | null
           sinonimos?: string[]
+          visto_hasta?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "cargo_reemplazado_por_fkey"
+            columns: ["reemplazado_por"]
+            isOneToOne: false
+            referencedRelation: "cargo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cargo_proceso: {
+        Row: {
+          aprobado_por: string | null
+          cargo_id: string | null
+          cita: string | null
+          confianza: string | null
+          creado_en: string
+          creado_por: string | null
+          decidido_en: string | null
+          decidido_por: string | null
+          documento_id: string | null
+          esc: string | null
+          escenario_id: string | null
+          estado: string
+          evidencias: Json
+          id: string
+          nota: string | null
+          origen: string
+          plaza_ref: string | null
+          proceso_ref: string
+          rol: string
+          rol_generico: string | null
+          vigencia: unknown
+        }
+        Insert: {
+          aprobado_por?: string | null
+          cargo_id?: string | null
+          cita?: string | null
+          confianza?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          decidido_en?: string | null
+          decidido_por?: string | null
+          documento_id?: string | null
+          esc?: string | null
+          escenario_id?: string | null
+          estado?: string
+          evidencias?: Json
+          id?: string
+          nota?: string | null
+          origen?: string
+          plaza_ref?: string | null
+          proceso_ref: string
+          rol: string
+          rol_generico?: string | null
+          vigencia?: unknown
+        }
+        Update: {
+          aprobado_por?: string | null
+          cargo_id?: string | null
+          cita?: string | null
+          confianza?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          decidido_en?: string | null
+          decidido_por?: string | null
+          documento_id?: string | null
+          esc?: string | null
+          escenario_id?: string | null
+          estado?: string
+          evidencias?: Json
+          id?: string
+          nota?: string | null
+          origen?: string
+          plaza_ref?: string | null
+          proceso_ref?: string
+          rol?: string
+          rol_generico?: string | null
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cargo_proceso_cargo_id_fkey"
+            columns: ["cargo_id"]
+            isOneToOne: false
+            referencedRelation: "cargo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cargo_proceso_escenario_id_fkey"
+            columns: ["escenario_id"]
+            isOneToOne: false
+            referencedRelation: "escenario"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       componente_costo: {
         Row: {
@@ -3764,6 +3871,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ajustar_cargo: {
+        Args: { p_id: string; p_parche: Json }
+        Returns: undefined
+      }
       aplicar_requisicion: { Args: { p_req: string }; Returns: undefined }
       aprobar_plan_dotacion: { Args: { p_plan: string }; Returns: undefined }
       asignar_ocupacion: {
@@ -3781,6 +3892,27 @@ export type Database = {
         Args: { p_motivo?: string; p_req: string }
         Returns: undefined
       }
+      cargos_de_proceso: {
+        Args: { p_al?: string; p_proceso: string; p_sugeridos?: boolean }
+        Returns: {
+          cargo: string
+          cargo_activo: boolean
+          cargo_id: string
+          cita: string
+          confianza: string
+          desde: string
+          documento_codigo: string
+          documento_id: string
+          es_dueno: boolean
+          estado: string
+          evidencias: number
+          origen: string
+          plaza_ref: string
+          rol: string
+          rol_generico: string
+          vinculo_id: string
+        }[]
+      }
       cerrada_en: {
         Args: { p_fecha: string; p_vigencia: unknown }
         Returns: unknown
@@ -3791,6 +3923,10 @@ export type Database = {
       }
       cerrar_unidad: {
         Args: { p_fecha: string; p_motivo: string; p_ref: string }
+        Returns: undefined
+      }
+      cerrar_vinculo_proceso: {
+        Args: { p_fecha: string; p_id: string; p_motivo: string }
         Returns: undefined
       }
       choques_escenario: {
@@ -3807,6 +3943,14 @@ export type Database = {
           objeto: string
           ref: string
         }[]
+      }
+      confirmar_vinculo_proceso: {
+        Args: { p_fecha: string; p_id: string; p_plaza_ref: string }
+        Returns: undefined
+      }
+      confirmar_vinculos_proceso: {
+        Args: { p_fecha: string; p_ids: string[] }
+        Returns: number
       }
       costo_cargos: {
         Args: { p_fecha?: string }
@@ -3832,6 +3976,18 @@ export type Database = {
       }
       crear_cargo_de_requisicion: {
         Args: { p_familia: string; p_nombre: string }
+        Returns: string
+      }
+      crear_cargo_historico: {
+        Args: {
+          p_familia: string
+          p_nivel: string
+          p_nombre: string
+          p_nota: string
+          p_reemplazado_por: string
+          p_sinonimos: string[]
+          p_visto_hasta: string
+        }
         Returns: string
       }
       crear_componente_costo: {
@@ -3883,6 +4039,20 @@ export type Database = {
         }
         Returns: string
       }
+      crear_vinculo_proceso: {
+        Args: {
+          p_cargo_id: string
+          p_cita: string
+          p_documento_id: string
+          p_fecha: string
+          p_nota: string
+          p_plaza_ref: string
+          p_proceso_ref: string
+          p_rol: string
+          p_rol_generico: string
+        }
+        Returns: string
+      }
       cubrir_requisicion: {
         Args: { p_empleado: string; p_fecha: string; p_req: string }
         Returns: string
@@ -3892,12 +4062,30 @@ export type Database = {
         Returns: Json
       }
       descartar_cambios: { Args: { p_esc: string }; Returns: undefined }
+      descartar_vinculos_proceso: {
+        Args: { p_ids: string[]; p_motivo: string }
+        Returns: number
+      }
       describir_plazas: {
         Args: { p_refs: string[] }
         Returns: {
           cargo: string
           ref: string
           unidad: string
+        }[]
+      }
+      descripcion_de_cargo: {
+        Args: { p_cargo: string }
+        Returns: {
+          codigo: string
+          documento_id: string
+          estado: string
+          titulo: string
+          version_estado: string
+          version_fecha: string
+          version_id: string
+          version_numero: number
+          versiones: number
         }[]
       }
       devolver_cambios: { Args: { p_esc: string }; Returns: undefined }
@@ -3991,6 +4179,7 @@ export type Database = {
           unidad_ref: string
         }[]
       }
+      exigir_editar_vinculos: { Args: never; Returns: undefined }
       exigir_fecha: { Args: { p_fecha: string }; Returns: undefined }
       exigir_permiso: {
         Args: { p_accion: string; p_mensaje: string; p_recurso: string }
@@ -4086,9 +4275,51 @@ export type Database = {
         Args: { p_fecha?: string; p_plaza: string }
         Returns: string
       }
+      plano_cargo: { Args: { p: string }; Returns: string }
       plaza_jefe_de: {
         Args: { p_fecha?: string; p_unidad: string }
         Returns: string
+      }
+      procesos_de_cargo: {
+        Args: { p_al?: string; p_cargo: string; p_sugeridos?: boolean }
+        Returns: {
+          cita: string
+          confianza: string
+          desde: string
+          documento_codigo: string
+          documento_id: string
+          es_dueno: boolean
+          estado: string
+          evidencias: number
+          origen: string
+          plaza_ref: string
+          proceso: string
+          proceso_codigo: string
+          proceso_nivel: number
+          proceso_ref: string
+          rol: string
+          vinculo_id: string
+        }[]
+      }
+      procesos_de_plaza: {
+        Args: { p_al?: string; p_plaza: string; p_sugeridos?: boolean }
+        Returns: {
+          cita: string
+          confianza: string
+          documento_codigo: string
+          documento_id: string
+          es_dueno: boolean
+          estado: string
+          evidencias: number
+          proceso: string
+          proceso_codigo: string
+          proceso_nivel: number
+          proceso_ref: string
+          rol: string
+          rol_generico: string
+          via: string
+          vinculo_id: string
+        }[]
       }
       proponer_cambio: {
         Args: {
@@ -7198,6 +7429,7 @@ export type Database = {
         Row: {
           alias: string[]
           archivos: string[]
+          cargo_id: string | null
           codigo: string
           creado_en: string
           datos_sensibles: boolean
@@ -7212,14 +7444,15 @@ export type Database = {
           perimetro: string
           proceso_ref: string | null
           proceso_xx: string | null
-          tipologia: string | null
           tipo_yy: string | null
+          tipologia: string | null
           titulo: string
           version: string | null
         }
         Insert: {
           alias?: string[]
           archivos?: string[]
+          cargo_id?: string | null
           codigo: string
           creado_en?: string
           datos_sensibles?: boolean
@@ -7234,14 +7467,15 @@ export type Database = {
           perimetro?: string
           proceso_ref?: string | null
           proceso_xx?: string | null
-          tipologia?: string | null
           tipo_yy?: string | null
+          tipologia?: string | null
           titulo: string
           version?: string | null
         }
         Update: {
           alias?: string[]
           archivos?: string[]
+          cargo_id?: string | null
           codigo?: string
           creado_en?: string
           datos_sensibles?: boolean
@@ -7256,52 +7490,10 @@ export type Database = {
           perimetro?: string
           proceso_ref?: string | null
           proceso_xx?: string | null
-          tipologia?: string | null
           tipo_yy?: string | null
+          tipologia?: string | null
           titulo?: string
           version?: string | null
-        }
-        Relationships: []
-      }
-      documento_imagen: {
-        Row: {
-          alto: number | null
-          ancho: number | null
-          bytes: number | null
-          creado_en: string
-          documento_id: string
-          huella: string
-          id: string
-          origen_archivo: string | null
-          pie: string | null
-          ruta: string
-          tipo_mime: string
-        }
-        Insert: {
-          alto?: number | null
-          ancho?: number | null
-          bytes?: number | null
-          creado_en?: string
-          documento_id: string
-          huella: string
-          id?: string
-          origen_archivo?: string | null
-          pie?: string | null
-          ruta: string
-          tipo_mime?: string
-        }
-        Update: {
-          alto?: number | null
-          ancho?: number | null
-          bytes?: number | null
-          creado_en?: string
-          documento_id?: string
-          huella?: string
-          id?: string
-          origen_archivo?: string | null
-          pie?: string | null
-          ruta?: string
-          tipo_mime?: string
         }
         Relationships: []
       }
@@ -7392,6 +7584,56 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "documento_conciliacion_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documento"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documento_imagen: {
+        Row: {
+          alto: number | null
+          ancho: number | null
+          bytes: number | null
+          creado_en: string
+          documento_id: string
+          huella: string
+          id: string
+          origen_archivo: string | null
+          pie: string | null
+          ruta: string
+          tipo_mime: string
+        }
+        Insert: {
+          alto?: number | null
+          ancho?: number | null
+          bytes?: number | null
+          creado_en?: string
+          documento_id: string
+          huella: string
+          id?: string
+          origen_archivo?: string | null
+          pie?: string | null
+          ruta: string
+          tipo_mime?: string
+        }
+        Update: {
+          alto?: number | null
+          ancho?: number | null
+          bytes?: number | null
+          creado_en?: string
+          documento_id?: string
+          huella?: string
+          id?: string
+          origen_archivo?: string | null
+          pie?: string | null
+          ruta?: string
+          tipo_mime?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documento_imagen_documento_id_fkey"
             columns: ["documento_id"]
             isOneToOne: false
             referencedRelation: "documento"
