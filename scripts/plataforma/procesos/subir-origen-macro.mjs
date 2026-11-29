@@ -32,7 +32,7 @@ const TRABAJO = path.resolve('plataforma/_trabajo/origen-macros', macro)
 await mkdir(TRABAJO, { recursive: true })
 
 // Los documentos del macroproceso: los dados de alta por su revisión y los del inventario enlazados a sus procesos.
-const { data: altas, error } = await db.schema('sgc').from('documento').select('id, codigo, titulo, archivos, datos_sensibles').like('nota', `Revisión a fondo del macroproceso ${macro}%`)
+const { data: altas, error } = await db.schema('sgc').from('documento').select('id, codigo, titulo, archivos, datos_sensibles, perimetro').like('nota', `Revisión a fondo del macroproceso ${macro}%`)
 if (error) throw error
 const { data: procs } = await db.schema('sgc').from('proceso').select('ref, codigo_informe').is('escenario_id', null).eq('estado', 'vigente')
 const refs = procs.filter((p) => p.codigo_informe === macro || (p.codigo_informe ?? '').startsWith(`${macro}.`)).map((p) => p.ref)
@@ -40,7 +40,7 @@ const { data: enlaces } = await db.schema('sgc').from('documento_proceso').selec
 const ids = [...new Set(enlaces.map((e) => e.documento_id))].filter((id) => !altas.some((a) => a.id === id))
 // Por tandas: con cientos de ids la dirección de la consulta pasa del largo que acepta PostgREST.
 const enTandas = async (xs, f) => { const out = []; for (let i = 0; i < xs.length; i += 150) { const { data, error: e } = await f(xs.slice(i, i + 150)); if (e) throw e; out.push(...data) } return out }
-const inventario = await enTandas(ids, (t) => db.schema('sgc').from('documento').select('id, codigo, titulo, archivos, datos_sensibles').in('id', t))
+const inventario = await enTandas(ids, (t) => db.schema('sgc').from('documento').select('id, codigo, titulo, archivos, datos_sensibles, perimetro').in('id', t))
 const docs = [...altas, ...inventario]
 // Lo ya disponible no se vuelve a subir; lo que la carga grande ya convirtió (manifiesto + pdf-final) se reusa.
 const hechos = await enTandas(docs.map((d) => d.id), (t) => db.schema('sgc').from('documento_archivo').select('documento_id, huella, estado').in('documento_id', t))
@@ -73,7 +73,8 @@ for (const d of docs) {
     const t = { d, ruta, orden, huella, ext, tam: bytes.length, src, pdf: path.join(TRABAJO, `${huella.slice(0, 20)}.pdf`) }
     const previo = pdfDeHuella.get(huella)
     if (previo && existsSync(previo) && !existsSync(t.pdf) && !revisar) await copyFile(previo, t.pdf)
-    if (d.datos_sensibles || retener.has(ruta)) t.estado = 'retenido'
+    // El perímetro «datos_sensibles» restringe quién ve, no retiene (Gabriel, 28-nov-2026: «todos van»).
+    if ((d.datos_sensibles && d.perimetro !== 'datos_sensibles') || retener.has(ruta)) t.estado = 'retenido'
     else if (existsSync(t.pdf)) t.estado = 'disponible'
     else if (ext === '.pdf') { t.estado = 'disponible'; if (!revisar && !existsSync(t.pdf)) await copyFile(src, t.pdf) }
     else if (OFFICE.has(ext)) t.estado = 'convertir'

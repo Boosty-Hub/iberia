@@ -14,6 +14,7 @@ export function textoDe(bloques: Bloque[]): string {
       case 'paso': return `${b.responsable ? `${b.responsable}: ` : ''}${b.actividad}`
       case 'decision': return `¿${b.pregunta}? ${b.si ?? ''} ${b.no ?? ''}`
       case 'referencia': return `${b.codigo} ${b.titulo ?? ''}`
+      case 'imagen': return `[imagen] ${b.pie ?? ''}`
     }
   }).join('\n')
 }

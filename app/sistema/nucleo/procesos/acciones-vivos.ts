@@ -55,7 +55,7 @@ export async function confirmarEnlacesProceso(proceso: string): Promise<Resultad
   return { ok: `${data ?? 0} enlaces confirmados.` }
 }
 
-const TIPOS_BLOQUE = new Set(['parrafo', 'lista', 'tabla', 'paso', 'decision', 'referencia'])
+const TIPOS_BLOQUE = new Set(['parrafo', 'lista', 'tabla', 'paso', 'decision', 'referencia', 'imagen'])
 
 /** Guarda una sección en el borrador propio (lo abre si no existe). `seccion = -1` agrega una nueva al final. */
 export async function guardarSeccion(documento: string, seccion: number, titulo: string, bloques: unknown, motivo?: string): Promise<Resultado> {
@@ -64,6 +64,9 @@ export async function guardarSeccion(documento: string, seccion: number, titulo:
   if (!UUID.test(documento) || !Number.isInteger(seccion)) return { error: 'Documento no válido.' }
   if (!Array.isArray(bloques) || bloques.some((b) => !b || typeof b !== 'object' || !TIPOS_BLOQUE.has((b as { tipo?: string }).tipo ?? ''))) {
     return { error: 'La sección viene mal formada.' }
+  }
+  if (bloques.some((b) => (b as { tipo?: string }).tipo === 'imagen' && !/^[0-9a-f]{64}$/.test((b as { huella?: string }).huella ?? ''))) {
+    return { error: 'Una imagen de la sección no es válida.' }
   }
   if (JSON.stringify(bloques).length > 200_000) return { error: 'La sección es demasiado larga.' }
   const supabase = await createClient()

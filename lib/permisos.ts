@@ -122,7 +122,7 @@ export const MODULOS: Recurso[] = [
     nombre: 'Documentos de perímetro',
     grupo: 'sistema',
     acciones: ['ver'],
-    subtitulo: 'Nómina, servicio médico, PCP y fórmulas',
+    subtitulo: 'Nómina, servicio médico, PCP, fórmulas, y claves y datos personales',
   },
   {
     clave: 'sistema:dotacion',

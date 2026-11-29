@@ -4,12 +4,12 @@ import { notFound } from 'next/navigation'
 import { puede, requerirPermiso } from '@/lib/auth'
 import { compararVersiones } from '@/lib/plataforma/comparar-texto'
 import { fichaDocumento } from '@/lib/plataforma/fichas/procesos'
-import { leerDocumentoVivo, PLANTILLAS, TIPOS_DOC, versionDeLectura, type Contenido, type VersionDoc } from '@/lib/plataforma/procesos-vivos'
+import { leerDocumentoVivo, NOMBRE_TIPOLOGIA, plantillaDe, ranurasDeDocumento, tipologiaDe, versionDeLectura, type Contenido, type VersionDoc } from '@/lib/plataforma/procesos-vivos'
 import { createClient } from '@/lib/supabase/server'
 import { BOTON_CABECERA, CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { FichaObjeto } from '@/components/sistema/ui/ficha-objeto'
 import { Bloques, Chip, ChipEstadoDoc } from '@/components/sistema/procesos/vivos'
-import { BandaEnvio, EditorSeccion } from '@/components/sistema/procesos/vivos-cliente'
+import { BandaEnvio, DesplegarTodo, EditorSeccion } from '@/components/sistema/procesos/vivos-cliente'
 import { VisorPdf } from '@/components/sistema/ui/visor-pdf'
 
 export const metadata: Metadata = { title: 'Documento · Procesos' }
@@ -50,7 +50,9 @@ export default async function DocumentoPage({ params, searchParams }: PageProps<
   const enRevision = versiones.find((v) => v.estado === 'en_revision')
   const lectura = mio ?? enRevision ?? versionDeLectura(versiones)
   const enlaceDe = (codigo: string) => (codigos.get(codigo) ? `/sistema/nucleo/documentos/${codigos.get(codigo)}` : null)
-  const plantilla = PLANTILLAS[doc.tipo_yy ?? ''] ?? ['Contenido']
+  const tip = tipologiaDe({ tipologia: doc.tipologia, tipo: doc.tipo_yy })
+  const plantilla = plantillaDe({ tipologia: doc.tipologia, tipo: doc.tipo_yy })
+  const ranuras = lectura ? ranurasDeDocumento(lectura.contenido.secciones, tip ? plantilla : [], !!tip && tip !== 'formato_registro') : []
   const editable = editar && !!lectura && (lectura.estado === 'borrador' || lectura.estado === 'vigente' || lectura.estado === 'transcripcion') && !enRevision
 
   return (
@@ -64,7 +66,7 @@ export default async function DocumentoPage({ params, searchParams }: PageProps<
       <section className="overflow-hidden rounded-2xl border border-[var(--borde)] bg-white shadow-[var(--sombra-tarjeta)]" data-documento={doc.codigo}>
         <div className="grid gap-2 px-5 pb-3 pt-5">
           <span className="font-mono text-[11px] uppercase tracking-wider text-marca-500">
-            {TIPOS_DOC[doc.tipo_yy ?? ''] ?? 'Documento'} · {doc.codigo}{proc ? ` · proceso ${proc.codigo_informe ?? proc.codigo_sgc ?? ''}` : ''}
+            {NOMBRE_TIPOLOGIA[tipologiaDe({ tipologia: doc.tipologia, tipo: doc.tipo_yy }) ?? ''] ?? 'Documento'} · {doc.codigo}{proc ? ` · proceso ${proc.codigo_informe ?? proc.codigo_sgc ?? ''}` : ''}
           </span>
           <h1 className="text-xl font-bold">{doc.titulo}</h1>
           <div className="flex flex-wrap gap-1.5">
@@ -90,7 +92,7 @@ export default async function DocumentoPage({ params, searchParams }: PageProps<
           <div className="grid lg:grid-cols-[220px_minmax(0,1fr)_240px]">
             <aside className="grid content-start gap-0.5 border-b border-[var(--borde)] p-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-auto lg:border-b-0 lg:border-r">
               <span className="px-2 pb-1 font-mono text-[11px] uppercase tracking-wider text-marca-500">Contenido</span>
-              {(lectura?.contenido.secciones.map((s) => s.titulo) ?? plantilla).map((t, i) => (
+              {(lectura ? ranuras.map((r) => r.titulo) : plantilla).map((t, i) => (
                 <a key={i} href={`#s${i}`} className="grid grid-cols-[22px_minmax(0,1fr)] gap-1 rounded-md px-2 py-1 text-[12.5px] text-marca-600 hover:bg-marca-50"><span className="font-mono text-marca-400">{i + 1}</span>{t}</a>
               ))}
             </aside>
@@ -100,15 +102,29 @@ export default async function DocumentoPage({ params, searchParams }: PageProps<
               {enRevision && <div className="rounded-xl bg-[#e8f0fa] px-4 py-3 text-[13px] text-[#2c5d9c]"><b>Versión {enRevision.numero} en revisión.</b> {enRevision.motivo ?? ''} Se decide en la Bandeja de quien aprueba.</div>}
               <Control doc={doc} v={lectura} />
               {lectura ? (
-                lectura.contenido.secciones.map((s, i) => {
-                  const cuerpo = (
-                    <section id={`s${i}`} className="grid scroll-mt-20 gap-2.5">
-                      <h2 className="flex items-baseline gap-2.5 text-[15.5px] font-bold"><span className="font-mono text-[13px] font-normal text-marca-400">{i + 1}</span>{s.titulo}</h2>
-                      {s.bloques.length ? <Bloques bloques={s.bloques} enlaceDe={enlaceDe} /> : <p className="text-[13px] text-marca-400">(Sin contenido en el original.)</p>}
-                    </section>
-                  )
-                  return editable ? <EditorSeccion key={`${lectura.id}-${i}`} documento={id} indice={i} seccion={s}>{cuerpo}</EditorSeccion> : <div key={i}>{cuerpo}</div>
-                })
+                <div className="grid gap-2.5" data-secciones-documento data-tipologia={tip ?? ''}>
+                  <DesplegarTodo />
+                  {ranuras.map((r, i) => {
+                    const s = r.indice !== null ? lectura.contenido.secciones[r.indice] : null
+                    const vacia = !s || s.bloques.length === 0
+                    const cuerpo = (
+                      <details id={`s${i}`} data-seccion-documento open={i === 0 && !vacia} className={`group scroll-mt-20 rounded-xl border ${r.indice === null ? 'border-oro-500 bg-oro-50' : 'border-[var(--borde)] bg-white'}`}>
+                        <summary className="flex cursor-pointer list-none items-baseline gap-2.5 px-4 py-2.5 pr-28 text-[14.5px] font-bold">
+                          <span className="font-mono text-[12.5px] font-normal text-marca-400">{i + 1}</span>
+                          <span>{r.titulo}</span>
+                          {r.indice === null && <Chip tono="sugerido">Falta</Chip>}
+                        </summary>
+                        <div className="px-4 pb-4 pt-1">
+                          {s && s.bloques.length ? <Bloques bloques={s.bloques} enlaceDe={enlaceDe} /> : <p className="text-[13px] text-marca-500">{r.indice === null ? 'Esta sección de la estructura de su tipología todavía no tiene texto.' : '(Sin contenido en el original.)'}</p>}
+                        </div>
+                      </details>
+                    )
+                    const base = s ?? { titulo: r.titulo, bloques: [] }
+                    return editable
+                      ? <EditorSeccion key={`${lectura.id}-${i}`} documento={id} indice={r.indice ?? -1} seccion={base}>{cuerpo}</EditorSeccion>
+                      : <div key={i}>{cuerpo}</div>
+                  })}
+                </div>
               ) : datos.registros.length ? (
                 <div className="rounded-xl border border-[var(--borde)] bg-marca-50 px-4 py-3 text-[13px] text-marca-600">
                   Este documento no tiene un texto propio: lo que trae son <b>{datos.registros.length} registros llenos</b>, transcritos en la plataforma.{' '}
@@ -152,7 +168,7 @@ export default async function DocumentoPage({ params, searchParams }: PageProps<
               <div className="grid gap-1">
                 <span className="font-mono text-[11px] uppercase tracking-wider text-marca-500">Datos</span>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-                  <dt className="text-marca-500">Tipo</dt><dd>{TIPOS_DOC[doc.tipo_yy ?? ''] ?? '—'}</dd>
+                  <dt className="text-marca-500">Tipología</dt><dd>{NOMBRE_TIPOLOGIA[tipologiaDe({ tipologia: doc.tipologia, tipo: doc.tipo_yy }) ?? ''] ?? '—'}</dd>
                   <dt className="text-marca-500">Estado</dt><dd>{doc.estado.replace('_', ' ')}</dd>
                   <dt className="text-marca-500">Versión</dt><dd>{doc.version ?? '—'}</dd>
                   <dt className="text-marca-500">Fecha</dt><dd>{doc.fecha ? doc.fecha.split('-').reverse().join('/') : '—'}</dd>

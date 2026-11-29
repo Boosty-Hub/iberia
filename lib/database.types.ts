@@ -7212,6 +7212,7 @@ export type Database = {
           perimetro: string
           proceso_ref: string | null
           proceso_xx: string | null
+          tipologia: string | null
           tipo_yy: string | null
           titulo: string
           version: string | null
@@ -7233,6 +7234,7 @@ export type Database = {
           perimetro?: string
           proceso_ref?: string | null
           proceso_xx?: string | null
+          tipologia?: string | null
           tipo_yy?: string | null
           titulo: string
           version?: string | null
@@ -7254,9 +7256,52 @@ export type Database = {
           perimetro?: string
           proceso_ref?: string | null
           proceso_xx?: string | null
+          tipologia?: string | null
           tipo_yy?: string | null
           titulo?: string
           version?: string | null
+        }
+        Relationships: []
+      }
+      documento_imagen: {
+        Row: {
+          alto: number | null
+          ancho: number | null
+          bytes: number | null
+          creado_en: string
+          documento_id: string
+          huella: string
+          id: string
+          origen_archivo: string | null
+          pie: string | null
+          ruta: string
+          tipo_mime: string
+        }
+        Insert: {
+          alto?: number | null
+          ancho?: number | null
+          bytes?: number | null
+          creado_en?: string
+          documento_id: string
+          huella: string
+          id?: string
+          origen_archivo?: string | null
+          pie?: string | null
+          ruta: string
+          tipo_mime?: string
+        }
+        Update: {
+          alto?: number | null
+          ancho?: number | null
+          bytes?: number | null
+          creado_en?: string
+          documento_id?: string
+          huella?: string
+          id?: string
+          origen_archivo?: string | null
+          pie?: string | null
+          ruta?: string
+          tipo_mime?: string
         }
         Relationships: []
       }

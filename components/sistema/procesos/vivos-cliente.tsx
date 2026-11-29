@@ -135,6 +135,7 @@ export function aTexto(bloques: Bloque[]): string {
       case 'paso': return `> ${b.responsable ? `${b.responsable}: ` : ''}${b.actividad}`
       case 'decision': return `? ${b.pregunta}${b.si ? ` | si: ${b.si}` : ''}${b.no ? ` | no: ${b.no}` : ''}`
       case 'referencia': return `@ ${b.codigo}${b.titulo ? ` ${b.titulo}` : ''}`
+      case 'imagen': return `! ${b.huella}${b.pie ? ` | ${b.pie}` : ''}`
     }
   }).join('\n\n')
 }
@@ -158,6 +159,9 @@ export function aBloques(texto: string): Bloque[] {
         const si = resto.find((r) => /^si:/i.test(r))?.replace(/^si:\s*/i, '')
         const no = resto.find((r) => /^no:/i.test(r))?.replace(/^no:\s*/i, '')
         out.push({ tipo: 'decision', pregunta: p, si, no })
+      } else if (/^!\s*[0-9a-f]{64}/.test(l)) {
+        const m = /^!\s*([0-9a-f]{64})\s*(?:\|\s*(.*))?$/.exec(l)
+        if (m) out.push({ tipo: 'imagen', huella: m[1], pie: m[2]?.trim() || undefined })
       } else if (/^@\s*II-\d{2}/.test(l)) {
         const m = /^@\s*(II-[\d-]+)\s*(.*)$/.exec(l)
         out.push({ tipo: 'referencia', codigo: m?.[1] ?? l.slice(1).trim(), titulo: m?.[2] || undefined })
@@ -355,8 +359,8 @@ export function DesplegarTodo() {
       <button
         type="button"
         onClick={(e) => {
-          const raiz = (e.currentTarget as HTMLElement).closest('[data-caracterizacion]')
-          raiz?.querySelectorAll('details[data-seccion-caracterizacion]').forEach((d) => { (d as HTMLDetailsElement).open = !abiertas })
+          const raiz = (e.currentTarget as HTMLElement).closest('[data-caracterizacion], [data-secciones-documento]')
+          raiz?.querySelectorAll('details[data-seccion-caracterizacion], details[data-seccion-documento]').forEach((d) => { (d as HTMLDetailsElement).open = !abiertas })
           setAbiertas(!abiertas)
         }}
         className="rounded-md px-2 py-1 text-[12px] font-medium text-marca-600 hover:bg-marca-50"
