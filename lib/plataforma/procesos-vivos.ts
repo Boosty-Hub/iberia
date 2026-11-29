@@ -47,6 +47,7 @@ export const TIPOLOGIAS = [
   { clave: 'mapa_proceso', singular: 'Mapa o caracterización', plural: 'Mapas y caracterizaciones', nota: 'cómo se ve el proceso entero' },
   { clave: 'diagrama_flujo', singular: 'Diagrama de flujo', plural: 'Diagramas de flujo', nota: 'el recorrido dibujado' },
   { clave: 'organigrama', singular: 'Organigrama', plural: 'Organigramas', nota: 'quién reporta a quién' },
+  { clave: 'norma_externa', singular: 'Norma externa de referencia', plural: 'Normas externas de referencia', nota: 'lo que el proceso cita; se consulta en su documento de origen' },
 ] as const
 export type ClaveTipologia = (typeof TIPOLOGIAS)[number]['clave']
 
@@ -287,6 +288,7 @@ export const PLANTILLAS_TIPOLOGIA: Record<ClaveTipologia, string[]> = {
   organigrama: ['Estructura', 'Cargos y a quién reportan'],
   mision_vision: ['Misión', 'Visión', 'Objetivos'],
   formato_registro: ['Campos del formato'],
+  norma_externa: [],
 }
 export function plantillaDe(d: { tipologia?: string | null; tipo: string | null }): string[] {
   const t = tipologiaDe(d)

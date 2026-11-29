@@ -52,7 +52,7 @@ export default async function DocumentoPage({ params, searchParams }: PageProps<
   const enlaceDe = (codigo: string) => (codigos.get(codigo) ? `/sistema/nucleo/documentos/${codigos.get(codigo)}` : null)
   const tip = tipologiaDe({ tipologia: doc.tipologia, tipo: doc.tipo_yy })
   const plantilla = plantillaDe({ tipologia: doc.tipologia, tipo: doc.tipo_yy })
-  const ranuras = lectura ? ranurasDeDocumento(lectura.contenido.secciones, tip ? plantilla : [], !!tip && tip !== 'formato_registro') : []
+  const ranuras = lectura ? ranurasDeDocumento(lectura.contenido.secciones, tip ? plantilla : [], !!tip && tip !== 'formato_registro' && tip !== 'norma_externa') : []
   const editable = editar && !!lectura && (lectura.estado === 'borrador' || lectura.estado === 'vigente' || lectura.estado === 'transcripcion') && !enRevision
 
   return (
@@ -133,7 +133,7 @@ export default async function DocumentoPage({ params, searchParams }: PageProps<
               ) : (
                 <>
                   <div className="rounded-xl border border-[var(--borde)] bg-marca-50 px-4 py-3 text-[13px] text-marca-600">
-                    Aún no está transcrito: llega con la revisión de su macroproceso. Las secciones de abajo son las de la plantilla de su tipo. Mientras, el original está en <Link className="underline" href={`/sistema/nucleo/documentos/${id}?p=origen`}>Archivo de origen</Link>.
+                    {tip === 'norma_externa' ? 'Norma externa: no es parte del procedimiento, se consulta en su ' : 'Aún no está transcrito: llega con la revisión de su macroproceso. Las secciones de abajo son las de la plantilla de su tipo. Mientras, el original está en '}<Link className="underline" href={`/sistema/nucleo/documentos/${id}?p=origen`}>Archivo de origen</Link>.
                   </div>
                   {plantilla.map((t, i) => (
                     <section key={i} id={`s${i}`} className="grid gap-2">
