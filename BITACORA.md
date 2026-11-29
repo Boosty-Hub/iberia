@@ -60,7 +60,27 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 > (sesión 61); Mis archivos, la Guía, la ventana flotante, el widget de soporte y 18 tutoriales con voz, también (sesión 62).
 > Correos por Resend con diseño desde el 27/11 (sesión 63). Falta lo de Iberia: la dirección de retorno nueva en Entra y
 > la prueba de Microsoft 365, y la plantilla de WhatsApp (`PENDIENTES.md`). **Procesos y documentos vivos**: los 20 macroprocesos **en producción desde el 29/11**, con tipologías
-> e imágenes (sesiones 64 a 66; `plataforma/propuestas/macros/CONTINUAR.md`).
+> e imágenes (sesiones 64 a 67; `plataforma/propuestas/macros/CONTINUAR.md`).
+
+---
+
+## 29 de noviembre · Sesión 67 — todo el archivo en la plataforma, y solo lo procedimental en los procesos
+
+**Pedidos de Gabriel** (voz): comparar firmados contra Word; repasar toda la carpeta, transcribir lo que faltara y subir los
+originales (lo sensible, con el perímetro); «nada de eso forma parte de un proceso»; las normas externas, de apoyo.
+
+- 🔴 **Corrección**: lo dicho el 29 («casi todo transcrito») era falso. El control comparaba por **nombre** de archivo: faltaban
+  555 enlazados, 438 retenidos y 1.894 nunca inventariados (702 de ellos sin publicar). Se auditó por ruta y contenido.
+- **Decidió Gabriel**: en los procesos solo va lo procedimental (22 registros de personas a documentos restringidos sin
+  proceso y 68 documentos desenlazados, nada borrado); organigramas, descripciones y fichas de cargo irán al módulo de
+  estructura, amarrados a procesos; material de terceros y normas externas, **solo documento de origen**; lo ya transcrito
+  se deja; las normas externas se citan aparte («Normas externas de referencia», tipología `norma_externa`, 61 documentos).
+- **Cierre de la carpeta** (10.994 archivos, ninguno fuera): 7.091 transcritos o en galería, 2.667 copias, 289 solo origen,
+  882 sin texto (imágenes, artes, publicaciones y asuntos varios), 63 sin contenido y 2 ilegibles.
+- **Producción**: 2.125 documentos, 5.274 versiones, 1.810 registros, 3.412 imágenes, 10.045 archivos con vista previa y 165
+  documentos restringidos. Firmado distinto del Word en 17 de 46 hojas: van las dos versiones. `main` en `f8c4647`.
+- **Rediseño de Estructura y personas** entregado para revisar (`plataforma/propuestas/rediseno-estructura-personas.html`):
+  en descripciones de cargo hay cargos distintos guardados como «versiones» de un documento.
 
 ---
 
@@ -332,29 +352,10 @@ y la IA dentro del sistema. Eligió **un PDF por sección**, cada una por separa
 
 ## 21 de noviembre · Sesión 57 — la hoja de ruta de la plataforma, como dato
 
-**Pedido de Gabriel:** un lugar del sistema con todo el plan: qué se ejecutó y qué falta. Procesos y estructura ya están;
-lo que sigue es Comercial, cuando lleguen las tablas de ventas.
-
-**Lo que se construyó** (rama `plataforma/hoja-de-ruta`, probada en pruebas y fusionada en `main`):
-- PRG-PLN estrena **Hoja de ruta** y **Módulos**: cifras del registro, fase actual, próximos hitos, la ruta fase por fase
-  (SVG del servidor), lo hecho, avance por dominio, «Lo que falta» con dueño y las decisiones G-xx solo para el equipo de
-  Boosty. Mi día de admin y consultor lleva «En qué vamos». Cómo funciona: `AGENTS.md`, «La hoja de ruta de la plataforma».
-- Migración `20261121090000_hoja_de_ruta.sql` (aplicada y anotada en pruebas) y carga con `importar-hoja-de-ruta.mjs`:
-  12 fases, 19 hitos, 32 pendientes (6 internos) y 10 decisiones. Módulos al 21-nov: **14 de 65 operando**, 2 en
-  construcción (NUC-NOT, DAT-SEM), 49 planificados.
-
-**Lo que se decidió:**
-- Pestaña propia y no el Resumen: el Resumen habla de horas y calendario de la consultoría, esto de la plataforma.
-- «Solo equipo» = admin o consultor **de la organización Boosty**: con `es_editor()` Alberto habría visto las G-xx.
-- El script no pisa lo editado en la plataforma (sin `--pisar`).
-
-**Lo que se encontró:** la métrica de hitos fallaba con `select *` por la nota interna cerrada por columna (corregido en la
-migración). `importar-base.mjs` reseteaba a planificado NUC-GIA y DAT-SEM al volver a correr: ahora dice lo mismo que la
-migración.
-
-**Dónde quedamos:** **en producción el 20/11** con el OK de Gabriel: respaldo `produccion-2026-11-20T22-29-07`, migración
-aplicada con `--solo-migraciones`, carga en producción y fusión en `main`. Lo que falta de la plataforma se lleva desde
-ahora en la hoja de ruta, no en `PENDIENTES.md`.
+Compactada el 29/11; la versión larga: `git show f8c4647:BITACORA.md`. Gabriel pidió ver qué se ejecutó y qué falta: PRG-PLN
+ganó **Hoja de ruta** y **Módulos** (`20261121090000_hoja_de_ruta`, `importar-hoja-de-ruta.mjs`, que no pisa lo editado sin
+`--pisar`). «Solo equipo» = admin o consultor de la organización Boosty. En producción desde el 20/11; lo que falta de la
+plataforma se lleva en la hoja de ruta.
 
 ---
 

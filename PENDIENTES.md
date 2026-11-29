@@ -35,10 +35,15 @@ entregable 2. El resto no se ha vuelto a revisar desde el 9, y lo que salió el 
 ## 🟠 Procesos y documentos vivos (rediseño, desde el 28 de noviembre de 2026)
 
 ✅ **Los 20 macroprocesos en producción desde el 29-nov**, con tipologías, imágenes, hojas de seguridad y formatos por
-producto separados y galerías (bitácora, sesiones 65 y 66). Plan y revisión en `plataforma/propuestas/` (fuera de git).
+producto separados y galerías (bitácora, sesiones 65 a 67). El 29-nov se completó la carpeta entera: solo lo procedimental en los procesos y las normas
+externas aparte. Plan y revisión en `plataforma/propuestas/` (fuera de git).
 
 | Qué | De quién | Estado |
 |---|---|---|
+| **Estructura y personas**: revisar el rediseño (`rediseno-estructura-personas.html`) y decidir si el vínculo organigrama–proceso es por caja o por área; mientras, organigramas y descripciones de cargo siguen en sus procesos | Gabriel | 🟠 |
+| Separar los cargos distintos guardados como «versiones» de un documento (en Compras, 6 versiones son 5 cargos) antes de aprobar nada | Equipo Boosty | 🟠 |
+| Guías y publicaciones de terceros transcritas antes de la regla «solo origen»: ¿se les quita el texto? (las normas externas se quedan, ya decidido) | Gabriel | Pendiente |
+| 12 archivos sin subir por tamaño y 188 sin vista previa (quedan con su editable) | Equipo Boosty | Pendiente |
 | 🔴 **Cambiar las claves de ISODocument** (30 personas): la hoja estuvo publicada desde el 24-nov; hoy solo la ven los administradores. Lo mismo con las claves visibles en los originales de usuarios y dominio de TI | Iberia (TI) vía Gabriel | 🔴 |
 | 🔴 **Hojas de seguridad que no son del producto que dice el archivo**: «ACETONA» (QMax) es metil etil cetona; «éter dietílico» es éter de petróleo; «tolueno merck» es Eusolex 2292; «alcohol amílico» es isoamílico; dos medios de cultivo cruzados. Pedir las correctas | Iberia (SSL) vía Gabriel | 🔴 |
 | Calidad: confirmar cuál manda, el firmado o el Word, en salsa rica, salsa soya, mostaza y Tomatemix | Iberia vía Gabriel | 🟠 |
