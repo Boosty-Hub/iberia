@@ -34,21 +34,25 @@ entregable 2. El resto no se ha vuelto a revisar desde el 9, y lo que salió el 
 
 ## 🟠 Procesos y documentos vivos (rediseño, desde el 28 de noviembre de 2026)
 
-En producción desde el 28-nov lo de 1.1–2.7 de esa mañana (migraciones `20261128100000` a `120000`). Lo que siguió se trabaja en
-PRUEBAS y **pasa a producción todo junto al final** (Gabriel, 28-nov). Plan, prototipo y revisión en `plataforma/propuestas/`
-(fuera de git).
+✅ **Los 20 macroprocesos en producción desde el 29-nov**, con tipologías, imágenes, hojas de seguridad y formatos por
+producto separados y galerías (bitácora, sesiones 65 y 66). Plan y revisión en `plataforma/propuestas/` (fuera de git).
 
 | Qué | De quién | Estado |
 |---|---|---|
-| **Terminar la transcripción y pasar todo a producción.** Al 28-nov (noche): las 20 revisiones (1.1–3.8) cargadas en pruebas; transcritos y verificados 1.1–2.7 y 3.5; 2.8, 2.9 y 3.1 casi; en cola 3.2–3.4 y 3.6–3.8 (~4.000 archivos); al final los ~2.100 archivos sin enlazar de 1.1–2.7 (Gabriel: «los ubicas al final»). **Dónde quedamos, el orden y los comandos: `plataforma/propuestas/macros/CONTINUAR.md`** | Equipo Boosty | 🟠 en curso |
-| Resolver a mano los choques entre revisiones (II-63-40-002, e3f89a8b, enlaces sobrantes de 3.8, las dos altas de II-11-20-001) — lista en `CONTINUAR.md` | Equipo Boosty | Antes del paso a producción |
+| 🔴 **Cambiar las claves de ISODocument** (30 personas): la hoja estuvo publicada desde el 24-nov; hoy solo la ven los administradores. Lo mismo con las claves visibles en los originales de usuarios y dominio de TI | Iberia (TI) vía Gabriel | 🔴 |
+| 🔴 **Hojas de seguridad que no son del producto que dice el archivo**: «ACETONA» (QMax) es metil etil cetona; «éter dietílico» es éter de petróleo; «tolueno merck» es Eusolex 2292; «alcohol amílico» es isoamílico; dos medios de cultivo cruzados. Pedir las correctas | Iberia (SSL) vía Gabriel | 🔴 |
+| Calidad: confirmar cuál manda, el firmado o el Word, en salsa rica, salsa soya, mostaza y Tomatemix | Iberia vía Gabriel | 🟠 |
+| Pedir archivos: ISO 14001:2015 y la presentación del 5.º foro (con contraseña), COVENIN 1472 y 1642 (dañadas), página 7 de la COVENIN 2520, y en PDF los mapas Visio de Compras, Diseño y Desarrollo, y Metrología | Iberia vía Gabriel | 🟠 |
+| Dar «Documentos de perímetro» en Roles a quien deba ver los 6 documentos restringidos | Gabriel | Pendiente |
+| Verificar en el sitio los macroprocesos que solo se revisaron en pruebas; `verificar-macro.mjs` marca un proceso por macro porque cuenta antes de que pinte la página: corregir la prueba | Equipo Boosty | Pendiente |
+| 24 documentos con `S/C-` o sin código que el actualizador no encontró en producción (`S/C-2.6-01`, `S/C-3.8-01`): comprobar sus imágenes | Equipo Boosty | Pendiente |
+| Resolver a mano los choques entre revisiones (II-63-40-002, e3f89a8b, enlaces sobrantes de 3.8, las dos altas de II-11-20-001) — en `CONTINUAR.md` | Equipo Boosty | Pendiente |
+| Las claves de nombres de contacto y choferes en el maestro de clientes de 2.8 (II-53-40-007): ¿se quedan? | Gabriel | Pendiente |
 | Las 6 preguntas de 1.1 a la Gerencia General (dueño de misión y política, versión 2024 perdida, plan estratégico, Junta Directiva, ISO 9001, dueño de 1.1.4) | Iberia vía Gabriel | 🟠 |
 | Las 12 preguntas del plan por macroproceso (Asesor Jurídico, Olympia, POP, Archivo Central, metrología, repuestos, crédito, maquila, código 81, códigos 21/22, codificación nueva) | Iberia vía Gabriel | 🟠 |
 | Aprobar la lista de macroprocesos propuesta (5 procesos nuevos, 6 que se mueven, 3 duplicados, retiro de II-14) y aplicarla al mapa | Gabriel | 🟠 «Como ya tenemos los 20 macroprocesos» (28-nov); los cambios de procesos se aplican al llegar a cada macroproceso |
-| Subir a Storage los PDF de los 16 documentos de 1.1 dados de alta (hoy solo están las rutas de origen) | Equipo Boosty | Pendiente (`cargar-documentos.mjs`) |
 | Probar de punta a punta la firma del flujo «Documento del SGC» (dueño → Calidad) con dos cuentas y la publicación de la versión | Equipo Boosty | Pendiente: `probar-documentos-vivos.mjs` llega hasta la solicitud |
 | Atar «Gestión de la Calidad» a un cargo (hoy: casilla «Aprobar cambios») y «Dueño del proceso» a la plaza dueña (hoy: jefe de la unidad dueña) | Equipo Boosty con Iberia | Pendiente |
-| ~~Pasar a producción~~ ✅ 28-nov («publica todo en main»): respaldo, 3 migraciones, 1.1–2.7 cargados y verificados en el sitio; `main` en `6e54fe2`. Lo que se termine después se pasa con `pasar-macros-produccion.sh` | — | |
 
 ---
 

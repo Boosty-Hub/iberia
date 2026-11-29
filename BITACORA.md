@@ -53,38 +53,36 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 - **Depurar las 17 fichas de muestra**, ahora que hay cuentas de Iberia que las ven.
 - **Pedirle a Capital Humano cédula y celular por ficha**: sin celular no hay enlace personal.
 - **Decidir si se prende el asistente libre** (el chat con Ajito).
-- 🔴 **El plan gratuito de Supabase pausa el proyecto**: pasó antes del 19/10 y nadie podía entrar.
-  Decidir si pasa a Pro (`PENDIENTES.md`).
 
 > **Plataforma Iberia:** **en producción** desde el 20/11 (Etapa 1, rediseño, panel y canal en `/sistema`; el informe
 > aparte; ver la sesión 56), con el Portal planta, los documentos y los tutoriales desde el 24/11 (sesiones 59 y 60).
 > **Asistente de IA:** las siete fases, las ventanas de 5 horas y «Preguntar a la IA» **en producción desde el 26/11**
 > (sesión 61); Mis archivos, la Guía, la ventana flotante, el widget de soporte y 18 tutoriales con voz, también (sesión 62).
 > Correos por Resend con diseño desde el 27/11 (sesión 63). Falta lo de Iberia: la dirección de retorno nueva en Entra y
-> la prueba de Microsoft 365, y la plantilla de WhatsApp (`PENDIENTES.md`). **Procesos y documentos vivos**: 1.1–2.7 en
-> producción desde el 28/11 (mañana); las 20 revisiones cargadas en pruebas y la transcripción en curso, todo a producción
-> junto al final (sesiones 64 y 65; `plataforma/propuestas/macros/CONTINUAR.md`).
+> la prueba de Microsoft 365, y la plantilla de WhatsApp (`PENDIENTES.md`). **Procesos y documentos vivos**: los 20 macroprocesos **en producción desde el 29/11**, con tipologías
+> e imágenes (sesiones 64 a 66; `plataforma/propuestas/macros/CONTINUAR.md`).
 
 ---
 
-## 28 de noviembre · Sesión 65 — las 20 revisiones de procesos cargadas, y la transcripción en curso
+## 28 y 29 de noviembre · Sesiones 65 y 66 — Procesos completo, con tipologías e imágenes, en producción
 
-**Pedidos de Gabriel** (Telegram): seguir con 2.4 y el resto sin detenerse, verificar cada uno en pruebas y **pasar todo a
-producción al final, junto** (no macro por macro); los archivos sin enlazar de 1.1–2.7, **al final**. Paso a paso y estado
-exacto: `plataforma/propuestas/macros/CONTINUAR.md`.
+**Pedidos de Gabriel** (Telegram): pasar todo a producción junto al final; las **imágenes que explican** dentro del texto
+(sellos, firmas y logos se ven en el original); cada **tipología** como página con su estructura plegable y editable; las
+hojas de seguridad y los formatos por producto, **un documento cada uno**; las fotos y artes, galería.
 
-- **Hecho en pruebas**: las revisiones de 2.6, 2.8, 2.9 y 3.1–3.8 (ya están las 20, con caracterización ISO 4.4 propuesta por
-  proceso); transcritos y verificados 2.4, 2.5, 2.6, 2.7 y 3.5; 2.8, 2.9 y 3.1 casi; en cola 3.2–3.4 y 3.6–3.8 (~4.000
-  archivos; solo 3.6 tiene 1.679, sobre todo descripciones de cargo). Producción no se tocó en esta sesión.
-- 🔴 **Encontrado**: las revisiones asignan muchos archivos del SGC que el inventario nunca enlazó (~2.100 en 1.1–2.7, 899
-  solo en 2.4), así que no contaban como pendientes; y el cargador no creaba las altas cuyo principal era de otro macro ni
-  los «también» hacia el macro cargado. Corregido en `cargar-macro.mjs` (sin commit).
-- 🔴 **`leerMapa` paginaba sin orden**: con más de 1.000 enlaces Postgres repetía y saltaba filas, y un proceso salía «sin
-  documentos» (3.5.3). Ahora ordena por id (sin commit, va con el paso a producción). Hay que re-verificar 1.1–2.7.
-- **Datos sensibles**: lo que la revisión marca «solo metadatos» (historias médicas, expedientes llenos) se retiene y no se
-  transcribe (76 en 3.6, 89 en 3.7); en registros de personal y de TI se deja solo nombre y cargo. ⚠️ Un lote de 3.1 copió
-  gastos de viaje con montos por persona antes de la regla: se depura antes de producción.
-- Con 6 agentes a la vez el cupo de 5 horas se agotó una vez a mediodía (se retomó a las 2 p. m.).
+- **En producción el 29/11** («arranca»): respaldo `produccion-2026-11-29T09-14-45`, migraciones `20261128130000` y `140000`,
+  `main` en `20a581a`, y los datos con `scripts/plataforma/procesos/pasar-todo-produccion.sh`. Quedaron 1.840 documentos,
+  4.488 versiones, 1.273 registros y 2.272 imágenes. Verificado en pantalla en pruebas los 20; en el sitio, una muestra.
+- **Decidió Gabriel**: los originales con claves o cédulas **se publican** («todos van»), pero seis documentos quedan en el
+  perímetro nuevo «Claves y datos personales» (hoy solo administradores); las capturas con usuario de sesión o montos de
+  clientes se dejan; la norma OHSAS con licencia de un tercero, solo como archivo de origen.
+- 🔴 **Encontrado**: ya estaba publicada desde el 24/11 una hoja con 30 claves de ISODocument (ahora restringida; **las claves
+  hay que cambiarlas**); varias hojas de seguridad no son del producto que dice su archivo («ACETONA» es metil etil cetona);
+  el firmado no coincide con el Word en cuatro análisis de Calidad.
+- **Se rompió y se corrigió**: imágenes de PDF volteadas; conversiones de `.doc` con el mismo nombre que se pisaban; un agente
+  borró las salidas de otro por compartir temporales (cada uno usa los suyos); documentos numerados que salían desordenados.
+- **Ojo en la máquina**: el servidor de pruebas llega a 5 GB y el sistema cortó la subida por memoria; se cierra antes de las
+  cargas largas. Con 6 agentes a la vez el cupo de 5 horas alcanza justo.
 
 ---
 

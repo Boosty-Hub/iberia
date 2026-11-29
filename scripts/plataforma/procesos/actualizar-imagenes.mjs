@@ -34,6 +34,7 @@ for (const carpeta of carpetas) {
     const hayImagen = (t.secciones ?? []).some((s) => (s.bloques ?? []).some((b) => b?.tipo === 'imagen'))
     if (!hayImagen && !TIPOLOGIAS.has(t.tipologia)) continue
     const id = await resolver(t.documento_id)
+    if (!id) { cuenta.sin_fila++; console.warn(`Sin documento: ${t.codigo} · ${t.archivo}`); continue }
     if (!revisar && TIPOLOGIAS.has(t.tipologia)) { await sgc.from('documento').update({ tipologia: t.tipologia }).eq('id', id); cuenta.tipologias++ }
     if (!hayImagen) continue
     const tabla = t.clase === 'registro' ? 'documento_registro' : 'documento_version'
