@@ -22,7 +22,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { claveNombre, o, opciones, plano, proyecto, todo } from '../estructura/comun.mjs'
+import { claveNombre, csv, o, opciones, plano, proyecto, todo } from '../estructura/comun.mjs'
 
 const { produccion, revisar } = opciones()
 const { admin, nombre: destino } = proyecto(produccion)
@@ -33,14 +33,16 @@ const existe = await admin.schema('sgc').from('flujo_version').select('id', { co
 if (existe.error) throw new Error(`sgc.flujo_version no está en ${destino}: falta la migración 20261129150000_flujo_proceso (${existe.error.message})`)
 
 // ── Lo que hay en el destino ────────────────────────────────────────────────
-const [cargos, procesos, documentos, enlacesDoc, archivos, flujos, versiones] = await Promise.all([
+const [cargos, procesos, documentos, enlacesDoc, archivos, flujos, versiones, unidades, plazas] = await Promise.all([
   todo(admin, 'org', (s) => s.from('cargo').select('id, nombre, sinonimos, nombres_anteriores, activo, reemplazado_por').order('id')),
-  todo(admin, 'sgc', (s) => s.from('proceso').select('ref, codigo_informe, codigo_sgc, nombre, nivel, padre_ref, orden').is('escenario_id', null).eq('estado', 'vigente').order('nivel').order('orden')),
+  todo(admin, 'sgc', (s) => s.from('proceso').select('ref, codigo_informe, codigo_sgc, nombre, nivel, padre_ref, orden, dueno_plaza_ref').is('escenario_id', null).eq('estado', 'vigente').order('nivel').order('orden')),
   todo(admin, 'sgc', (s) => s.from('documento').select('id, codigo, titulo, alias, estado, proceso_ref').order('id')),
   todo(admin, 'sgc', (s) => s.from('documento_proceso').select('documento_id, proceso_ref, rol').neq('estado', 'descartado').order('id')),
   todo(admin, 'sgc', (s) => s.from('documento_archivo').select('id, documento_id, huella, estado').order('id')),
   todo(admin, 'sgc', (s) => s.from('flujo').select('id, proceso_ref, clave, nombre, orden, activo').order('id')),
-  todo(admin, 'sgc', (s) => s.from('flujo_version').select('id, flujo_id, numero, estado, huella, creado_por').order('id')),
+  todo(admin, 'sgc', (s) => s.from('flujo_version').select('id, flujo_id, numero, estado, huella, creado_por, contenido').order('id')),
+  todo(admin, 'org', (s) => s.from('unidad').select('ref, nombre, tipo, padre_ref, vigencia').is('escenario_id', null).order('id')),
+  todo(admin, 'org', (s) => s.from('plaza').select('ref, unidad_ref, cargo_id, vigencia').is('escenario_id', null).order('id')),
 ])
 
 // Procesos por código, igual que `leerMapa`: los subprocesos sin código se numeran bajo su padre.
@@ -62,11 +64,16 @@ for (const p of procesos) {
 // Cargos: por nombre, sinónimos y nombres anteriores (la misma clave de la Fase 0).
 const cargoPorId = new Map(cargos.map((c) => [c.id, c]))
 const cargosPorClave = new Map()
+// Por qué empata cada clave con cada cargo: su nombre, un sinónimo o un nombre anterior (lo usa la regla de empate).
+const viaDe = new Map()
 for (const c of cargos) {
-  for (const n of [c.nombre, ...(c.sinonimos ?? []), ...(c.nombres_anteriores ?? []).map((x) => x.nombre)]) {
+  const vias = [[c.nombre, 'nombre'], ...(c.sinonimos ?? []).map((s) => [s, 'sinonimo']), ...(c.nombres_anteriores ?? []).map((x) => [x.nombre, 'anterior'])]
+  for (const [n, via] of vias) {
     const k = claveNombre(n)
     if (!k) continue
     cargosPorClave.set(k, new Set([...(cargosPorClave.get(k) ?? []), c.id]))
+    const kv = `${k}|${c.id}`
+    if (!viaDe.has(kv) || via === 'nombre') viaDe.set(kv, via)
   }
 }
 const activoDe = (c) => {
@@ -74,6 +81,51 @@ const activoDe = (c) => {
   for (let i = 0; x && !x.activo && x.reemplazado_por && i < 5; i++) x = cargoPorId.get(x.reemplazado_por)
   return x?.activo ? x : null
 }
+
+// La dirección de cada cargo y del dueño de cada proceso: la unidad que cuelga de la Gerencia General (o de la dirección
+// general). Lo de la cúpula (Gerencia General, Dirección Gerente, Junta, comités) es transversal: no cuenta como «otra».
+const vigente = (r) => typeof r.vigencia === 'string' && r.vigencia.endsWith(',)')
+const unidadPorRef = new Map(unidades.filter(vigente).map((u) => [u.ref, u]))
+const CUPULA = new Set(['direccion_general', 'junta', 'comite'])
+const ramaDe = (ref) => {
+  let u = unidadPorRef.get(ref)
+  for (let i = 0; u && i < 12; i++) {
+    const pa = unidadPorRef.get(u.padre_ref)
+    if (CUPULA.has(u.tipo) || !pa) return null
+    if (CUPULA.has(pa.tipo)) return u.nombre
+    u = pa
+  }
+  return null
+}
+const plazasVivas = plazas.filter(vigente)
+const plazaPorRef = new Map(plazasVivas.map((p) => [p.ref, p]))
+const ramasDeCargo = new Map()
+for (const p of plazasVivas) {
+  if (!p.cargo_id) continue
+  const s = ramasDeCargo.get(p.cargo_id) ?? new Set()
+  s.add(ramaDe(p.unidad_ref)) // null = transversal
+  ramasDeCargo.set(p.cargo_id, s)
+}
+// Qué cargos nombran los documentos de cada proceso (Fase 0, `procesos-cargos.csv`) y quién es su dueño.
+const evidenciaDe = new Map()
+const duenosCsv = new Map()
+for (const r of csv('procesos-cargos.csv')) {
+  const c = r.cargo_id ? activoDe(cargoPorId.get(r.cargo_id)) : null
+  if (!c) continue
+  evidenciaDe.set(r.proceso_ref, new Set([...(evidenciaDe.get(r.proceso_ref) ?? []), c.id]))
+  if (r.rol === 'dueño') duenosCsv.set(r.proceso_ref, new Set([...(duenosCsv.get(r.proceso_ref) ?? []), c.id]))
+}
+/** Las direcciones del dueño del proceso (vacío = no se sabe o es de la cúpula: no se compara). */
+function ramasDueno(proc) {
+  const out = new Set()
+  const pl = proc.dueno_plaza_ref ? plazaPorRef.get(proc.dueno_plaza_ref) : null
+  if (pl) out.add(ramaDe(pl.unidad_ref))
+  else for (const id of duenosCsv.get(proc.ref) ?? []) for (const r of ramasDeCargo.get(id) ?? []) out.add(r)
+  return out.has(null) ? new Set() : out
+}
+const RANGOS = new Set(['analista', 'gerente', 'jefe', 'coordinador', 'supervisor', 'asistente', 'auxiliar', 'director', 'inspector', 'operador',
+  'especialista', 'tecnico', 'encargado', 'oficial', 'representante', 'asesor', 'lider', 'general', 'nacional', 'sub', 'subgerente'])
+const GENERICO_FUERTE =/^(el |la |los |las )?(usuarios?|clientes?|proveedor(es)?|solicitantes?|visitantes?|contratistas?|trabajador(es)?|personal|participantes?|interesados?)\b|\b(inmediato|del area|de area|solicitante|designado|asignado|correspondiente)\b/
 
 // Documentos por código y alias; enlaces por proceso; archivos por huella.
 const docPorId = new Map(documentos.map((d) => [d.id, d]))
@@ -122,9 +174,24 @@ function resolverCarril(escrito) {
     }
     const todo_ = porClave(k0)
     if (todo_?.cargo && /sin denominaci/i.test(todo_.cargo.nombre)) return { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'sugerido', nota: `«${k0}» no dice cuál cargo: confirmar.` }
-    if (todo_?.cargo) return todo_.historico
-      ? { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'sugerido', nota: `«${k0}» es un cargo que ya no existe; hoy lo hace ${todo_.cargo.nombre}.` }
-      : { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'catalogo', nota: null }
+    if (todo_?.cargo && todo_.historico) return { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'sugerido', nota: `«${k0}» es un cargo que ya no existe; hoy lo hace ${todo_.cargo.nombre}.` }
+    if (todo_?.cargo) {
+      // La regla de empate (corregida el 29-nov-2026): por el nombre, o por un sinónimo/nombre anterior que se le parece,
+      // es del catálogo; un sinónimo que no comparte ninguna palabra con el nombre («Representantes de Ventas» →
+      // «Asesor Comercial Multicanal») es débil y queda por confirmar. Luego `enContexto` mira el proceso.
+      const k = claveNombre(k0)
+      const via = viaDe.get(`${k}|${todo_.cargo.id}`) ?? 'equivalencia'
+      // Las palabras del rango («analista», «jefe»…) no cuentan: «Analista de Recursos Humanos» y «Analista de Nómina» no se parecen.
+      const delCargo = claveNombre(todo_.cargo.nombre).split(' ').filter((w) => !RANGOS.has(w))
+      const comunes = [...new Set(k.split(' '))].filter((w) => w.length > 2 && !RANGOS.has(w) && delCargo.includes(w))
+      // Las siglas cuentan como parecido: «Informática» → TI = Tecnología de la Información; «S.G.C» = Sistema de Gestión de la Calidad.
+      const iniciales = delCargo.map((w) => w[0]).join('')
+      const ws = k.split(' ')
+      const siglas = [ws.filter((w) => w.length === 1).join(''), ...ws.filter((w) => w.length >= 2 && w.length <= 4)]
+      const porSigla = iniciales.length >= 2 && siglas.some((s) => s.length >= 2 && iniciales.includes(s))
+      const debil = via !== 'nombre' && comunes.length === 0 && !porSigla
+      return { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'catalogo', nota: null, via, debil }
+    }
     if (todo_?.ambiguo) return { cargo_id: todo_.ambiguo[0].id, nombre: todo_.ambiguo[0].nombre, enlace: 'sugerido', nota: `Puede ser ${todo_.ambiguo.map((c) => c.nombre).join(' o ')}.` }
     if (partes.length > 1) {
       const p = porClave(partes[0])
@@ -149,6 +216,37 @@ function resolverCarril(escrito) {
   })()
   cacheCarril.set(k0, r)
   return r
+}
+
+/**
+ * El enlace de un carril visto en su proceso. Un «del catálogo» es dudoso si (1) empató por un sinónimo débil, (2) el
+ * texto es un rol genérico (Usuario, Cliente, Proveedor, Solicitante…) que el catálogo tiene como sinónimo de un cargo, o
+ * (3) el cargo es de otra dirección que el dueño del proceso Y ningún documento del proceso lo nombra (`procesos-cargos.csv`).
+ * Lo dudoso queda «por confirmar» (sugerido) con su texto original y la razón; el cargo queda como sugerencia.
+ */
+function enContexto(x, escrito, proc) {
+  if (x.enlace !== 'catalogo') return { ...x, dudas: [] }
+  const dudas = []
+  if (x.debil) dudas.push('sinonimo_debil')
+  if (GENERICO_FUERTE.test(plano(escrito))) dudas.push('rol_generico')
+  const rd = ramasDueno(proc)
+  const rc = ramasDeCargo.get(x.cargo_id) ?? new Set()
+  const otra = rd.size > 0 && rc.size > 0 && !rc.has(null) && ![...rc].some((r) => rd.has(r))
+  const sinEvidencia = !(evidenciaDe.get(proc.ref) ?? new Set()).has(x.cargo_id)
+  if (otra) dudas.push('otra_direccion')
+  if (sinEvidencia) dudas.push('sin_evidencia')
+  // El sinónimo débil y el rol genérico bastan solos; «otra dirección» y «sin evidencia», solo juntos (un montacarguista
+  // en un proceso de Seguridad es de otra dirección y está bien; un cargo renombrado puede no salir en los documentos viejos).
+  const puntos = (dudas.includes('rol_generico') ? 2 : 0) + (x.debil ? 2 : 0) + (otra ? 1 : 0) + (sinEvidencia ? 1 : 0)
+  const dudoso = puntos >= 2
+  if (!dudoso) return { ...x, dudas }
+  const razones = []
+  if (dudas.includes('rol_generico')) razones.push(`«${escrito}» es un rol genérico y el catálogo lo tiene como sinónimo de ${x.nombre}`)
+  else if (dudas.includes('sinonimo_debil')) razones.push(`el catálogo tiene «${escrito}» como sinónimo de ${x.nombre}, pero no se parecen`)
+  if (otra) razones.push(`${x.nombre} es de ${[...rc].join(' / ')} y el dueño del proceso, de ${[...rd].join(' / ')}`)
+  if (sinEvidencia) razones.push('ningún documento del proceso nombra ese cargo')
+  const nota = `Por confirmar: ${razones.join('; ')}. ${dudas.includes('rol_generico') ? 'Puede ser quien corresponda en cada caso.' : `Se sugiere ${x.nombre}; confirmar o cambiarlo.`}`
+  return { ...x, enlace: 'sugerido', nota: nota.charAt(0).toUpperCase() + nota.slice(1), dudas, dudoso: true }
 }
 
 /** Un documento citado → { documento_id?, codigo, titulo?, citado, enlace }. */
@@ -218,8 +316,9 @@ for (const e of entradas) {
 }
 
 const huella = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
-const cifras = { procesos: 0, flujos: 0, nuevas: 0, iguales: 0, reemplazadas: 0, conTrabajo: 0, nodos: 0, carriles: 0, catalogo: 0, sugerido: 0, sin_cargo: 0, generico: 0, externo: 0, equipo: 0, docs: 0, docsEnlazados: 0, saltos: 0, saltosEnlazados: 0, estrictos: 0 }
+const cifras = { procesos: 0, flujos: 0, nuevas: 0, iguales: 0, reemplazadas: 0, conTrabajo: 0, nodos: 0, carriles: 0, catalogo: 0, sugerido: 0, sin_cargo: 0, generico: 0, externo: 0, equipo: 0, docs: 0, docsEnlazados: 0, saltos: 0, saltosEnlazados: 0, estrictos: 0, empatados: 0, dudosos: 0 }
 const porConfirmar = new Map()
+const dudosos = []
 const plan = []
 
 for (const [ref, es] of porDestino) {
@@ -252,14 +351,18 @@ for (const [ref, es] of porDestino) {
       const carriles = []
       const mapa = new Map()
       for (const k of r.carriles) {
-        const x = resolverCarril(k.escrito)
-        const igual = x.cargo_id ? carriles.find((y) => y.cargo_id === x.cargo_id) : carriles.find((y) => !y.cargo_id && plano(y.escrito) === plano(k.escrito))
+        const x = enContexto(resolverCarril(k.escrito), k.escrito, e.proc)
+        // Dos textos del mismo cargo van en un carril, pero solo si los dos empataron firme; lo dudoso va por su texto.
+        const igual = x.enlace === 'catalogo' ? carriles.find((y) => y.enlace === 'catalogo' && y.cargo_id === x.cargo_id) : carriles.find((y) => y.enlace !== 'catalogo' && plano(y.escrito) === plano(k.escrito))
         if (igual) { mapa.set(k.clave, igual.clave); continue }
         const c = { clave: k.clave, cargo_id: x.cargo_id ?? null, rol_generico: x.rol_generico ?? null, externo: x.externo ?? null, escrito: k.escrito, nombre: x.nombre, enlace: x.enlace, nota: x.nota }
         carriles.push(c)
         mapa.set(k.clave, k.clave)
         cifras[x.enlace]++
         cifras.carriles++
+        if (x.via) { cifras.empatados++; for (const d of x.dudas) cifras[`duda_${d}`] = (cifras[`duda_${d}`] ?? 0) + 1 }
+        if (x.dudas?.length) dudosos.push({ proceso: e.proc.codigo, recorrido: r.nombre, escrito: k.escrito, cargo: x.nombre, dudas: x.dudas, dudoso: !!x.dudoso, nota: x.dudoso ? x.nota : null })
+        if (x.dudoso) cifras.dudosos++
         if (x.enlace === 'sugerido' || x.enlace === 'sin_cargo') porConfirmar.set(k.escrito, (porConfirmar.get(k.escrito) ?? 0) + 1)
       }
       const nodos = r.nodos.map((n) => {
@@ -298,6 +401,25 @@ for (const p of plan) {
 const flujoDe = new Map(flujos.map((f) => [`${f.proceso_ref}|${f.clave}`, f]))
 const versionesDe = new Map()
 for (const v of versiones) versionesDe.set(v.flujo_id, [...(versionesDe.get(v.flujo_id) ?? []), v])
+
+// Qué cambia en los ejecutores contra la propuesta que ya estaba (por texto original del carril).
+const cambiosEnlace = { carriles: 0, deCatalogoAPorConfirmar: 0, otros: 0, flujos: 0, ejemplos: [] }
+for (const p of plan) {
+  const f = flujoDe.get(`${p.proc.ref}|${p.clave}`)
+  const prev = f ? (versionesDe.get(f.id) ?? []).find((v) => v.estado === 'propuesta') : null
+  if (!prev?.contenido?.carriles) continue
+  const antes = new Map(prev.contenido.carriles.map((c) => [plano(c.escrito), c]))
+  let aqui = 0
+  for (const c of p.contenido.carriles) {
+    const a = antes.get(plano(c.escrito))
+    if (!a || (a.enlace === c.enlace && (a.cargo_id ?? null) === (c.cargo_id ?? null))) continue
+    cambiosEnlace.carriles++; aqui++
+    if (a.enlace === 'catalogo' && c.enlace === 'sugerido') cambiosEnlace.deCatalogoAPorConfirmar++
+    else cambiosEnlace.otros++
+    if (cambiosEnlace.ejemplos.length < 400) cambiosEnlace.ejemplos.push({ proceso: p.proc.codigo, recorrido: p.nombre, escrito: c.escrito, antes: `${a.enlace} ${a.nombre ?? ''}`.trim(), ahora: `${c.enlace} ${c.nombre ?? ''}`.trim() })
+  }
+  if (aqui) cambiosEnlace.flujos++
+}
 const vistos = new Set()
 for (const p of plan) {
   cifras.flujos++
@@ -332,7 +454,7 @@ for (const f of flujos) {
 }
 
 const informe = {
-  destino, revisar, fecha: new Date().toISOString(), cifras, apagados, avisos,
+  destino, revisar, fecha: new Date().toISOString(), cifras, apagados, avisos, cambios_enlace: cambiosEnlace, dudosos,
   por_confirmar: [...porConfirmar].sort((a, b) => b[1] - a[1]).map(([t, n]) => ({ escrito: t, flujos: n, ...resolverCarril(t) })),
   procesos: [...new Set(plan.map((p) => p.proc.codigo))].sort(),
 }
@@ -341,6 +463,8 @@ console.log(`Destino: ${destino}${revisar ? ' (revisar: no se escribió nada)' :
 console.log(`Procesos: ${cifras.procesos} · recorridos: ${cifras.flujos} · nodos: ${cifras.nodos}`)
 console.log(`Versiones propuestas nuevas: ${cifras.nuevas} (reemplazan ${cifras.reemplazadas}) · iguales: ${cifras.iguales} · con trabajo de una persona (no se tocan): ${cifras.conTrabajo} · recorridos apagados: ${apagados}`)
 console.log(`Carriles: ${cifras.carriles} → del catálogo ${cifras.catalogo} · por confirmar ${cifras.sugerido + cifras.sin_cargo} (sugeridos ${cifras.sugerido}, sin cargo ${cifras.sin_cargo}) · genéricos ${cifras.generico} · externos ${cifras.externo} · equipos ${cifras.equipo}`)
+console.log(`Enlaces por empate: ${cifras.empatados} · dudosos que quedan por confirmar: ${cifras.dudosos} (sinónimo débil ${cifras.duda_sinonimo_debil ?? 0}, rol genérico ${cifras.duda_rol_generico ?? 0}, otra dirección ${cifras.duda_otra_direccion ?? 0}, sin evidencia en el proceso ${cifras.duda_sin_evidencia ?? 0})`)
+console.log(`Contra la propuesta anterior: ${cambiosEnlace.carriles} carriles cambian (${cambiosEnlace.deCatalogoAPorConfirmar} de «del catálogo» a «por confirmar», ${cambiosEnlace.otros} otros) en ${cambiosEnlace.flujos} recorridos`)
 console.log(`Documentos citados: ${cifras.docs} (${cifras.docsEnlazados} enlazados al SGC) · saltos a otro proceso: ${cifras.saltos} (${cifras.saltosEnlazados} enlazados)`)
 console.log(`Listos para enviar sin tocar: ${cifras.estrictos} de ${plan.length} (los demás piden etiquetar salidas o poner ejecutor)`)
 for (const a of avisos) console.log(`· ${a}`)
