@@ -76,6 +76,8 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   la madrugada había guardado la auditoría a medias sin avisar.
 - Cabeceras de Organigrama, Cargos, Plazas, Dotación, Costos, Requisiciones, Conciliación e Historial: «Organización y personas».
 - El 403 del Portal planta (sesión 68) no se repite: 200 y ninguna petición falla.
+- **Tutoriales de Organización y personas regrabados** (12 capítulos, con la voz de Sebastián, nuevo el de Plan por cargo) y
+  subidos a producción. Los de Procesos (24/11) quedaron viejos tras el rediseño: en `PENDIENTES.md`.
 
 ## 30 de noviembre · Sesión 69 — Organización y personas, el módulo único (fases 1 a 5)
 

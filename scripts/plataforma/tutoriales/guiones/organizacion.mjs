@@ -1,36 +1,39 @@
-// Tutoriales de «Organización y autoridad» (NUC-ORG): una pestaña, un capítulo. Se graban contra PRUEBAS.
+// Tutoriales de «Organización y personas» (NUC-ORG): una pestaña, un capítulo. Se graban contra PRUEBAS.
+// Regrabados el 30-nov-2026 con el módulo único (Personas es la lista única, la ficha del cargo, Plazas y dotación,
+// Escenarios y cambios y el plan de formación por cargo), con la voz de Sebastián.
 import { abrirFicha, bloque, boton, cerrarFicha, cierre, escenaTabla, fila, pestanaFicha, primeraFila } from './comun.mjs'
 
 export const modulo = 'NUC-ORG'
-const K = 'ORGANIZACIÓN Y AUTORIDAD · TUTORIAL'
+export const conVoz = true
+const K = 'ORGANIZACIÓN Y PERSONAS · TUTORIAL'
 const B = '/sistema/nucleo/organizacion'
 
 export const capitulos = [
   {
     id: 'resumen',
     titulo: 'Resumen de la organización',
-    descripcion: 'La dotación de un vistazo: aprobado, ocupado, vacantes y lo que pide atención.',
+    descripcion: 'La estructura y la gente de un vistazo: la dotación, lo que falta y lo que pide atención.',
     ruta: `${B}/resumen`,
     recurso: 'sistema:estructura',
     async guion(page, a, { marcarInicio }) {
       marcarInicio()
-      await a.portada(K, 'Resumen de la organización', 'La dotación de Iberia de un vistazo, cada cifra con su fuente')
+      await a.portada(K, 'Resumen', 'La estructura y la gente de Iberia de un vistazo')
       await a.quitarPortada()
-      await a.sub('El Resumen muestra la dotación a la fecha que elijas: lo aprobado, lo ocupado y lo que falta o sobra.')
-      await a.resaltar(bloque(page, 'Dotación aprobada'), 2400)
-      await a.sub('Cada cifra dice de dónde sale y cuándo se calculó. La ⓘ explica exactamente cómo se cuenta.')
-      await a.resaltar(bloque(page, 'Ocupada'), 2000)
+      await a.sub('El Resumen muestra, a la fecha que elijas, la dotación: lo aprobado, lo ocupado, las vacantes y lo que está por encima.')
+      await a.resaltar(bloque(page, 'Dotación aprobada'), 2000)
       await a.resaltar(bloque(page, 'Por encima'), 1600)
-      await a.sub('«Por encima» es gente registrada de más sobre la dotación aprobada: es un hallazgo, no un error de carga.')
-      await a.sub('Debajo, cada dirección contra el plan: la barra clara es lo aprobado y la oscura, lo ocupado.', 600)
-      await a.resaltar(bloque(page, 'Dotación por dirección, contra el plan'), 3200)
-      await a.sub('A la derecha, lo que pide atención: plazas sin titular, personas sin plaza, puntos por conciliar.', 600)
-      await a.resaltar(bloque(page, 'Lo que pide atención'), 3200)
+      await a.sub('La segunda fila dice lo que falta: personas sin plaza, cargos sin descripción, procesos sin dueño y vínculos por confirmar.', 600)
+      await a.resaltar(page.locator('[data-resumen-cifras]'), 3000)
+      await a.sub('Cada cifra dice de dónde sale, y un clic te lleva a su tabla ya filtrada.', 600)
+      await a.sub('Debajo, la dotación de cada dirección contra el plan, y a la derecha lo que pide atención.', 600)
+      await a.resaltar(bloque(page, /^Dotación por dirección/, false), 2600)
+      await a.resaltar(bloque(page, 'Lo que pide atención'), 2600)
+      await a.sub('Más abajo, cómo van las descripciones de cargo y los dueños de proceso.', 600)
+      await a.resaltar(bloque(page, 'Descripciones de cargo'), 2200)
+      await a.resaltar(bloque(page, 'Procesos con dueño'), 2200)
       await a.arriba()
       await a.sub('Con «Datos al», en la barra de arriba, ves la organización como estaba en cualquier fecha.', 600)
       await a.resaltar(page.locator('input[type=date]:visible').first(), 2400)
-      await a.sub('Y cada línea de «Lo que pide atención» te lleva a su tabla, ya filtrada.', 600)
-      await a.clic(bloque(page, 'Lo que pide atención').locator('a').first(), 2600)
       await cierre(a, 'Así pasas del resumen al detalle sin buscar nada a mano.')
     },
   },
@@ -73,18 +76,17 @@ export const capitulos = [
   },
   {
     id: 'plazas',
-    titulo: 'Plazas',
-    descripcion: 'Cada puesto aprobado, con su dotación, sus titulares, vacantes y lo que sobra.',
+    titulo: 'Plazas y dotación',
+    descripcion: 'Cada puesto aprobado con su dotación y sus titulares, el árbol de dependencias y el plan.',
     ruta: `${B}/plazas`,
     recurso: 'sistema:estructura',
     async guion(page, a, { marcarInicio }) {
       marcarInicio()
-      await a.portada(K, 'Plazas', 'Cada puesto aprobado, con quién lo ocupa')
+      await a.portada(K, 'Plazas y dotación', 'Cada puesto aprobado, con quién lo ocupa')
       await a.quitarPortada()
-      await a.sub('Plazas es la tabla de cada puesto vigente: unidad, cargo, dotación aprobada, titulares, vacantes y lo que sobra.')
-      await escenaTabla(page, a, { buscar: 'Compras' })
-      await a.sub('Las plazas con una sugerencia de la IA llevan la marca IA. Este botón las muestra todas: la IA propone, tú decides.', 600)
-      await a.resaltar(boton(page, /Con propuestas de la IA/), 2600)
+      await a.sub('Plazas es la tabla de cada puesto vigente: unidad, cargo, dotación aprobada, ocupadas, vacantes y lo que sobra.')
+      await a.resaltar(page.locator('table').first(), 2200)
+      await escenaTabla(page, a, { buscar: 'Compras', corto: true })
       await a.sub('La dotación y la nómina se editan en la misma celda. Mira: le subo la dotación a esta plaza.', 600)
       const col = await page.locator('thead th').evaluateAll((ths) => ths.findIndex((t) => /Dotación/.test(t.textContent || '')))
       const celda = page.locator('tbody tr').first().locator('td').nth(col)
@@ -93,53 +95,72 @@ export const capitulos = [
       await a.escribir(celda.locator('input').first(), String(antes + 1), 300)
       await a.tecla('Enter', 1800)
       await a.sub('No entra de una vez: queda en «Mis cambios», tu borrador. La celda sigue mostrando lo vigente hasta que se apruebe.', 600)
-      await a.resaltar(page.getByRole('link', { name: /Mis cambios/ }).first(), 2800)
-      await a.sub('Desde «Mis cambios» lo envías con su fecha, y lo aprueba alguien con «Aprobar cambios»: nunca quien lo hizo.', 3400)
-      await abrirFicha(page, a, fila(page, 'Gerente de Compras'), 'Una fila abre la ficha de la plaza: sus ocupantes, de quién depende, su costo y su historia.')
-      await pestanaFicha(page, a, /Ocupantes/, 'En «Ocupantes» está quién la tiene y desde cuándo.')
-      await pestanaFicha(page, a, /Dependencias/, '«Dependencias» muestra lo que cuelga de esta plaza: los procesos que dirige y las rutas de firma donde aparece.')
+      await a.resaltar(page.getByRole('link', { name: /Mis cambios/ }).first(), 2600)
+      await abrirFicha(page, a, fila(page, 'Gerente de Compras'), 'Una fila abre la ficha de la plaza: quién la ocupa, de quién depende y en qué procesos interviene.')
+      await pestanaFicha(page, a, /Ocupantes/, '«Ocupantes» dice quién la tiene y desde cuándo.')
+      await pestanaFicha(page, a, /Procesos/, '«Procesos» dice de cuáles es dueña y en cuáles aprueba, revisa o ejecuta.')
       await cerrarFicha(page, a)
-      await cierre(a, 'Desde Plazas se ve y se corrige la estructura puesto por puesto.')
+      await a.sub('Arriba cambias de vista: el árbol cuelga cada plaza de la plaza a la que reporta.', 600)
+      await a.clic(page.getByRole('link', { name: 'Árbol de dependencias' }).first(), 2800)
+      await a.sub('Y el plan de dotación compara lo aprobado contra el plan del año.', 600)
+      await a.resaltar(page.getByRole('link', { name: 'Plan de dotación' }).first(), 2000)
+      await cierre(a, 'Desde aquí se ve y se corrige la estructura puesto por puesto.')
     },
   },
   {
     id: 'personas',
     titulo: 'Personas',
-    descripcion: 'Quién ocupa cada plaza: nombre, ficha, cargo y unidad.',
+    descripcion: 'La única lista de la gente de Iberia: su plaza, su cuenta, el Portal planta y su formación.',
     ruta: `${B}/personas`,
     recurso: 'sistema:estructura',
     async guion(page, a, { marcarInicio }) {
       marcarInicio()
-      await a.portada(K, 'Personas', 'Quién ocupa cada plaza')
+      await a.portada(K, 'Personas', 'Toda la gente de Iberia en una sola lista')
       await a.quitarPortada()
-      await a.sub('Personas lista a quienes ocupan una plaza: nombre, número de ficha, cargo, unidad y dirección.')
-      await a.sub('«Por nombre del cargo» marca lo que la carga casó solo por el texto del cargo: conviene confirmarlo.', 600)
+      await a.sub('Personas es la única lista de la gente de Iberia: en plaza, sin plaza o por encima de la dotación.')
+      await a.sub('Cada fila dice su cargo, su unidad, si tiene cuenta, si entró al Portal planta y cómo va en su formación.', 600)
+      await a.resaltar(page.locator('table').first(), 2400)
+      await a.sub('Arriba, los filtros rápidos con su cuenta. Un clic y la lista queda filtrada.', 600)
+      await a.clic(page.getByRole('link', { name: /^Sin plaza/ }).first(), 2600)
+      await a.clic(page.getByRole('link', { name: /^Todas/ }).first(), 1600)
       await escenaTabla(page, a, { buscar: 'Analista', textoBuscar: 'Busca por nombre, ficha, cargo o unidad.', corto: true })
-      await abrirFicha(page, a, primeraFila(page), 'Una fila abre la ficha de la persona: su plaza, su unidad y su historia en la estructura.')
+      await a.sub('«≠ padrón» marca cuando el padrón de Capital Humano escribe otro cargo que el de su plaza.', 600)
+      await a.resaltar(page.locator('thead th').filter({ hasText: '≠ padrón' }).first(), 2400)
+      await abrirFicha(page, a, primeraFila(page), 'Una fila abre la ficha de la persona.')
+      await pestanaFicha(page, a, /Cargo y plaza/, '«Cargo y plaza»: su plaza, a quién reporta y su trayectoria. Moverla a otra plaza se propone.')
+      await pestanaFicha(page, a, /^Procesos/, '«Procesos»: en qué procesos interviene por su cargo y su plaza.')
+      await pestanaFicha(page, a, /^Formación/, '«Formación»: lo que pide su cargo y su avance en el curso.')
+      await pestanaFicha(page, a, /^Accesos/, '«Accesos»: su cuenta, su enlace al Portal planta y cuántas veces entró.')
       await cerrarFicha(page, a)
-      await a.sub('Los datos personales —cédula, teléfono, correo— no están aquí: los lleva Capital Humano en el padrón.', 3400)
-      await cierre(a, 'Personas responde rápido a «¿quién está en ese puesto?».')
+      await a.sub('Los datos de Capital Humano —cédula, teléfono, correo— solo los ve quien trabaja el padrón, en su pestaña con candado.', 3400)
+      await cierre(a, 'Padrón y accesos ya no es otra pantalla: todo está aquí y en la ficha de cada persona.')
     },
   },
   {
     id: 'cargos',
     titulo: 'Cargos',
-    descripcion: 'El catálogo de cargos: nombre, familia, nivel, sinónimos y estado.',
+    descripcion: 'El catálogo de cargos y la ficha de cada uno: su descripción, sus plazas, sus procesos y su formación.',
     ruta: `${B}/cargos`,
     recurso: 'sistema:estructura',
     async guion(page, a, { marcarInicio }) {
       marcarInicio()
-      await a.portada(K, 'Cargos', 'El catálogo de cargos de Iberia')
+      await a.portada(K, 'Cargos', 'El catálogo de cargos y la ficha de cada uno')
       await a.quitarPortada()
-      await a.sub('Cargos es el catálogo con lo que pesa cada uno en la estructura: familia, nivel y sinónimos.')
-      await a.sub('Los sinónimos son los otros nombres con que aparece el cargo en nómina o en los organigramas: así la carga los reconoce.', 600)
-      await a.resaltar(page.locator('thead th').filter({ hasText: 'Sinónimos' }).first(), 2600)
-      await escenaTabla(page, a, { buscar: 'Analista', corto: true })
-      await a.sub('Nombre, familia, nivel, sinónimos y estado se editan en la celda; el cambio queda en «Mis cambios» hasta que se aprueba. Un cargo no se borra: se desactiva.', 600)
-      await a.resaltar(page.locator('tbody tr').first(), 2600)
-      await a.sub('Para un cargo que no existe, «+ Nuevo cargo»: también entra al catálogo cuando se aprueba.', 600)
-      await a.resaltar(boton(page, /Nuevo cargo/), 2200)
-      await cierre(a, 'Un catálogo limpio hace que plazas, nómina y organigrama hablen del mismo cargo.')
+      await a.sub('Cargos es el catálogo: familia, nivel y sinónimos, que son los otros nombres con que aparece el cargo.')
+      await a.resaltar(page.locator('thead th').filter({ hasText: 'Sinónimos' }).first(), 2200)
+      await escenaTabla(page, a, { buscar: 'Empacador', corto: true })
+      await a.escribir(page.getByRole('textbox', { name: 'Buscar en la tabla' }).first(), 'Empacador', 1400)
+      await abrirFicha(page, a, fila(page, 'Empacador'), 'Una fila abre la ficha del cargo.')
+      await pestanaFicha(page, a, /^Descripción/, 'La descripción del cargo es un documento vivo: se edita por secciones, con versiones y aprobación.')
+      await pestanaFicha(page, a, /^Plazas y ocupantes/, '«Plazas y ocupantes»: dónde está el cargo en la estructura y quién lo ocupa.')
+      await pestanaFicha(page, a, /^Procesos/, '«Procesos»: qué hace el cargo en cada proceso, con la cita del documento que lo dice.')
+      await pestanaFicha(page, a, /^Formación/, '«Formación»: lo que pide el cargo, del plan de formación por cargo.')
+      await pestanaFicha(page, a, /^Versiones/, '«Versiones»: cómo se llamó y cómo cambió el cargo, con su fecha.')
+      await cerrarFicha(page, a)
+      await a.sub('Lo que el levantamiento sugirió y falta confirmar está en «Por confirmar»: se decide en lote y se propone.', 600)
+      await a.clic(page.getByRole('link', { name: 'Por confirmar' }).first(), 3000)
+      await a.sub('Cada vínculo trae su cita; lo marcas, lo confirmas o lo descartas, y va a «Mis cambios» para que otra persona lo apruebe.', 3400)
+      await cierre(a, 'Un catálogo limpio hace que plazas, nómina, procesos y organigrama hablen del mismo cargo.')
     },
   },
   {
@@ -217,23 +238,22 @@ export const capitulos = [
   },
   {
     id: 'escenarios',
-    titulo: 'Escenarios de la estructura',
-    descripcion: 'Ensayar la estructura sin tocar la de hoy, compararla y mandarla a aprobar.',
+    titulo: 'Escenarios y cambios',
+    descripcion: 'Ensayar la estructura sin tocar la de hoy y seguir tus cambios hasta que se aprueban.',
     ruta: '/sistema/nucleo/escenarios',
     recurso: 'sistema:escenarios',
     async guion(page, a, { marcarInicio }) {
       marcarInicio()
-      await a.portada(K, 'Escenarios', 'Ensayar la estructura sin tocar la de hoy')
+      await a.portada(K, 'Escenarios y cambios', 'Ensayar la estructura sin tocar la de hoy')
       await a.quitarPortada()
       await a.sub('Un escenario es una copia de la estructura para diseñar cómo debería ser, sin tocar la realidad.')
-      await a.sub('Cada uno dice sus altas, cierres, cambios y cuánto mueve la dotación, contra la realidad de su fecha base.', 600)
-      await a.resaltar(page.locator('table').first(), 2600)
-      await a.sub('«+ Nuevo escenario» arranca uno desde hoy.', 600)
-      await a.resaltar(boton(page, /Nuevo escenario/), 2000)
-      await abrirFicha(page, a, fila(page, 'Publicado'), 'Una fila abre su ficha; desde ahí, el lienzo en modo escenario, la comparación y el envío a aprobación.')
-      await a.pausa(1500)
-      await cerrarFicha(page, a)
-      await a.sub('Cuando se aprueba, se publica con su fecha y pasa a ser la realidad desde ese día. Lo anterior queda en el historial.', 3600)
+      await a.sub('Cada uno dice sus altas, cierres y cambios contra la realidad, y si choca con algo que cambió después.', 600)
+      await a.resaltar(bloque(page, 'Escenarios de estructura'), 2800)
+      await a.sub('«+ Nuevo escenario» arranca uno desde hoy. Lo diseña quien edita la estructura y lo aprueba otra persona.', 600)
+      await a.resaltar(boton(page, /Nuevo escenario/), 2200)
+      await a.sub('Debajo, tus cambios: lo que propusiste en cualquier pantalla queda en tu borrador hasta que lo envías.', 600)
+      await a.resaltar(page.locator('h2', { hasText: 'Mis cambios' }).first().locator("xpath=ancestor::*[self::section or contains(@class,'rounded-xl')][1]"), 2800)
+      await a.sub('Al enviarlo eliges desde qué fecha rige; cuando otra persona lo aprueba, entra a la realidad y lo anterior queda en el historial.', 3600)
       await cierre(a, 'Así se discute una reestructuración con números, antes de hacerla.')
     },
   },
@@ -274,7 +294,41 @@ export const capitulos = [
       await escenaTabla(page, a, { buscar: 'Requisición', textoBuscar: 'Filtra por objeto, persona o tipo de cambio.', corto: true })
       await a.sub('La columna «Cambio» dice qué pasó: el estado de antes y el de después, o lo que se dio de alta.', 600)
       await a.resaltar(page.locator('thead th').filter({ hasText: 'Cambio' }).first(), 2600)
+      await a.arriba()
+      await a.sub('Arriba, «Comparar fechas»: elige dos fechas y ves qué cambió entre una y otra, y la dotación de cada mes.', 600)
+      await a.resaltar(boton(page, 'Comparar'), 2600)
       await cierre(a, 'Lo del perímetro de nómina aparece con su candado 🔒, solo para quien tiene el permiso.')
+    },
+  },
+  {
+    id: 'plan-formacion',
+    titulo: 'Plan de formación por cargo',
+    descripcion: 'Qué formación pide cada cargo, obligatoria o recomendada, con su fuente.',
+    ruta: '/sistema/nucleo/formacion/plan',
+    recurso: 'sistema:estructura',
+    async guion(page, a, { marcarInicio }) {
+      marcarInicio()
+      await a.portada(K, 'Plan por cargo', 'Qué formación pide cada cargo')
+      await a.quitarPortada()
+      await a.sub('El plan por cargo dice qué formación pide cada cargo. Una columna por formación del catálogo y una fila por cargo.')
+      await a.resaltar(page.locator('thead').first(), 2400)
+      await a.sub('El punto lleno es obligatoria, el vacío recomendada y la raya, no aplica. Pasa el cursor por una marca y ves su fuente.', 600)
+      await a.resaltar(page.locator('tbody tr').first(), 2400)
+      await a.sub('Lo punteado es una sugerencia: sale de lo que dice la descripción del cargo y espera a que alguien decida.', 600)
+      await a.clic(page.getByRole('link', { name: /Con sugerencias por decidir/ }).first(), 600)
+      await page.waitForURL(/ver=sugerencias/, { timeout: 20000 })
+      await page.waitForLoadState('networkidle')
+      await a.pausa(1200)
+      await a.sub('«Decidir» abre el plan del cargo: eliges cada formación y lo propones.', 600)
+      await a.clic(page.getByRole('button', { name: 'Decidir', exact: true }).first(), 2600)
+      await a.sub('No entra de una vez: va a «Mis cambios» y rige cuando otra persona lo aprueba. Lo anterior queda en la historia del cargo.', 3400)
+      await a.tecla('Escape', 900)
+      await a.sub('Abajo está el catálogo de formaciones, cada una con el documento del SGC que la regula.', 600)
+      await a.resaltar(bloque(page, 'El catálogo de formaciones'), 2800)
+      await a.arriba()
+      await a.sub('Una formación nueva también se propone, con «+ Nueva formación».', 600)
+      await a.resaltar(boton(page, /Nueva formación/), 2200)
+      await cierre(a, 'El cumplimiento de cada persona sale en su ficha, en la pestaña Formación.')
     },
   },
 ]

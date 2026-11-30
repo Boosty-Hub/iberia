@@ -101,7 +101,8 @@ como documento vivo. Cargado en pruebas: catálogo aprobado (110 ajustes, 1 carg
 | Un lote con fecha futura: plazas, unidades y ocupaciones rigen desde esa fecha, pero el catálogo de cargos y la ficha de la persona muestran el cambio desde que se aprueba (la fecha vive en `cargo_version` / `empleado_version`). Si molesta, aplicar lo programado con un reloj | Gabriel | Para decidir |
 | La pantalla del lote (`/sistema/nucleo/escenarios/cambios/[id]`, antes `/sistema/cambios/[id]`) no muestra los datos sensibles de un alta o edición de persona a quien aprueba con la casilla del padrón: `org.sensibles_del_lote` ya existe | Equipo Boosty | Pendiente |
 | Fusionar desde la ficha no pide motivo (el campo de opciones no lo trae) y la baja no ofrece «reemplazado por»; las dos funciones lo aceptan | Equipo Boosty | Pendiente |
-| Regrabar los tutoriales de Organización que cambian (Historial, ficha de cargo y de plaza, Personas) y del Padrón | Equipo Boosty | Pendiente · el de Personas ahora es la lista única (ver abajo) |
+| ~~Regrabar los tutoriales de Organización que cambian~~ | Equipo Boosty | ✅ 30-nov: los 12 capítulos de Organización y personas regrabados con voz y subidos a producción (incluye Personas, Cargos y su ficha, Plazas y dotación, Escenarios y cambios y Plan por cargo) |
+| Los 7 tutoriales de Procesos son del 24-nov, antes del rediseño del 28-nov (sin pestañas, todo desde el mapa) y del bloque Flujo: regrabarlos; y grabar los de Formación (Curso de Ajito, Certificados, Recordatorios) | Equipo Boosty | Pendiente |
 | El módulo unificado de Organización y personas | Equipo Boosty | ✅ Fases 1 a 5 en pruebas (ver abajo); falta la 6 (producción) |
 
 ### El módulo único · fases 1 y 2 (30-nov-2026, rama `organizacion-personas/modulo`, solo PRUEBAS, sin push)
