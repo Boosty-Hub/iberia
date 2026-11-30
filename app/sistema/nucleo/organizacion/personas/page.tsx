@@ -85,17 +85,17 @@ export default async function PersonasPage({ searchParams }: PageProps<'/sistema
         nombre: 'nombre',
         bloqueo: 'bloqueo',
         acciones: [
-          { clave: 'matricular', etiqueta: '🎓 Matricular', principal: true, aplica: 'puede_matricular', ejecutar: matricular },
-          { clave: 'acunar', etiqueta: '🔑 Acuñar enlace', aplica: 'puede_acunar', ejecutar: acunar },
+          { clave: 'matricular', etiqueta: 'Matricular', principal: true, aplica: 'puede_matricular', ejecutar: matricular },
+          { clave: 'acunar', etiqueta: 'Acuñar enlace', aplica: 'puede_acunar', ejecutar: acunar },
           whatsapp
-            ? { clave: 'mandar', etiqueta: '✉ Mandar por WhatsApp', aplica: 'puede_mandar', ejecutar: mandarPorWhatsapp, confirmar: 'Cada enlace es la credencial de esa persona. ¿Mandarlos ahora por WhatsApp?' }
-            : { clave: 'mandar', etiqueta: '✉ Marcar mandados a mano', aplica: 'puede_mandar', ejecutar: marcarMandados },
+            ? { clave: 'mandar', etiqueta: 'Mandar por WhatsApp', aplica: 'puede_mandar', ejecutar: mandarPorWhatsapp, confirmar: 'Cada enlace es la credencial de esa persona. ¿Mandarlos ahora por WhatsApp?' }
+            : { clave: 'mandar', etiqueta: 'Marcar mandados a mano', aplica: 'puede_mandar', ejecutar: marcarMandados },
           { clave: 'enlazar', etiqueta: 'Enlazar cuenta', aplica: 'por_enlazar', ejecutar: enlazarCuentas, confirmar: 'Cada ficha queda enlazada a la cuenta que coincide por el nombre: esa persona verá su Portal planta y su curso con ella. ¿Seguir?' },
           ...(mueve
             ? [
                 {
                   clave: 'mover',
-                  etiqueta: '⇄ Mover a una plaza… (propone)',
+                  etiqueta: 'Mover a una plaza… (propone)',
                   aplica: 'puede_mover',
                   propone: true,
                   pide: {

@@ -139,7 +139,7 @@ las cuentas que siembra `node --env-file=.env.local scripts/plataforma/sembrar-c
 
 Migración `20261120232000_integracion_canal.sql`. Mismas URLs: la app nativa no se recompila.
 
-- **La administración vive en `/sistema/nucleo/canal`** (recurso del módulo: `modulo:reportes`; las
+- **La administración vive en `/sistema/nucleo/canal`** (desde el 30-nov-2026, en el dominio Administración › Portal planta; recurso del módulo: `modulo:reportes`; las
   casillas `modulo:canal` y `modulo:reportes` no cambiaron): Resumen (cinco métricas del registro,
   `ui.m_canal_*`), Publicaciones (archivar, restaurar, fijar, oficial —`canal_moderar_publicacion()`— y quién
   publica o modera —`canal_autorizar()`—), Grupos y Uso (tablas `canal-grupos` y `canal-uso`), y Moderación.
@@ -569,7 +569,7 @@ y una ruedita en vez de piernas.
 - **«No soy yo» abre dónde escribir quién es** (`QuienEres`): el nombre —obligatorio— y el
   área —solo si también está mal—. Queda en `correcciones_padron` como **aviso para Capital
   Humano, no como dato**: el padrón no se toca desde el teléfono, porque de ahí salen los
-  certificados. El equipo lo ve arriba del padrón en `/sistema/personas/padron` (y en la pestaña Padrón de la
+  certificados. El equipo lo ve arriba de Organización y personas › Personas (y en la pestaña Accesos de la
   ficha de la persona) y lo saca con «Ya se le pasó». Lo que decía el padrón lo congela un trigger —no lo manda el navegador—, y
   lo único que cambia en el acto es `matriculas.nombre_corto`: Ajito deja de llamarla por el
   nombre que estaba mal. `probar:adiestramiento` comprueba que solo su dueño la escribe, que
@@ -786,7 +786,10 @@ hueco: doscientas personas que empiezan la lección 0 un martes y no vuelven.
 - **`{enlace}`** es el del curso. El personal —el de `accesos`— se manda desde el padrón
   al matricular; ver abajo.
 
-## El padrón (`/sistema/personas/padron`) y el enlace personal
+## El padrón (Organización y personas › Personas) y el enlace personal
+
+*(Hasta el 30-nov-2026 vivía en «Padrón y accesos», `/sistema/personas/padron`, que hoy redirige: ver «Organización y
+personas · el módulo único».)*
 
 La mesa de trabajo de las ~200 personas: quién está, quién tiene teléfono, quién está
 matriculado, a quién se le mandó su enlace y **quién ha entrado con él**. Desde ahí se
@@ -1093,14 +1096,14 @@ El sistema que reemplaza al dashboard para operar a Iberia (Etapa 1 + rediseño 
   por lo que se ve** (2.5.3): `Desplegable` usa su texto y deja `etiqueta` de `title`; solo uno de icono
   lleva `soloIcono`. ⚠️ Un `sr-only` dentro de una tabla con desplazamiento necesita un padre `relative`:
   si no, se sale del contenedor y ensancha la página en el teléfono.
-- **Formación y padrón (integración del panel viejo, 20-nov-2026)**: el curso de Ajito es NUC-FOR en
-  `/sistema/nucleo/formacion` (Resumen con las métricas `formacion_*`; Avance por área y oficio —cuentas,
-  `ui.formacion_avance()`, con la puerta del tablero— y por persona —`modulo:empleados` · editar—;
-  Certificados, con el lote para imprimir en `/imprimir` y «entregado en mano»; Recordatorios). El padrón es
-  «Padrón y accesos» (`/sistema/personas/padron`, módulo de interfaz `PER-PAD` de `dominios.ts`, no del plan):
-  `TablaDatos` con selección y acciones en lote (`lote`), y la ficha `persona` suma Padrón · Accesos ·
-  Formación con `modulo:empleados` · editar (`lib/plataforma/fichas/padron.ts`). Lo que se hace con el padrón
-  vive una sola vez en `lib/padron-acciones.ts`. Las rutas viejas de `/dashboard` redirigen con sus parámetros.
+- **Formación y padrón (integración del panel viejo, 20-nov-2026; reordenado el 30-nov-2026)**: el curso de Ajito
+  (NUC-FOR, `/sistema/nucleo/formacion`) es hoy la pestaña **Formación** de Organización y personas, con sus vistas
+  Curso de Ajito (las métricas `formacion_*`), Avance por área (cuentas, `ui.formacion_avance()`, con la puerta del
+  tablero), Certificados (el lote para imprimir en `/imprimir` y «entregado en mano») y Recordatorios. El padrón es la
+  lista única de **Personas** (`TablaDatos` con selección y acciones en lote, `lote`), y lo de cada quien, la ficha
+  `persona` (`lib/plataforma/fichas/padron.ts`). Lo que se hace con el padrón vive una sola vez en
+  `lib/padron-acciones.ts`. Las rutas viejas de `/dashboard` redirigen con sus parámetros. Ver «Organización y
+  personas · el módulo único».
   En pruebas, `scripts/plataforma/importar-formacion.mjs [--audios]` copia de producción (solo lectura) el
   estado del curso: sin el token de WhatsApp, sin respuestas y, de `accesos`, solo el estado (nunca el enlace).
 - **Pruebas, siempre contra el proyecto de PRUEBAS** (`SUPABASE_PRUEBAS_*`, cuentas
@@ -1257,8 +1260,8 @@ base deja a mano en `cambios.fecha` (`org.fecha_del_cambio()`).
   que queda; el absorbido queda histórico con `reemplazado_por`, y su nombre y sinónimos se suman al que queda).
   ⚠️ El catálogo (`org.cargo`) muestra lo último aprobado aunque el lote rija en el futuro; la fecha vive en `cargo_version`.
 - **Personas desde la plataforma** (`modulo:empleados` · editar para proponer): `alta_persona` («+ Nueva persona» en
-  Organización › Personas y en el Padrón, con su plaza en el mismo lote —también una plaza nueva del borrador—),
-  `editar_persona` (los datos de la pestaña Padrón de la ficha, con «Editar») y `egreso_persona` («Dar egreso»: con fecha y
+  Organización y personas › Personas, con su plaza en el mismo lote —también una plaza nueva del borrador—),
+  `editar_persona` (los datos de la pestaña «Datos de Capital Humano 🔒» de la ficha, con «Editar») y `egreso_persona` («Dar egreso»: con fecha y
   motivo; cierra sus ocupaciones y la deja inactiva —sin enlace ni directorio—; con fecha futura sigue activa hasta ese día y la
   apaga `org.aplicar_egresos()`, programado con pg_cron si existe). Columnas nuevas `empleados.fecha_egreso` (del directorio) y
   `motivo_egreso` (sin privilegio de columna).
@@ -1281,6 +1284,71 @@ base deja a mano en `cambios.fecha` (`org.fecha_del_cambio()`).
   cuatro lotes (provisionales, cambio de cargo de una plaza dueña, versiones, baja que choca, fusión, alta/edición/egreso,
   privacidad) y deja todo como estaba. ⚠️ Escoge cargos reales: si un cargo se queda sin plazas en la prueba, una baja suya
   pasa (pasó en la primera corrida y hubo que reparar pruebas a mano).
+
+## Organización y personas · el módulo único (fases 1 y 2, desde el 30 de noviembre de 2026)
+
+Encargo del dueño: un solo módulo para la estructura y la gente. Maqueta aprobada en
+`plataforma/propuestas/organizacion-y-personas.html` (pestañas, fichas y las notas «Hoy → Queda en») y plan en
+`plan-organizacion-y-personas.html`. Migración `20261130100000_organizacion_y_personas_menu.sql`. **Ninguna ruta de datos,
+código de módulo ni casilla cambió**; lo que falta (fases 3–5) está en `PENDIENTES.md`.
+
+- **El menú** (fase 1). Dominios del riel (`DOMINIOS` de `lib/plataforma/dominios.ts`; la clave `organizacion` es el nuevo):
+  **Organización y personas** (NUC-ORG, que se llama así, y NUC-FOR), **Procesos** (NUC-PRO, NUC-FRM, NUC-MEJ, NUC-ARC; NUC-DOC
+  sigue oculto), **Seguridad y salud** (PER-SST, PER-MED, PER-PCP, planificados) y **Administración** con el **Portal planta**
+  (NUC-CAN, mismas rutas `/sistema/nucleo/canal`: la app no se recompila). El dominio sale de `control.modulo.dominio` (la
+  migración lo cambia) y `POR_CODIGO` lo repite para no depender de ella. Ya no hay dominio «Personas».
+- **Talento y Administración de personal** (PER-TAL, PER-ADM) están `FUNDIDOS` en NUC-ORG: no salen como módulos en la columna;
+  son cinco pestañas «Planificado» (`PLANIFICADAS_ORG`: Ingreso e inducción, Desempeño y competencias, Solicitudes y
+  asistencia, Egreso, Nómina 🔒) en `/sistema/nucleo/organizacion/plan/[clave]`, con `recurso: 'modulo:programa'` (el plan solo
+  lo ve quien lee la hoja de ruta o el administrador). `/sistema/modulo/PER-TAL|PER-ADM` lleva a la primera.
+- **Las pestañas de NUC-ORG** (las de la maqueta): Resumen · Organigrama · Personas · Cargos · Plazas y dotación · Costos 🔒 ·
+  Requisiciones · Escenarios y cambios · Formación · Conciliación · Historial · (Planificado). Una `Pestana` puede tener:
+  - `alternos`: otra casilla que también la abre (Personas: `sistema:estructura` **o** `modulo:empleados` · editar);
+  - `sub`: sus vistas, cada una con su ruta y su casilla (Plazas y dotación = Plazas + Plan de dotación; Formación = Curso de
+    Ajito + Avance por área + Certificados + Recordatorios). La pestaña sale si alguna vista se puede abrir y lleva a la
+    primera; `PestanasModulo` pinta debajo la barra segmentada. Así ninguna casilla se pierde (las páginas de Formación
+    pintan la cabecera de NUC-ORG; quien solo tiene Formación ve NUC-FOR en la columna y solo esa pestaña);
+  - `plan`: va al final, tras una raya y en gris (en la columna, bajo «Planificado»).
+  🔴 Las pestañas se filtran siempre con `pestanasPermitidas()` (layout y cabecera); `moduloDeRuta`/`pestanaDeRuta`/`rutaActiva`
+  cuentan las vistas, y si dos módulos reclaman una ruta gana NUC-ORG. ⚠️ Un `sr-only` dentro de la barra de pestañas
+  ensanchaba la página 960 px: la barra que se desliza lleva `relative`.
+- **Personas, la única lista** (fase 2, `/sistema/nucleo/organizacion/personas`, `lib/plataforma/tablas-personas.ts`): todas las
+  del padrón —en plaza, sin plaza, sobre la dotación— con cargo (el de su plaza; «≠ padrón» si el padrón escribe otro, contando
+  los sinónimos del catálogo), unidad, «En la estructura», cuenta, Portal planta (su enlace) y formación. Dos fuentes según la
+  casilla: `padron` (`modulo:empleados` · editar: `padron_estado` + estructura + cuentas, con lote) y `personas`
+  (`sistema:estructura`: el directorio de `empleados`, solo activas, sin nada del padrón; es la que puede leer el asistente
+  de IA, `padron` sigue en `FUERA`). Las arman `leerPadron(al)` / `leerDirectorio(al, cliente)` de `lib/plataforma/padron.ts`.
+  Filtros rápidos de la maqueta arriba (con su cuenta) y la lista de «No soy yo» de siempre.
+  - **En lote**: Matricular, Acuñar enlace, Mandar por WhatsApp / Marcar mandados, **Enlazar cuenta**
+    (`enlazarCuentasPropuestas`: el cruce se hace en el servidor) y **Mover a una plaza…** (estructura · editar): una acción de
+    lote puede pedir un valor (`AccionLote.pide`: la plaza de destino y la fecha) y `propone`; `moverAPlaza` propone
+    `mover_ocupacion` o, a quien no tiene plaza, `asignar_ocupacion` de titular (al borrador «Mis cambios»).
+  - Desaparecen como pantallas «Padrón y accesos», la vieja Organización › Personas (solo ocupantes) y Formación › Avance por
+    persona. **Las rutas viejas redirigen con sus parámetros desde `proxy.ts`** (`lib/plataforma/rutas-movidas.ts`;
+    `/sistema/personas/padron` → Personas, `/sistema/nucleo/formacion/avance/personas` → Personas con `f.estado` → `f.curso`,
+    `/sistema/modulo/PER-TAL|PER-ADM` → su pestaña): ⚠️ un `redirect()` dentro de una página de `/sistema` llega con la página
+    en streaming (hay `loading.tsx`) y responde 200; las páginas viejas también redirigen, por si acaso.
+- **La ficha de la persona** (`fichaPersona` en `lib/plataforma/fichas/organizacion.ts`) usa `Ficha.pestanasPropias`: solo sus
+  secciones, sin Datos/Relaciones/Documentos/Aprobaciones/IA, y la línea de tiempo con comentarios al final de Historial
+  (`lineaEn`). **Resumen** (con «Pide atención»: cargo distinto, sin plaza, cargada a mano, sobre la dotación) · **Cargo y
+  plaza** (plaza, dotación, mover —propone—, trayectoria con «Terminar», rutas donde firma) · **Procesos** (`org.procesos_de_plaza`:
+  los de su cargo y su plaza por rol, con «sugerido» y el documento) · **Formación** · **Accesos** (cuenta, si su rol entra al
+  Portal planta, enlace y entradas, «No soy yo») · **Datos de Capital Humano 🔒** (la pestaña Padrón de antes: misma puerta,
+  edición por propuesta y egreso) · **Historial** (versiones de `empleado_version` y la auditoría de sus plazas). Formación,
+  Accesos y Datos de CH salen de `seccionesPadron` (`modulo:empleados` · editar); sin esa casilla no llegan.
+- **Usuarios deja de listar a la gente de Iberia**: las cuentas de Iberia con ficha salen en un recuadro que enlaza a cada
+  ficha; la lista es de las externas (Boosty, pruebas) y las de Iberia sin ficha (que se enlazan ahí). En la ficha, quien tiene
+  `modulo:usuarios` ve y cambia el rol, la desactiva o le quita el enlace (`manejarCuenta`, acciones `cuenta.*`); los perfiles
+  ajenos solo los lee el nivel administrador (RLS de `profiles`). La ficha de la persona la abre la estructura, el padrón o
+  `modulo:usuarios`.
+- Los datos sensibles siguen cerrados igual: nada nuevo lee `empleados` fuera de las columnas del directorio, y lo del padrón
+  sigue saliendo de `padron_estado` (`es_editor()`) y `contactosDe`.
+- Pruebas (contra PRUEBAS, dev en el 3005): `probar-modulos-permisos.mjs [--rol …]` (suma que ninguna casilla del menú de `main`
+  se pierde y que las rutas viejas redirigen con sus parámetros), `probar-privacidad`, `probar:padron` (apunta a producción
+  por defecto: correrlo con las `SUPABASE_PRUEBAS_*` sobrescritas, `BASE_URL=http://localhost:3005` y `--email
+  admin.pruebas@plataforma.local`) y `node --env-file=.env.local scripts/plataforma/mirar-personas.mjs` (riel, Personas con
+  selección y «Mover a una plaza…», ficha en Accesos y Procesos, Administración › Portal planta y una ruta vieja, en escritorio
+  y a 390 px; no escribe).
 
 ## El flujo del proceso (desde el 29 de noviembre de 2026)
 

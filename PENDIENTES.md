@@ -101,8 +101,31 @@ como documento vivo. Cargado en pruebas: catálogo aprobado (110 ajustes, 1 carg
 | Un lote con fecha futura: plazas, unidades y ocupaciones rigen desde esa fecha, pero el catálogo de cargos y la ficha de la persona muestran el cambio desde que se aprueba (la fecha vive en `cargo_version` / `empleado_version`). Si molesta, aplicar lo programado con un reloj | Gabriel | Para decidir |
 | La pantalla del lote (`/sistema/cambios/[id]`) no muestra los datos sensibles de un alta o edición de persona a quien aprueba con la casilla del padrón: `org.sensibles_del_lote` ya existe | Equipo Boosty | Pendiente |
 | Fusionar desde la ficha no pide motivo (el campo de opciones no lo trae) y la baja no ofrece «reemplazado por»; las dos funciones lo aceptan | Equipo Boosty | Pendiente |
-| Regrabar los tutoriales de Organización que cambian (Historial, ficha de cargo y de plaza, Personas) y del Padrón | Equipo Boosty | Pendiente |
-| El módulo unificado de Organización y personas (estas pantallas viven hoy en Organización y en el Padrón) | Equipo Boosty | Siguiente fase |
+| Regrabar los tutoriales de Organización que cambian (Historial, ficha de cargo y de plaza, Personas) y del Padrón | Equipo Boosty | Pendiente · el de Personas ahora es la lista única (ver abajo) |
+| El módulo unificado de Organización y personas | Equipo Boosty | ✅ Fases 1 y 2 en pruebas (ver abajo); faltan 3–5 |
+
+### El módulo único · fases 1 y 2 (30-nov-2026, rama `organizacion-personas/modulo`, solo PRUEBAS, sin push)
+
+✅ Menú: dominio «Organización y personas» (NUC-ORG + NUC-FOR, con Talento y Administración de personal como pestañas
+«Planificado»), «Procesos» solo, Portal planta en Administración y «Seguridad y salud» planificado (migración
+`20261130100000_organizacion_y_personas_menu.sql`). Personas es la lista única y la ficha de la persona tiene sus pestañas;
+Padrón y accesos, Organización › Personas vieja y Avance por persona desaparecen (redirigen). `probar-modulos-permisos` sin
+fallos con los 5 roles, `probar-privacidad` 93/93, `probar:padron` 25/25 (contra pruebas), `probar-cambios` y
+`probar-autogestion` sin fallos, `mirar-personas.mjs` sin fallos. Cómo quedó, en `AGENTS.md` («Organización y personas · el
+módulo único»).
+
+| Qué | De quién | Estado |
+|---|---|---|
+| **OK para producción**: la migración `20261130100000` (solo cambia `control.modulo`: dominio, nombre y orden) y el despliegue. Avisar a quien entraba por «Personas» que ahora es «Organización y personas › Personas», y a Capital Humano que el padrón es esa lista | Gabriel; Equipo Boosty | Pendiente |
+| Regrabar los tutoriales que cambian: Personas (otra pantalla), «Plazas» → «Plazas y dotación» (Dotación es su vista), «Escenarios» → «Escenarios y cambios», y grabar los de Formación (ahora pestaña del módulo) | Equipo Boosty | Pendiente |
+| **Fase 3** · Cargos y descripciones: ficha de cargo con la descripción por secciones plegables y editables, versiones y aprobación (dueño de la unidad y Capital Humano), plazas y ocupantes, sus procesos por rol (`org.procesos_de_cargo`); bandeja «Por confirmar» de vínculos sugeridos y dueños propuestos con su cita, para confirmar o descartar en lote | Equipo Boosty | Siguiente |
+| **Fase 4** · Organigrama, dotación y procesos por caja: al tocar una caja, plaza, ocupante y sus procesos; en el proceso, el dueño y los cargos enlazados a sus cajas; Plazas y dotación en una sola pantalla (tabla o árbol de dependencias, plan de dotación: hoy son dos vistas de la misma pestaña); Resumen nuevo con las cifras del registro de métricas | Equipo Boosty | Pendiente |
+| **Fase 5** · Escenarios y cambios: el borrador «Mis cambios» (`/sistema/cambios`, hoy de Mi día) dentro de la pestaña, y escenarios que incluyan descripciones y enlaces a procesos | Equipo Boosty | Pendiente |
+| Formación › «Plan por cargo» (qué formación pide cada cargo, de la maqueta) no existe todavía: necesita su tabla y su propuesta | Equipo Boosty | Pendiente |
+| «Datos de Capital Humano 🔒»: la maqueta pide «Ver (queda registrado)» —lectura registrada— y una casilla propia; hoy es la misma puerta de siempre (`modulo:empleados` · editar) sin registro de la lectura | Gabriel | Para decidir |
+| La lista y los cruces no cuadran con la cola de Conciliación (cargo distinto, sin plaza, cargadas a mano): decidir si la conciliación se alimenta de esta lista | Gabriel | Para decidir |
+| Las 54 personas del Programa siguen en su tabla: casarlas con su ficha del padrón (decisión pendiente de la maqueta) | Gabriel | Para decidir |
+| La cuenta en la ficha (rol, desactivar, quitar el enlace) solo la ve el nivel administrador: la RLS de `profiles` no deja leer perfiles ajenos a otro rol con `modulo:usuarios` | Equipo Boosty | Para revisar si hace falta |
 
 ### El flujo del proceso (29-nov-2026, rama `procesos/flujos` sobre la Fase 0, solo PRUEBAS)
 

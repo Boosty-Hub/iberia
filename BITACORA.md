@@ -64,6 +64,24 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 30 de noviembre · Sesión 69 — Organización y personas, el módulo único (fases 1 y 2, en pruebas)
+
+**Encargo aprobado por Gabriel**: calcar la maqueta `plataforma/propuestas/organizacion-y-personas.html` (fases 1 y 2 del plan).
+Rama `organizacion-personas/modulo`, commits locales sin push; migración `20261130100000` **solo en pruebas**.
+
+- **Construido**: el riel con «Organización y personas» (NUC-ORG + NUC-FOR), «Procesos» solo, Portal planta en Administración
+  y «Seguridad y salud» planificado; Talento y Administración de personal como pestañas «Planificado»; pestañas con vistas
+  (Plazas y dotación, Formación) para no perder casillas. Personas es la lista única (lote + «Enlazar cuenta» + «Mover a una
+  plaza…» por propuesta) y la ficha de la persona tiene sus siete pestañas; Usuarios ya no lista a la gente de Iberia.
+- **Decidido** (sin preguntar, por lo que dice la maqueta): las rutas de datos no cambian (Personas sigue en
+  `/sistema/nucleo/organizacion/personas`, el Portal planta en `/sistema/nucleo/canal`); las viejas redirigen desde `proxy.ts`.
+- **Se rompió y se arregló**: un `sr-only` en la barra de pestañas ensanchaba la página 960 px; un `redirect()` en una página de
+  `/sistema` respondía 200 (streaming), por eso las rutas viejas van en el proxy; los rótulos del lote con emoji rompían
+  `probar:padron` (`/^matricular/`).
+- **Verificado** contra pruebas: `probar-modulos-permisos` con los 5 roles, `probar-privacidad` 93/93, `probar:padron` 25/25,
+  `probar-cambios`, `probar-autogestion` y `mirar-personas.mjs` sin fallos. Lo que falta (producción, tutoriales, fases 3–5),
+  en `PENDIENTES.md`.
+
 ## 29 y 30 de noviembre · Sesión 68 — Organización y personas (fase 0), flujos por proceso y la primera carga
 
 **Pedidos de Gabriel** (voz y Telegram): un solo módulo «Organización y personas» (una sola lista de personas; Padrón y
