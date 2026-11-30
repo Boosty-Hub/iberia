@@ -36,8 +36,13 @@ export function FichaObjeto({
   alCambiar?: () => void
   ranuras?: Partial<Record<ClavePestana, ReactNode>>
 }) {
-  const [elegida, setPestana] = useState<ClavePestana>('datos')
-  const { fijar } = useContextoUrl()
+  const { fijar, sp } = useContextoUrl()
+  // `fp=<pestaña>` en la URL abre la ficha en esa pestaña (30-nov-2026: «Procesos» de un cargo desde otra pantalla).
+  const [elegida, setPestana] = useState<ClavePestana>(() => {
+    const fp = sp.get('fp')
+    if (!fp) return 'datos'
+    return (['datos', 'relaciones', 'linea', 'documentos', 'aprobaciones', 'ia'].includes(fp) ? fp : `s:${fp}`) as ClavePestana
+  })
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (variante === 'panel') titulo.current?.focus()

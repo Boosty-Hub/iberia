@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { puede, requerirSesion } from '@/lib/auth'
+import { puede, puedeDisenar, requerirSesion } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { hoyCaracas } from '@/lib/plataforma/formato'
 import { aNumero, dotacionEnEscenario, editarCargo, editarComponente, editarPlaza, fijarCostoCargo } from '@/lib/plataforma/fichas/organizacion-acciones'
@@ -33,7 +33,7 @@ export async function editarCeldaPlaza(esc: string | null, ref: string, columna:
     const n = Number.parseInt(valor, 10)
     if (!Number.isInteger(n) || n < 0 || n > 999) return { error: 'La dotación es un número entero.' }
     if (esc) {
-      if (!puede(sesion, 'sistema:escenarios', 'editar')) return { error: 'Tu rol no puede editar escenarios.' }
+      if (!puedeDisenar(sesion, 'editar')) return { error: 'Tu rol no puede editar escenarios.' }
       return listo(await dotacionEnEscenario(supabase, esc, ref, n))
     }
     if (!puede(sesion, 'sistema:estructura', 'editar')) return { error: 'Tu rol no puede editar la estructura.' }

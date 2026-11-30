@@ -4482,6 +4482,7 @@ export type Database = {
       }
       publicar_cambios: { Args: { p_esc: string }; Returns: undefined }
       publicar_escenario: { Args: { p_esc: string }; Returns: undefined }
+      puede_disenar: { Args: { p_accion?: string }; Returns: boolean }
       quitar_cambio: { Args: { p_id: string }; Returns: undefined }
       registrar_candidato: {
         Args: { p_candidato: string; p_fecha: string; p_req: string }
@@ -4517,6 +4518,30 @@ export type Database = {
       terminar_ocupacion: {
         Args: { p_fecha: string; p_id: string; p_motivo?: string }
         Returns: undefined
+      }
+      vinculos_por_confirmar: {
+        Args: { p_cargo?: string; p_proceso?: string }
+        Returns: {
+          cargo: string
+          cargo_id: string
+          cita: string
+          confianza: string
+          creado_en: string
+          documento_codigo: string
+          documento_id: string
+          dueno_actual: string
+          evidencias: number
+          origen: string
+          plaza_ref: string
+          plazas_del_cargo: number
+          proceso: string
+          proceso_codigo: string
+          proceso_nivel: number
+          proceso_ref: string
+          rol: string
+          rol_generico: string
+          vinculo_id: string
+        }[]
       }
     }
     Enums: {
@@ -8475,6 +8500,28 @@ export type Database = {
           sinonimos: string[]
         }[]
       }
+      carriles_por_confirmar: {
+        Args: { p_cargo?: string }
+        Returns: {
+          abierta: boolean
+          actividades: number
+          cargo: string
+          cargo_id: string
+          carril: string
+          enlace: string
+          escrito: string
+          flujo: string
+          flujo_id: string
+          nombre: string
+          nota: string
+          proceso: string
+          proceso_codigo: string
+          proceso_ref: string
+          version_estado: string
+          version_id: string
+          version_numero: number
+        }[]
+      }
       comparar_escenario_procesos: {
         Args: { p_escenario: string }
         Returns: {
@@ -8504,6 +8551,7 @@ export type Database = {
           vigentes: number
         }[]
       }
+      crear_descripcion_cargo: { Args: { p_cargo: string }; Returns: string }
       crear_escenario_procesos: {
         Args: { p_descripcion?: string; p_nombre: string; p_raiz?: string }
         Returns: string
@@ -9479,6 +9527,15 @@ export type Database = {
           valor: number
         }[]
       }
+      m_cargos_sin_descripcion: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
       m_documentos_en_conciliacion: {
         Args: { p_al?: string; p_escenario?: string }
         Returns: {
@@ -9623,6 +9680,15 @@ export type Database = {
           valor: number
         }[]
       }
+      m_personas_sin_plaza: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
       m_plataforma_hitos: {
         Args: { p_al?: string; p_escenario?: string }
         Returns: {
@@ -9704,6 +9770,15 @@ export type Database = {
           valor: number
         }[]
       }
+      m_procesos_sin_dueno: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
       m_procesos_validados: {
         Args: { p_al?: string; p_escenario?: string }
         Returns: {
@@ -9768,6 +9843,15 @@ export type Database = {
         }[]
       }
       m_tasa_paralelo: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
+      m_vinculos_por_confirmar: {
         Args: { p_al?: string; p_escenario?: string }
         Returns: {
           calculado_en: string

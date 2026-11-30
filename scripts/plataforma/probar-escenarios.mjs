@@ -93,6 +93,49 @@ const sinGente = plazas.find((x) => !ocup.some((o) => o.plaza_ref === x.ref) && 
   await lote(antes.dotacion)
 }
 
+// 4 · Quien edita la estructura diseña escenarios aunque no tenga la casilla «Escenarios» (30-nov-2026, fase 5); los
+// aprueba quien tiene «Aprobar cambios», nunca el autor. Un rol de prueba con solo «Estructura · ver y editar».
+{
+  const CLAVE = 'prueba-disena-estructura'
+  let { data: rol } = await admin.from('roles').select('id').eq('clave', CLAVE).maybeSingle()
+  if (!rol) rol = (await admin.from('roles').insert({ clave: CLAVE, nombre: 'Prueba · edita la estructura', descripcion: 'Rol de prueba de probar-escenarios: solo la estructura, sin la casilla Escenarios.', nivel: 'usuario', sistema: false }).select('id').single()).data
+  await admin.from('rol_permisos').delete().eq('rol_id', rol.id)
+  await admin.from('rol_permisos').insert([{ rol_id: rol.id, recurso: 'sistema:estructura', ver: true, crear: false, editar: true, eliminar: false }])
+  const email = 'estructura.pruebas@plataforma.local'
+  const { data: lista } = await admin.auth.admin.listUsers({ perPage: 200 })
+  let u = lista.users.find((x) => x.email === email)
+  if (!u) u = (await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { nombre_completo: 'Edita la estructura (prueba)', rol_clave: 'usuario-iberia', organizacion: 'iberia' } })).data.user
+  await admin.from('profiles').update({ rol_id: rol.id, rol: 'usuario', activo: true }).eq('id', u.id)
+  const disenador = await cliente(email)
+  const lector = await cliente('lector.pruebas@plataforma.local')
+  const ol = await lector.c.schema('org').rpc('crear_escenario_estructura', { p_nombre: 'Prueba · lector', p_fecha: hoy })
+  ok(!!ol.error, `sin editar la estructura no se crea un escenario (${ol.error?.message?.slice(0, 50) ?? 'lo creó'})`)
+  if (ol.data) creados.push(ol.data)
+  const { data: esc, error: e0 } = await disenador.c.schema('org').rpc('crear_escenario_estructura', { p_nombre: 'Prueba · quien edita la estructura', p_fecha: hoy })
+  ok(!e0 && !!esc, `con «Estructura · editar» y sin «Escenarios», crea un escenario (${e0?.message ?? 'ok'})`)
+  if (esc) {
+    creados.push(esc)
+    const { data: vis } = await disenador.c.schema('org').from('escenario').select('id').eq('id', esc)
+    ok(vis?.length === 1, 'y lo ve en la lista')
+    const { data: d0 } = await disenador.c.schema('org').from('plaza').select('dotacion').eq('escenario_id', esc).eq('ref', sinGente.ref).single()
+    const { data: ed, error: e1 } = await disenador.c.schema('org').from('plaza').update({ dotacion: (d0?.dotacion ?? 1) + 1 }).eq('escenario_id', esc).eq('ref', sinGente.ref).select('id')
+    ok(!e1 && ed?.length === 1, `edita las plazas del escenario (${e1?.message ?? 'ok'})`)
+    const { data: real } = await disenador.c.schema('org').from('plaza').update({ dotacion: 99 }).is('escenario_id', null).eq('ref', sinGente.ref).select('id')
+    ok(!real?.length, 'pero la realidad no la toca')
+    const { data: sol, error: e2 } = await disenador.c.schema('org').rpc('enviar_escenario', { p_esc: esc, p_vigente_desde: hoy })
+    ok(!e2 && !!sol, `lo envía a aprobación (${e2?.message ?? 'ok'})`)
+    if (sol) {
+      const { data: paso } = await admin.schema('flujo').from('paso').select('id').eq('solicitud_id', sol).eq('decision', 'pendiente').single()
+      const propio = await disenador.c.schema('flujo').rpc('decidir', { p_paso: paso.id, p_decision: 'aprobado' })
+      ok(!!propio.error, `el autor no se lo aprueba (${propio.error?.message?.slice(0, 60) ?? 'lo aprobó'})`)
+      const ajeno = await lector.c.schema('flujo').rpc('decidir', { p_paso: paso.id, p_decision: 'aprobado' })
+      ok(!!ajeno.error, `sin «Aprobar cambios» tampoco (${ajeno.error?.message?.slice(0, 60) ?? 'lo aprobó'})`)
+      const r = await aprobador.c.schema('flujo').rpc('decidir', { p_paso: paso.id, p_decision: 'rechazado', p_comentario: 'prueba, se rechaza' })
+      ok(!r.error, `quien aprueba cambios sí decide (aquí lo rechaza para no publicar) (${r.error?.message ?? 'ok'})`)
+    }
+  }
+}
+
 // Limpieza: lo que quedó en borrador se descarta.
 await admin.schema('org').from('escenario').update({ estado: 'descartado' }).in('id', creados).eq('estado', 'borrador')
 console.log(fallos ? `\n${fallos} fallos` : '\nTodo bien.')

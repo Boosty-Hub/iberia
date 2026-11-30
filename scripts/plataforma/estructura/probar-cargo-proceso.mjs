@@ -172,6 +172,47 @@ console.log(`Proceso de la prueba del dueño: «${nombreP}» (dueño ${cargoDe.g
   ok(l.some((x) => x.vinculo_id === g.id && x.via === 'generico'), `«Jefe del Área» de «${pr.nombre}» le llega al jefe de la unidad del dueño`)
 }
 
+// 8 · Fases 3 a 5 (30-nov-2026): la bandeja «Por confirmar», las cifras del Resumen y la descripción desde la plantilla.
+{
+  const t0 = Date.now()
+  const v = await lector.c.schema('org').rpc('vinculos_por_confirmar').range(0, 999)
+  ok(!v.error && v.data.length > 0 && Date.now() - t0 < 5000, `el lector lee los vínculos por confirmar, con su cita (${v.error?.message ?? `${v.data.length} en ${Date.now() - t0} ms`})`)
+  ok(!v.error && v.data.every((x) => x.vinculo_id && x.proceso && (x.cargo || x.rol_generico)), 'cada sugerido trae su proceso y su cargo (o rol genérico)')
+  const va = await ajeno.c.schema('org').rpc('vinculos_por_confirmar').range(0, 9)
+  ok(!va.error && va.data.length === 0, 'sin estructura ni procesos, la bandeja sale vacía')
+  const k = await lector.c.schema('sgc').rpc('carriles_por_confirmar').range(0, 999)
+  ok(!k.error && k.data.every((x) => ['sugerido', 'sin_cargo'].includes(x.enlace)), `los carriles por confirmar son solo los sugeridos y los sin cargo (${k.error?.message ?? k.data.length})`)
+  const ka = await ajeno.c.schema('sgc').rpc('carriles_por_confirmar').range(0, 9)
+  ok(!ka.error && ka.data.length === 0, 'sin permiso, tampoco los carriles')
+  const claves = ['personas_sin_plaza', 'cargos_sin_descripcion', 'procesos_sin_dueno', 'vinculos_por_confirmar']
+  const { data: ms } = await lector.c.schema('ui').rpc('metricas', { p_claves: claves })
+  ok(claves.every((c) => (ms ?? []).some((m) => m.clave === c && m.permitida && m.valor !== null && !m.error)), 'las cuatro cifras nuevas están en el registro y el lector las ve')
+  const vpc = (ms ?? []).find((m) => m.clave === 'vinculos_por_confirmar')
+  let total = 0
+  for (let desde = 0; ; desde += 1000) {
+    const { data } = await lector.c.schema('org').rpc('vinculos_por_confirmar').range(desde, desde + 999)
+    total += data?.length ?? 0
+    if (!data || data.length < 1000) break
+  }
+  ok(Number(vpc?.detalle?.vinculos) === total, `la cifra «Por confirmar» cuenta lo mismo que la bandeja (${vpc?.detalle?.vinculos} = ${total})`)
+  const { data: ma } = await ajeno.c.schema('ui').rpc('metricas', { p_claves: claves })
+  ok((ma ?? []).every((m) => !m.permitida || m.valor === null), 'sin la estructura, las cifras no llegan')
+
+  // La descripción desde la plantilla: el lector no la crea; el autor sí, en su borrador; un cargo con descripción, no.
+  const conDesc = new Set(o(await sgc.from('documento').select('cargo_id').eq('tipologia', 'descripcion_cargo').neq('estado', 'retirado').not('cargo_id', 'is', null)).map((d) => d.cargo_id))
+  const sinDesc = cargos.find((c) => c.activo && !conDesc.has(c.id))
+  const lc = await lector.c.schema('sgc').rpc('crear_descripcion_cargo', { p_cargo: sinDesc.id })
+  ok(!!lc.error, `sin «Documentos · editar» no se crea una descripción (${lc.error?.message?.slice(0, 60) ?? 'la creó'})`)
+  const ac = await autor.c.schema('sgc').rpc('crear_descripcion_cargo', { p_cargo: sinDesc.id })
+  const vs = ac.data ? o(await sgc.from('documento_version').select('estado, creado_por, contenido').eq('documento_id', ac.data)) : []
+  ok(!ac.error && vs.length === 1 && vs[0].estado === 'borrador' && vs[0].creado_por === autor.id && vs[0].contenido.secciones.length === 8, `«Crear descripción» de «${sinDesc.nombre}» abre la plantilla en el borrador de quien la pide (${ac.error?.message ?? `${vs[0]?.contenido.secciones.length} secciones`})`)
+  const vista = ac.data ? await lector.c.schema('sgc').from('documento_version').select('id').eq('documento_id', ac.data) : { data: [] }
+  ok((vista.data ?? []).length === 0, 'el borrador no lo ve nadie más hasta que se envía')
+  const otra = await autor.c.schema('sgc').rpc('crear_descripcion_cargo', { p_cargo: sinDesc.id })
+  ok(!!otra.error, 'un cargo con descripción no estrena otra')
+  if (ac.data) await sgc.from('documento').delete().eq('id', ac.data)
+}
+
 // Como estaba: los dos vínculos de la prueba 4 vuelven a sugeridos (mantenimiento, con la clave de servicio).
 for (const x of [aConfirmar, aDescartar]) {
   await org.from('cargo_proceso').update({ estado: 'sugerido', decidido_por: null, decidido_en: null, aprobado_por: null, vigencia: x.vigencia, plaza_ref: x.plaza_ref, nota: x.nota }).eq('id', x.id)

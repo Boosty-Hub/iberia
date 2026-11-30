@@ -1,5 +1,5 @@
 import 'server-only'
-import { puede } from '@/lib/auth'
+import { puede, puedeDisenar } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { mensajeDeError } from '@/components/sistema/organizacion/datos'
 import type { ResultadoAccionFicha, TipoFicha } from '@/lib/plataforma/ficha-tipos'
@@ -316,6 +316,14 @@ const cargo: ManejadorFicha = async (sesion, id, accion, e) => {
     if (n === null) return { error: 'Escribe un monto (por ejemplo, 1.250,00).' }
     return fijarCostoCargo(supabase, id, fecha, accion === 'cargo.salario' ? { salario: n } : { bonos: n })
   }
+  // La descripción del cargo desde la plantilla (30-nov-2026): nace en el borrador de quien la pide y rige cuando la
+  // aprueba la ruta de los documentos del SGC. La pide quien edita documentos, no quien edita la estructura.
+  if (accion === 'cargo.descripcion') {
+    if (!puede(sesion, 'sistema:documentos', 'editar')) return sinPermiso('editar documentos del SGC')
+    const { error } = await supabase.schema('sgc').rpc('crear_descripcion_cargo', { p_cargo: id })
+    if (error) return { error: mensajeDeError(error) }
+    return { ok: 'Descripción creada con la plantilla, en tu borrador. Complétala sección por sección y envíala a revisión: nadie más la ve hasta entonces.' }
+  }
   if (!puede(sesion, 'sistema:estructura', 'editar')) return sinPermiso('editar el catálogo de cargos')
   if (accion === 'cargo.baja') {
     return proponer(
@@ -427,7 +435,7 @@ const escenario: ManejadorFicha = async (sesion, id, accion, e) => {
       return decidir(supabase, e)
     case 'esc.nombre':
     case 'esc.descripcion': {
-      if (!puede(sesion, 'sistema:escenarios', 'editar')) return sinPermiso('editar escenarios')
+      if (!puedeDisenar(sesion, 'editar')) return sinPermiso('editar escenarios')
       const v = (e.valor ?? '').trim()
       if (accion === 'esc.nombre' && v.length < 3) return { error: 'El nombre necesita al menos tres letras.' }
       const cambio = accion === 'esc.nombre' ? { nombre: v } : { descripcion: nulo(v) }
@@ -437,7 +445,7 @@ const escenario: ManejadorFicha = async (sesion, id, accion, e) => {
       return { ok: 'Guardado.' }
     }
     case 'esc.enviar': {
-      if (!puede(sesion, 'sistema:escenarios', 'editar')) return sinPermiso('enviar escenarios')
+      if (!puedeDisenar(sesion, 'editar')) return sinPermiso('enviar escenarios')
       const fecha = e.fecha ?? hoyCaracas()
       if (fecha < hoyCaracas()) return { error: 'No se permite una vigencia retroactiva: elige hoy o una fecha futura.' }
       const { error } = await org.rpc('enviar_escenario', { p_esc: id, p_vigente_desde: fecha })

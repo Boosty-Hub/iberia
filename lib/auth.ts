@@ -212,6 +212,21 @@ export async function requerirPermiso(recurso: string, accion: Accion = 'ver'): 
   return sesion
 }
 
+/**
+ * Diseñar escenarios de estructura (30-nov-2026, Organización y personas · fase 5): la casilla «Escenarios» o editar la
+ * estructura. La misma regla que `org.puede_disenar()` en la base. Descartar sigue pidiendo «Escenarios · eliminar», y
+ * aprobar, «Aprobar cambios» (nunca el autor). Los escenarios de procesos no cambian: siguen con «Escenarios».
+ */
+export function puedeDisenar(sesion: Sesion | null | undefined, accion: 'ver' | 'crear' | 'editar' = 'ver'): boolean {
+  return puede(sesion, 'sistema:escenarios', accion) || puede(sesion, 'sistema:estructura', 'editar')
+}
+
+export async function requerirDisenar(accion: 'ver' | 'crear' | 'editar' = 'ver'): Promise<Sesion> {
+  const sesion = await requerirSesion()
+  if (!puedeDisenar(sesion, accion)) redirect('/sistema?aviso=sin-permiso')
+  return sesion
+}
+
 /** Exige rol admin o consultor. Los lectores de Iberia caen a Mi día, con el aviso. */
 export async function requerirEditor(): Promise<Sesion> {
   const sesion = await requerirSesion()

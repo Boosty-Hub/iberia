@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { requerirPermiso } from '@/lib/auth'
+import { requerirDisenar, requerirPermiso } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { claveDe, descendientes } from '@/components/sistema/flujo/estructura'
 import { campo, hoyCaracas, mensajeError, type EstadoAccion } from '@/components/sistema/flujo/formato'
@@ -32,7 +32,7 @@ function listo(esc: string, ok: string): EstadoAccion {
 }
 
 export async function crearEscenario(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'crear')
+  await requerirDisenar('crear')
   const supabase = await createClient()
   const nombre = campo(fd, 'nombre')
   if (nombre.length < 3) return { error: 'Ponle un nombre de al menos tres letras.' }
@@ -45,7 +45,7 @@ export async function crearEscenario(_a: EstadoAccion, fd: FormData): Promise<Es
 }
 
 export async function renombrarUnidad(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -61,7 +61,7 @@ export async function renombrarUnidad(_a: EstadoAccion, fd: FormData): Promise<E
 }
 
 export async function moverUnidad(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -80,7 +80,7 @@ export async function moverUnidad(_a: EstadoAccion, fd: FormData): Promise<Estad
 
 /** Pasar una plaza a otra unidad del escenario (el arrastre del lienzo). Conserva a quién reporta. */
 export async function moverPlaza(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -97,7 +97,7 @@ export async function moverPlaza(_a: EstadoAccion, fd: FormData): Promise<Estado
 }
 
 export async function agregarUnidad(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, escenario, error } = await enBorrador(esc)
   if (error || !escenario) return { error }
@@ -123,7 +123,7 @@ export async function agregarUnidad(_a: EstadoAccion, fd: FormData): Promise<Est
 
 /** Cerrar una unidad en el escenario: sale con sus plazas. Las hijas, primero se mueven o se cierran. */
 export async function cerrarUnidad(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -155,7 +155,7 @@ export async function cerrarUnidad(_a: EstadoAccion, fd: FormData): Promise<Esta
 }
 
 export async function agregarPlaza(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, escenario, error } = await enBorrador(esc)
   if (error || !escenario) return { error }
@@ -182,7 +182,7 @@ export async function agregarPlaza(_a: EstadoAccion, fd: FormData): Promise<Esta
 }
 
 export async function cambiarDotacion(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -195,7 +195,7 @@ export async function cambiarDotacion(_a: EstadoAccion, fd: FormData): Promise<E
 }
 
 export async function cerrarPlaza(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -213,7 +213,7 @@ export async function cerrarPlaza(_a: EstadoAccion, fd: FormData): Promise<Estad
 
 /** Una plaza dentro del escenario: a quién reporta, su estado, su nómina y su sede (24-nov-2026). */
 export async function editarPlazaEscenario(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -242,7 +242,7 @@ export async function editarPlazaEscenario(_a: EstadoAccion, fd: FormData): Prom
 
 /** La sede y el código de una unidad dentro del escenario (24-nov-2026). */
 export async function editarUnidadEscenario(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const { supabase, error } = await enBorrador(esc)
   if (error) return { error }
@@ -259,7 +259,7 @@ export async function editarUnidadEscenario(_a: EstadoAccion, fd: FormData): Pro
 }
 
 export async function enviarEscenario(_a: EstadoAccion, fd: FormData): Promise<EstadoAccion> {
-  await requerirPermiso('sistema:escenarios', 'editar')
+  await requerirDisenar('editar')
   const esc = campo(fd, 'escenario')
   const desde = campo(fd, 'vigente_desde')
   if (!desde) return { error: 'Elige desde cuándo rige.' }

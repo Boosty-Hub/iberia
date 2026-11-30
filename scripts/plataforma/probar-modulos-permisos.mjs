@@ -129,6 +129,9 @@ try {
     ['/sistema/nucleo/formacion/avance/personas?f.estado=en_curso', '/sistema/nucleo/organizacion/personas?f.curso=en_curso'],
     ['/dashboard/empleados?falta=telefono', '/sistema/nucleo/organizacion/personas?f.con_telefono=no'],
     ['/sistema/modulo/PER-TAL', '/sistema/nucleo/organizacion/plan/ingreso'],
+    // «Mis cambios» y su lote, en Escenarios y cambios (30-nov-2026, fase 5).
+    ['/sistema/cambios?enviado=1', '/sistema/nucleo/escenarios/mis-cambios?enviado=1'],
+    [`/sistema/cambios/${uuid}`, `/sistema/nucleo/escenarios/cambios/${uuid}`],
   ]
   for (const [vieja, nueva] of viejas) {
     const r = await p.request.get(`${BASE}${vieja}`, { maxRedirects: 0 })

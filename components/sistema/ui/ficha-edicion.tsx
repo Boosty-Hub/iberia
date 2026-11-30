@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition, type ReactNode } from 'react'
 import { ejecutarAccionFicha } from '@/components/sistema/ui/ficha-acciones'
 import { ArchivosFicha } from '@/components/sistema/ui/archivos-ficha'
+import { DocumentoFicha } from '@/components/sistema/organizacion/documento-ficha'
 import { useContextoUrl } from '@/components/sistema/shell/contexto-url'
 import { TONO_CHIP, type AccionFicha, type BloqueFicha, type DatoFicha, type ResultadoAccionFicha } from '@/lib/plataforma/ficha-tipos'
 import { fechaHora, hoyCaracas } from '@/lib/plataforma/formato'
@@ -308,6 +309,7 @@ export function BloquesFicha({
             </>
           )}
           {b.tipo === 'archivos' && <ArchivosFicha archivos={b.archivos} vacio={b.vacio} />}
+          {b.tipo === 'documento' && <DocumentoFicha d={b.documento} alCambiar={alCambiar} />}
           {b.tipo === 'lista' &&
             (b.items.length ? (
               <ul className="flex flex-col gap-1">
@@ -316,12 +318,12 @@ export function BloquesFicha({
                     <>
                       <span className="w-24 shrink-0 text-[10px] tracking-[0.06em] text-marca-400 uppercase">{r.tipo}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-marca-900">{r.titulo}</span>
-                        {r.detalle && <span className="block truncate text-[11.5px] text-marca-500">{r.detalle}</span>}
+                        <span className={cn('block text-marca-900', b.envolver ? 'line-clamp-2' : 'truncate')}>{r.titulo}</span>
+                        {r.detalle && <span className={cn('block text-[11.5px] text-marca-500', b.envolver ? 'line-clamp-3' : 'truncate')}>{r.detalle}</span>}
                       </span>
                     </>
                   )
-                  const clase = 'flex w-full items-center gap-2 rounded-lg border border-[var(--borde)] px-2.5 py-1.5 text-left hover:bg-marca-50'
+                  const clase = cn('flex w-full gap-2 rounded-lg border border-[var(--borde)] px-2.5 py-1.5 text-left hover:bg-marca-50', b.envolver ? 'items-start' : 'items-center')
                   return (
                     <li key={j}>
                       {r.ficha && abrirFicha ? (

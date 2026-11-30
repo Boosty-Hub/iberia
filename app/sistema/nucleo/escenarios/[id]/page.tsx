@@ -12,7 +12,7 @@ import { ESTADO_ESCENARIO, fecha, fechaHora, hoyCaracas, monto } from '@/compone
 import { Enviar, FormAccion } from '@/components/sistema/flujo/formulario'
 import { LineaTiempo } from '@/components/sistema/flujo/linea-tiempo'
 import { Aviso, Insignia } from '@/components/ui'
-import { puede, requerirPermiso } from '@/lib/auth'
+import { puede, puedeDisenar, requerirDisenar } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 
@@ -36,14 +36,14 @@ const CAMBIO: Record<string, { etiqueta: string; tono: 'verde' | 'rojo' | 'ambar
  * y la aprobación con su fecha de entrada en vigencia.
  */
 export default async function EscenarioPage({ params, searchParams }: PageProps<'/sistema/nucleo/escenarios/[id]'>) {
-  const [sesion, { id }, consulta] = await Promise.all([requerirPermiso('sistema:escenarios'), params, searchParams])
+  const [sesion, { id }, consulta] = await Promise.all([requerirDisenar(), params, searchParams])
   const supabase = await createClient()
   const org = supabase.schema('org')
 
   const { data: e } = await org.from('escenario').select('*').eq('id', id).maybeSingle()
   if (!e || e.alcance !== 'estructura') notFound()
 
-  const editable = e.estado === 'borrador' && puede(sesion, 'sistema:escenarios', 'editar')
+  const editable = e.estado === 'borrador' && puedeDisenar(sesion, 'editar')
   const vista = consulta.vista === 'diseno' || consulta.vista === 'comparar' || consulta.vista === 'aprobacion' ? consulta.vista : e.estado === 'borrador' ? 'diseno' : 'comparar'
   const verCostos = puede(sesion, 'sistema:costos')
   const hoy = hoyCaracas()
@@ -175,7 +175,7 @@ export default async function EscenarioPage({ params, searchParams }: PageProps<
         sesion={sesion}
         codigo="NUC-ORG"
         titulo={e.nombre}
-        migas={[{ etiqueta: 'Escenarios', href: '/sistema/nucleo/escenarios' }, { etiqueta: e.nombre }]}
+        migas={[{ etiqueta: 'Escenarios y cambios', href: '/sistema/nucleo/escenarios' }, { etiqueta: e.nombre }]}
       />
 
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">

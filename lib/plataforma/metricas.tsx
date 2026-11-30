@@ -152,6 +152,11 @@ const COMPARACION: Record<string, (m: Metrica) => string | null> = {
     m.total ? `${porcentaje(((m.valor ?? 0) / m.total) * 100, 0)} de lo aprobado · ${numero(d(m, 'por_encima'))} por encima` : null,
   dotacion_vacantes: (m) => `puestos aprobados sin titular · ${plural(d(m, 'plazas_vacias'), 'plaza vacía', 'plazas vacías')}`,
   dotacion_por_encima: (m) => `en ${plural(d(m, 'plazas_por_encima'), 'plaza', 'plazas')}: es un hallazgo, no un error de carga`,
+  // Organización y personas · Resumen (30-nov-2026)
+  personas_sin_plaza: (m) => `${numero(d(m, 'con_ficha'))} con ficha · ${numero(d(m, 'a_mano'))} cargadas a mano`,
+  cargos_sin_descripcion: (m) => `${numero(d(m, 'con_plaza'))} con plaza · ${numero(d(m, 'sin_vigente'))} descripciones por validar`,
+  procesos_sin_dueno: (m) => `${numero(d(m, 'duenos_sugeridos'))} con un dueño sugerido por confirmar`,
+  vinculos_por_confirmar: (m) => `${numero(d(m, 'vinculos'))} vínculos · ${numero(d(m, 'carriles'))} carriles · ${numero(d(m, 'carriles_sin_cargo'))} carriles sin cargo`,
   dotacion_en_requisicion: (m) => (m.detalle?.plan === null || m.detalle?.plan === undefined ? 'Sin plan aprobado del año' : `Plan ${d(m, 'anio')}: ${numero(d(m, 'plan'))}`),
   requisiciones_abiertas: (m) => `${numero(d(m, 'en_aprobacion'))} en aprobación · ${numero(d(m, 'aprobada') + d(m, 'en_seleccion'))} aprobadas o en selección`,
   mis_requisiciones: (m) =>

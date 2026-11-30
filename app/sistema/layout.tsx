@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { Suspense } from 'react'
-import { puede, requerirSesion } from '@/lib/auth'
+import { puede, puedeDisenar, requerirSesion } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { PESTANAS, pestanasPermitidas, type Pestana } from '@/lib/plataforma/dominios'
 import { iniciales } from '@/lib/plataforma/formato'
@@ -86,13 +86,9 @@ export default async function SistemaLayout({ children }: LayoutProps<'/sistema'
     { etiqueta: 'Ir a Mi día', href: '/sistema' },
     { etiqueta: 'Mis aprobaciones', href: '/sistema/bandeja', detalle: `${pendientes.length} por decidir` },
     ...(puede(sesion, 'sistema:requisiciones', 'crear') ? [{ etiqueta: 'Nueva requisición de personal', href: '/sistema/nucleo/organizacion/requisiciones/nueva' }] : []),
-    ...(puede(sesion, 'sistema:escenarios', 'crear')
-      ? [
-          { etiqueta: 'Nuevo escenario de estructura', href: '/sistema/nucleo/escenarios?nuevo=1', detalle: 'copia la estructura de hoy' },
-          { etiqueta: 'Nuevo escenario de procesos', href: '/sistema/nucleo/procesos/escenarios', detalle: 'desde el catálogo' },
-        ]
-      : []),
-    ...(puede(sesion, 'sistema:escenarios') ? [{ etiqueta: 'Abrir un escenario…', href: '/sistema/nucleo/escenarios' }] : []),
+    ...(puedeDisenar(sesion, 'crear') ? [{ etiqueta: 'Nuevo escenario de estructura', href: '/sistema/nucleo/escenarios?nuevo=1', detalle: 'copia la estructura de hoy' }] : []),
+    ...(puede(sesion, 'sistema:escenarios', 'crear') ? [{ etiqueta: 'Nuevo escenario de procesos', href: '/sistema/nucleo/procesos/escenarios', detalle: 'desde el catálogo' }] : []),
+    ...(puedeDisenar(sesion) ? [{ etiqueta: 'Abrir un escenario…', href: '/sistema/nucleo/escenarios' }] : []),
     ...(conFecha ? [{ etiqueta: 'Ir a «Datos al»…', href: '', clave: 'fecha' as const, detalle: 'ver las cifras y las tablas a otra fecha' }] : []),
     ...(puede(sesion, 'sistema:tasas', 'editar') ? [{ etiqueta: 'Cargar una tasa a mano', href: '/sistema/finanzas/tasas#cargar-tasa', detalle: 'respaldo, con motivo' }] : []),
     ...(puede(sesion, 'sistema:tasas') ? [{ etiqueta: 'Tasas de cambio', href: '/sistema/finanzas/tasas', detalle: 'BCV y fecha valor' }] : []),

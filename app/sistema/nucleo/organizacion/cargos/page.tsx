@@ -52,7 +52,7 @@ export default async function CargosPage({ searchParams }: PageProps<'/sistema/n
         titulo="Organización"
         migas={[{ etiqueta: 'Cargos' }]}
         acciones={puede(sesion, 'sistema:estructura', 'crear') ? <NuevoCargo familias={opcFamilias} /> : undefined}
-        descripcion={`El catálogo de cargos con lo que pesa cada uno en la estructura. ${editar ? 'Nombre, familia, nivel, sinónimos y estado se editan en la celda; el cambio queda en la auditoría. ' : ''}Un cargo no se borra: se desactiva.`}
+        descripcion={`Cada cargo con su descripción por secciones (versionada y aprobada), sus plazas, quién las ocupa y lo que hace en los procesos: una fila abre su ficha. El organigrama queda amarrado a los procesos por esta vía: la caja es una plaza y la plaza tiene un cargo. ${editar ? 'Nombre, familia, nivel, sinónimos y estado se editan en la celda (propone). ' : ''}Lo sugerido por los documentos se confirma en «Por confirmar».`}
       />
       <TablaServidor fuente={fuente} sp={sp} sesion={sesion} ctx={ctx} alEditar={editar ? editarCeldaCargo : undefined} vacio="No hay cargos con estos filtros." />
     </>

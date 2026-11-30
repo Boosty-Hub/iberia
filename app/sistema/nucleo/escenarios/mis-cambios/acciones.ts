@@ -27,7 +27,7 @@ export async function enviarCambios(_a: EstadoCambios, fd: FormData): Promise<Es
   const { error } = await supabase.schema('org').rpc('enviar_cambios', { p_esc: esc, p_vigente_desde: fecha, p_nota: String(fd.get('nota') ?? '') })
   if (error) return { error: mensajeDeError(error) }
   revalidatePath('/sistema', 'layout')
-  redirect('/sistema/cambios?enviado=1')
+  redirect('/sistema/nucleo/escenarios/mis-cambios?enviado=1')
 }
 
 export async function descartarCambios(_a: EstadoCambios, fd: FormData): Promise<EstadoCambios> {
@@ -37,5 +37,5 @@ export async function descartarCambios(_a: EstadoCambios, fd: FormData): Promise
   const { error } = await supabase.schema('org').rpc('descartar_cambios', { p_esc: String(fd.get('escenario') ?? '') })
   if (error) return { error: mensajeDeError(error) }
   revalidatePath('/sistema', 'layout')
-  redirect('/sistema/cambios?descartado=1')
+  redirect('/sistema/nucleo/escenarios/mis-cambios?descartado=1')
 }

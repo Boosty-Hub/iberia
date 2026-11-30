@@ -298,17 +298,53 @@ export const PESTANAS: Record<string, Pestana[]> = {
       recurso: 'sistema:estructura',
       alternos: [{ recurso: 'modulo:empleados', accion: 'editar' }],
     },
-    { etiqueta: 'Cargos', href: '/sistema/nucleo/organizacion/cargos', recurso: 'sistema:estructura' },
+    // Cargos (fase 3, 30-nov-2026): el catálogo con su ficha (descripción, plazas, procesos…) y la bandeja «Por confirmar»
+    // (vínculos cargo ↔ proceso y carriles de flujo sugeridos).
+    {
+      etiqueta: 'Cargos',
+      etiquetaSub: 'Catálogo',
+      href: '/sistema/nucleo/organizacion/cargos',
+      recurso: 'sistema:estructura',
+      sub: [{ etiqueta: 'Por confirmar', href: '/sistema/nucleo/organizacion/cargos/por-confirmar', recurso: 'sistema:estructura' }],
+    },
+    // Plazas y dotación (fase 4): una pestaña con la tabla, el árbol de «reporta a» y el plan de dotación.
     {
       etiqueta: 'Plazas y dotación',
-      etiquetaSub: 'Plazas',
+      etiquetaSub: 'Tabla',
       href: '/sistema/nucleo/organizacion/plazas',
       recurso: 'sistema:estructura',
-      sub: [{ etiqueta: 'Plan de dotación', href: '/sistema/nucleo/organizacion/dotacion', recurso: 'sistema:dotacion' }],
+      sub: [
+        { etiqueta: 'Árbol de dependencias', href: '/sistema/nucleo/organizacion/plazas/arbol', recurso: 'sistema:estructura' },
+        { etiqueta: 'Plan de dotación', href: '/sistema/nucleo/organizacion/dotacion', recurso: 'sistema:dotacion' },
+      ],
     },
     { etiqueta: 'Costos 🔒', href: '/sistema/nucleo/organizacion/costos', recurso: 'sistema:costos' },
     { etiqueta: 'Requisiciones', href: '/sistema/nucleo/organizacion/requisiciones', recurso: 'sistema:requisiciones', accion: 'crear' },
-    { etiqueta: 'Escenarios y cambios', href: '/sistema/nucleo/escenarios', recurso: 'sistema:escenarios' },
+    // Escenarios y cambios (fase 5): los escenarios de diseño (los crea también quien edita la estructura) y el borrador
+    // «Mis cambios» de quien propone (lo que era /sistema/cambios). Aprueba quien tiene «Aprobar cambios», nunca el autor.
+    {
+      etiqueta: 'Escenarios y cambios',
+      etiquetaSub: 'Escenarios',
+      href: '/sistema/nucleo/escenarios',
+      recurso: 'sistema:escenarios',
+      alternos: [{ recurso: 'sistema:estructura', accion: 'editar' }],
+      sub: [
+        {
+          etiqueta: 'Mis cambios',
+          href: '/sistema/nucleo/escenarios/mis-cambios',
+          recurso: 'sistema:estructura',
+          accion: 'editar',
+          alternos: [
+            { recurso: 'sistema:escenarios', accion: 'ver' },
+            { recurso: 'modulo:empleados', accion: 'editar' },
+            { recurso: 'sistema:costos', accion: 'editar' },
+            { recurso: 'sistema:dotacion', accion: 'editar' },
+            { recurso: 'sistema:procesos', accion: 'editar' },
+            { recurso: 'sistema:cambios', accion: 'editar' },
+          ],
+        },
+      ],
+    },
     {
       etiqueta: 'Formación',
       etiquetaSub: 'Curso de Ajito',

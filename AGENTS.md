@@ -1182,9 +1182,10 @@ procesos. Migraciones `20261124040000_cambios_con_aprobacion.sql` y `20261124050
   EXECUTE para `authenticated` en las funciones directas. Antes, quien tenía «editar» cambiaba filas sin versionar. Las filas
   de un escenario de diseño siguen con sus políticas «diseñar escenario». Una pantalla nueva que edite la estructura **propone**.
 - **La experiencia**: tras proponer, la celda sigue mostrando la realidad; por eso `avisarPropuesto()` lanza un aviso con
-  enlace y sube el contador **«Mis cambios»** de la barra (`components/sistema/shell/mis-cambios.tsx`). `/sistema/cambios`:
-  el borrador (quitar, enviar con fecha y nota, descartar) y lo enviado; `/sistema/cambios/[id]`: el lote para quien aprueba
-  (se decide en la Bandeja, donde el título lleva al lote).
+  enlace y sube el contador **«Mis cambios»** de la barra (`components/sistema/shell/mis-cambios.tsx`).
+  `/sistema/nucleo/escenarios/mis-cambios` (desde el 30-nov-2026; `/sistema/cambios` redirige): el borrador (quitar, enviar con
+  fecha y nota, descartar) y lo enviado; `/sistema/nucleo/escenarios/cambios/[id]`: el lote para quien aprueba (se decide en la
+  Bandeja, donde el título lleva al lote).
 - **El escenario de diseño** admite también, por plaza, «reporta a», estado, nómina y sede, y por unidad, sede y código; en
   procesos, los códigos SGC e informe. `org.comparar_escenario` los ve (antes la nómina, la sede y el código se perdían al
   publicar). **Enviar y publicar se niegan** (`org.choques_escenario`) si una plaza que cierra tiene gente vigente, o si algo
@@ -1289,8 +1290,9 @@ base deja a mano en `cambios.fecha` (`org.fecha_del_cambio()`).
 
 Encargo del dueño: un solo módulo para la estructura y la gente. Maqueta aprobada en
 `plataforma/propuestas/organizacion-y-personas.html` (pestañas, fichas y las notas «Hoy → Queda en») y plan en
-`plan-organizacion-y-personas.html`. Migración `20261130100000_organizacion_y_personas_menu.sql`. **Ninguna ruta de datos,
-código de módulo ni casilla cambió**; lo que falta (fases 3–5) está en `PENDIENTES.md`.
+`plan-organizacion-y-personas.html`. Migraciones `20261130100000_organizacion_y_personas_menu.sql` (fases 1–2) y
+`20261130110000_organizacion_y_personas_fases_3_a_5.sql`. **Ninguna casilla cambió**; lo que falta (fase 6, producción), en
+`PENDIENTES.md`. Las fases 3–5 están más abajo («Cargos, cajas y escenarios»).
 
 - **El menú** (fase 1). Dominios del riel (`DOMINIOS` de `lib/plataforma/dominios.ts`; la clave `organizacion` es el nuevo):
   **Organización y personas** (NUC-ORG, que se llama así, y NUC-FOR), **Procesos** (NUC-PRO, NUC-FRM, NUC-MEJ, NUC-ARC; NUC-DOC
@@ -1349,6 +1351,49 @@ código de módulo ni casilla cambió**; lo que falta (fases 3–5) está en `PE
   admin.pruebas@plataforma.local`) y `node --env-file=.env.local scripts/plataforma/mirar-personas.mjs` (riel, Personas con
   selección y «Mover a una plaza…», ficha en Accesos y Procesos, Administración › Portal planta y una ruta vieja, en escritorio
   y a 390 px; no escribe).
+
+### Cargos, cajas y escenarios (fases 3, 4 y 5, desde el 30 de noviembre de 2026)
+
+- **La ficha del cargo** (`fichaCargo`, `pestanasPropias`): **Descripción · Datos · Plazas y ocupantes · Procesos · Formación ·
+  Versiones · (Costo 🔒) · Historial**. La Descripción es el documento vivo `descripcion_cargo` del cargo, pintado DENTRO de la ficha
+  con el bloque `{ tipo: 'documento' }` (`DocumentoVivoFicha` en `ficha-tipos.ts`, `components/sistema/organizacion/documento-ficha.tsx`):
+  las mismas piezas de la página del documento (`Bloques`/`Chip` viven en `components/sistema/procesos/bloques.tsx`, sin nada de
+  servidor; `EditorSeccion` y `BandaEnvio` aceptan `alGuardar` para recargar el panel). Editar y enviar piden `sistema:documentos` ·
+  editar y van por la ruta «Documento del SGC». Sin descripción, «Crear descripción» (acción `cargo.descripcion` →
+  `sgc.crear_descripcion_cargo`): documento `II-21-40-023-<clave>` colgado del 3.6.11 con la v1 **en borrador de quien la pide**
+  (identificación y propósito del catálogo). Los datos del catálogo están en «Datos» (por propuesta, como siempre). Procesos por rol
+  con su evidencia (`org.procesos_de_cargo`, `lista` con `envolver`), los carriles por confirmar del cargo y las rutas donde firma.
+- **`fp=<pestaña>`** en la URL abre una ficha en esa pestaña (`?ficha=cargo:<id>&fp=procesos`; las propias van sin `s:`).
+- **Cargos › Por confirmar** (`/sistema/nucleo/organizacion/cargos/por-confirmar`, vista de la pestaña Cargos): los vínculos sugeridos
+  (`org.vinculos_por_confirmar(p_cargo, p_proceso)`) y los carriles de flujo «sugerido»/«sin cargo» (`sgc.carriles_por_confirmar`),
+  agrupados por proceso, con su cita, filtros (`tipo`, `rol`, `confianza`, `enlace`, `cargo`, `proceso`, `q`) y 20 procesos por página.
+  Marcar uno a uno o el proceso entero y decidir en lote (`acciones.ts` de esa ruta): los vínculos se **proponen** (cada dueño con
+  `confirmar_vinculo_proceso`; el resto en un `confirmar_vinculos_proceso`/`descartar_vinculos_proceso`) y la descripción del cambio la
+  arma el servidor con la base; los carriles estrenan una **versión del flujo** (`guardar_flujo` con base + `enviar_flujo`; si la
+  validación estricta no deja enviar, queda en el borrador de quien confirma). Un flujo con borrador o revisión abierta no se toca.
+  ⚠️ La lectura se arma con CTE, no con subconsultas por fila: así tardaba 7 s y PostgREST la cortaba (`statement timeout`).
+- **La caja del organigrama** (fase 4): la ficha de la plaza dice en Datos «La ocupa» y «En los procesos» (dueña de · aprueba ·
+  ejecuta…) y tiene la pestaña **Procesos** (`org.procesos_de_plaza`); la unidad, sus procesos como dueña. `?caja=<id del lienzo>`
+  (`p:<ref>` o `u:<ref>`) despliega, elige y centra la caja (`Lienzo.tsx`). En la página del proceso, **«Quién interviene»**
+  (`components/sistema/procesos/intervienen.tsx`, `org.cargos_de_proceso`) enlaza la plaza dueña a su caja y cada cargo a su ficha.
+  ⚠️ `org.ocupacion` → `public.empleados` **no se embebe** (otro esquema, PGRST200): la ficha de la plaza decía «vacante» con un
+  titular adentro. Se leen aparte con `ocupantesCon()` (`lib/plataforma/fichas/organizacion.ts`).
+- **Plazas y dotación** = vistas **Tabla · Árbol de dependencias · Plan de dotación** (las tres con su casilla). El árbol
+  (`plazas/arbol`, `components/sistema/organizacion/arbol-dependencias.tsx`) cuelga cada plaza de su «reporta a» con las mismas filas
+  de `ui.plazas(al, esc)` y abre la ficha sin ir al servidor. Tabla y árbol llevan las cuatro cifras de dotación del registro.
+- **Resumen**: ocho cifras del registro (`dotacion_*` y las nuevas `personas_sin_plaza`, `cargos_sin_descripcion`,
+  `procesos_sin_dueno` —complemento de `procesos_con_dueno` sobre `ui.procesos_base`— y `vinculos_por_confirmar`; las cuatro nuevas
+  son SECURITY DEFINER con la puerta explícita y devuelven cuentas). «Lo que pide atención» lee esas cifras y `ui.alertas_organizacion`.
+- **Escenarios y cambios** (fase 5) = vistas **Escenarios · Mis cambios**: la lista de escenarios de diseño (cambios contra la
+  realidad de `ui.escenarios`, choques de `org.choques_escenario` para los borradores, autor) y los lotes propios. **Quien tiene
+  `sistema:estructura` · editar diseña escenarios de estructura** aunque no tenga «Escenarios»: `org.puede_disenar()` en la base
+  (políticas de `org.escenario` —sin abrir los lotes «cambios» ajenos—, de las filas de escenario de `unidad`/`plaza`,
+  `crear_escenario_estructura`, `enviar_escenario`) y `puedeDisenar()`/`requerirDisenar()` en `lib/auth.ts`. Descartar sigue con
+  «Escenarios · eliminar»; aprobar, con «Aprobar cambios» y nunca el autor. Los de procesos no cambian. `enviar_escenario` compara
+  con `org.hoy()` (antes `current_date`, que de 8 p. m. en adelante ya es mañana en UTC y negaba enviar «hoy»).
+- Pruebas: `probar-cargo-proceso` (sección 8: bandeja, cifras y «Crear descripción»), `probar-escenarios` (sección 4: un rol de
+  prueba con solo «Estructura · editar» crea, edita, envía; ni él ni el lector se aprueban), `probar-modulos-permisos` (las rutas
+  de «Mis cambios» redirigen). Capturas con `mirar.mjs` y `fp=`.
 
 ## El flujo del proceso (desde el 29 de noviembre de 2026)
 

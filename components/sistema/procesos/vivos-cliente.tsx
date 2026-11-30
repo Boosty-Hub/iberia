@@ -176,7 +176,7 @@ export function aBloques(texto: string): Bloque[] {
 }
 
 /** Botón «Editar sección» y su editor en el sitio. Al guardar, el cambio va al borrador de quien edita. */
-export function EditorSeccion({ documento, indice, seccion, registro, children }: { documento: string; indice: number; seccion: Seccion; registro?: string; children: React.ReactNode }) {
+export function EditorSeccion({ documento, indice, seccion, registro, alGuardar, children }: { documento: string; indice: number; seccion: Seccion; registro?: string; alGuardar?: () => void; children: React.ReactNode }) {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState(seccion.titulo)
   const [texto, setTexto] = useState(() => aTexto(seccion.bloques))
@@ -214,7 +214,7 @@ export function EditorSeccion({ documento, indice, seccion, registro, children }
             empezar(async () => {
               const r = registro ? await editarRegistro(documento, registro, indice, titulo, aBloques(texto)) : await guardarSeccion(documento, indice, titulo, aBloques(texto))
               if (r.error) setError(r.error)
-              else { setEditando(false); router.refresh() }
+              else { setEditando(false); router.refresh(); alGuardar?.() }
             })
           }
           className="btn-acento h-8 px-3 text-xs"
@@ -228,7 +228,7 @@ export function EditorSeccion({ documento, indice, seccion, registro, children }
 }
 
 /** La banda del borrador propio (o de la transcripción por validar): enviar a revisión con motivo, o descartar. */
-export function BandaEnvio({ documento, version, tipo }: { documento: string; version: string; tipo: 'borrador' | 'transcripcion' }) {
+export function BandaEnvio({ documento, version, tipo, alGuardar }: { documento: string; version: string; tipo: 'borrador' | 'transcripcion'; alGuardar?: () => void }) {
   const [abierto, setAbierto] = useState(false)
   const [motivo, setMotivo] = useState(tipo === 'transcripcion' ? 'Transcripción del documento original a la plataforma, validada contra el archivo de origen.' : '')
   const [pendiente, empezar] = useTransition()
@@ -244,7 +244,7 @@ export function BandaEnvio({ documento, version, tipo }: { documento: string; ve
       {!abierto ? (
         <span className="flex gap-2">
           {tipo === 'borrador' && (
-            <button type="button" disabled={pendiente} onClick={() => empezar(async () => { const r = await descartarBorrador(documento, version); setMsg(r); if (!r.error) router.refresh() })} className="btn-neutro h-8 px-3 text-xs">
+            <button type="button" disabled={pendiente} onClick={() => empezar(async () => { const r = await descartarBorrador(documento, version); setMsg(r); if (!r.error) { router.refresh(); alGuardar?.() } })} className="btn-neutro h-8 px-3 text-xs">
               Descartar
             </button>
           )}
@@ -260,7 +260,7 @@ export function BandaEnvio({ documento, version, tipo }: { documento: string; ve
             <button
               type="button"
               disabled={pendiente}
-              onClick={() => empezar(async () => { const r = await enviarDocumento(documento, version, motivo); setMsg(r); if (!r.error) { setAbierto(false); router.refresh() } })}
+              onClick={() => empezar(async () => { const r = await enviarDocumento(documento, version, motivo); setMsg(r); if (!r.error) { setAbierto(false); router.refresh(); alGuardar?.() } })}
               className="btn-acento h-8 px-3 text-xs"
             >
               {pendiente ? 'Enviando…' : 'Enviar'}

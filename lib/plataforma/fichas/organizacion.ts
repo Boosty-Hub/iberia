@@ -1,5 +1,5 @@
 import 'server-only'
-import { puede, type Sesion } from '@/lib/auth'
+import { puede, puedeDisenar, type Sesion } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { contextoFlujo, type ContextoFlujo } from '@/components/sistema/flujo/datos'
 import { ACCION_PASO, DECISION, ESTADO_ESCENARIO, ESTADO_REQUISICION, ESTADO_SOLICITUD, enlaceObjeto } from '@/components/sistema/flujo/formato'
@@ -8,6 +8,7 @@ import {
   type AccionFicha,
   type BloqueFicha,
   type DatoFicha,
+  type DocumentoVivoFicha,
   type Ficha,
   type SeccionFicha,
   type TipoFicha,
@@ -18,6 +19,7 @@ import { fuenteLegible } from '@/lib/plataforma/fuentes'
 import { leerMoneda } from '@/lib/plataforma/servidor'
 import { accesosSinPadron, seccionesPadron, veePadron } from '@/lib/plataforma/fichas/padron'
 import { NIVEL_CARGO, ROLES_CARGO_PROCESO } from '@/lib/types'
+import { leerDocumentoVivo, PLANTILLAS_TIPOLOGIA, ranurasDeDocumento, versionDeLectura, type VersionDoc } from '@/lib/plataforma/procesos-vivos'
 import { legible as legibleCargo } from '@/lib/certificado'
 
 /**
@@ -60,6 +62,21 @@ async function catalogo(supabase: Cliente, tipos: string[]): Promise<Record<stri
   for (const c of data ?? []) (r[c.tipo] ??= []).push({ valor: c.clave, etiqueta: c.etiqueta })
   return r
 }
+/**
+ * Nombre y ficha de las personas de unas ocupaciones. Aparte, no embebido: `org.ocupacion` → `public.empleados` cruza
+ * de esquema y PostgREST no ve la relación (PGRST200), así que el embebido devolvía error y la lista salía vacía — la
+ * ficha de la plaza decía «vacante» con un titular adentro (encontrado el 30-nov-2026).
+ */
+export async function ocupantesCon<T extends { empleado_id: string }>(supabase: Cliente, filas: T[]): Promise<(T & { empleados: { nombre_completo: string; ficha: string | null } | null })[]> {
+  const ids = [...new Set(filas.map((f) => f.empleado_id))]
+  const nombres = new Map<string, { nombre_completo: string; ficha: string | null }>()
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data } = await supabase.from('empleados').select('id, nombre_completo, ficha').in('id', ids.slice(i, i + 300))
+    for (const e of data ?? []) nombres.set(e.id, { nombre_completo: e.nombre_completo, ficha: e.ficha })
+  }
+  return filas.map((f) => ({ ...f, empleados: nombres.get(f.empleado_id) ?? null }))
+}
+
 const etiquetaDe = (lista: Opcion[] | undefined, v: string | null | undefined, vacio = '—') => (v ? (lista?.find((o) => o.valor === v)?.etiqueta ?? v) : vacio)
 
 const CAMPO: Record<string, string> = {
@@ -282,7 +299,7 @@ export async function cargarFichaOrganizacion(sesion: Sesion, tipo: TipoOrganiza
       // La ve quien la pidió, quien tiene el permiso y quien firma en su ruta: lo decide la RLS.
       return fichaRequisicion(supabase, sesion, id)
     case 'escenario':
-      return puede(sesion, 'sistema:escenarios') ? fichaEscenario(supabase, sesion, id) : null
+      return puedeDisenar(sesion) ? fichaEscenario(supabase, sesion, id) : null
     case 'conciliacion':
       return puede(sesion, 'sistema:estructura') || puede(sesion, 'sistema:procesos') || puede(sesion, 'sistema:documentos') ? fichaConciliacion(supabase, sesion, id) : null
   }
@@ -319,8 +336,8 @@ async function fichaUnidad(supabase: Cliente, sesion: Sesion, ref: string): Prom
   const [{ linea, visible }, procesos, costo] = await Promise.all([
     lineaDe(supabase, sesion, 'org', 'unidad', (versiones ?? []).map((v) => v.id)),
     puede(sesion, 'sistema:procesos') && refsPlaza.length
-      ? supabase.schema('sgc').from('proceso').select('ref, nombre, codigo_sgc, dueno_plaza_ref').in('dueno_plaza_ref', refsPlaza).is('escenario_id', null).eq('estado', 'vigente').range(0, 49)
-      : Promise.resolve({ data: [] as { ref: string; nombre: string; codigo_sgc: string | null; dueno_plaza_ref: string | null }[] }),
+      ? supabase.schema('sgc').from('proceso').select('ref, nombre, codigo_sgc, codigo_informe, dueno_plaza_ref').in('dueno_plaza_ref', refsPlaza).is('escenario_id', null).eq('estado', 'vigente').range(0, 99)
+      : Promise.resolve({ data: [] as { ref: string; nombre: string; codigo_sgc: string | null; codigo_informe: string | null; dueno_plaza_ref: string | null }[] }),
     // Perímetro: sin el permiso, ni se pregunta.
     verCostos ? supabase.schema('ui').rpc('costo_unidades', { p_fecha: hoy }).eq('unidad_ref', ref).maybeSingle() : Promise.resolve({ data: null }),
   ])
@@ -371,6 +388,30 @@ async function fichaUnidad(supabase: Cliente, sesion: Sesion, ref: string): Prom
         },
       ],
     },
+    // Fase 4 (30-nov-2026): los procesos de los que son dueñas las plazas de la unidad (las de debajo, en su propia caja).
+    ...(puede(sesion, 'sistema:procesos')
+      ? [
+          {
+            clave: 'procesos',
+            etiqueta: 'Procesos',
+            n: procesos.data?.length || undefined,
+            bloques: [
+              {
+                tipo: 'lista' as const,
+                titulo: 'Dueñas: sus plazas',
+                vacio: 'Ninguna plaza propia de esta unidad es dueña de un proceso vigente.',
+                items: (procesos.data ?? []).map((p) => ({
+                  tipo: p.codigo_informe ?? p.codigo_sgc ?? 'Proceso',
+                  titulo: p.nombre,
+                  detalle: filas.find((x) => x.ref === p.dueno_plaza_ref)?.cargo ?? null,
+                  ficha: `proceso:${p.ref}`,
+                })),
+              },
+              { tipo: 'texto' as const, texto: 'Lo que cada plaza ejecuta, aprueba o apoya está en la ficha de la plaza (pestaña «Procesos»), heredado de su cargo.' },
+            ],
+          },
+        ]
+      : []),
   ]
   if (verCostos) {
     const c = costo.data as { costo_ves: number | null; costo_usd: number | null; dotacion_sin_costo: number; tasa: number | null; tasa_fecha: string | null } | null
@@ -396,7 +437,7 @@ async function fichaUnidad(supabase: Cliente, sesion: Sesion, ref: string): Prom
     })
   }
   const acciones: AccionFicha[] = [
-    { href: `${BASE}?al=${hoy}`, etiqueta: 'Ver en el organigrama' },
+    { href: `${BASE}?caja=u:${ref}`, etiqueta: 'Ver en el organigrama' },
     ...(editar && inferida ? [{ accion: 'unidad.confirmar', etiqueta: 'Confirmar: es un hecho', conFecha: true, confirmar: 'Queda como dato confirmado desde la fecha; la versión inferida, en el historial.' }] : []),
     ...(editar ? [{ accion: 'unidad.cerrar', etiqueta: 'Cerrar unidad', tono: 'peligro' as const, motivo: 'obligatorio' as const, conFecha: true, confirmar: 'Solo se cierra vacía: sin unidades ni plazas debajo en esa fecha.' }] : []),
   ]
@@ -454,13 +495,13 @@ async function fichaPlaza(supabase: Cliente, sesion: Sesion, ref: string): Promi
   const [{ data: fila }, { data: versiones }, { data: ocupantes }, cat, { data: lePorta }] = await Promise.all([
     supabase.schema('ui').rpc('plazas', { p_al: hoy }).eq('ref', ref).maybeSingle(),
     org.from('plaza').select('id, nota, fuente, reporta_a_ref, vigencia').eq('ref', ref).is('escenario_id', null).order('vigencia', { ascending: false }),
-    org.from('ocupacion').select('id, tipo, vigencia, certeza, excede_dotacion, empleado_id, empleados(nombre_completo, ficha)').eq('plaza_ref', ref).filter('vigencia', 'cs', vigente(hoy)).range(0, 49),
+    org.from('ocupacion').select('id, tipo, vigencia, certeza, excede_dotacion, empleado_id').eq('plaza_ref', ref).filter('vigencia', 'cs', vigente(hoy)).range(0, 49).then(async (r) => ({ data: await ocupantesCon(supabase, r.data ?? []) })),
     catalogo(supabase, ['tipo_nomina', 'sede', 'estado_plaza', 'tipo_ocupacion']),
     org.from('plaza').select('ref, cargo_id, cargo(nombre)').eq('reporta_a_ref', ref).is('escenario_id', null).filter('vigencia', 'cs', vigente(hoy)).range(0, 99),
   ])
   if (!fila) return null
   const actual = (versiones ?? []).find((v) => typeof v.vigencia === 'string' && enRango(v.vigencia, hoy)) ?? versiones?.[0]
-  const [{ linea, visible }, dep, reporta, plazasUnidad, costo, unidades, cargosActivos] = await Promise.all([
+  const [{ linea, visible }, dep, reporta, plazasUnidad, costo, unidades, cargosActivos, { data: susProcesos }] = await Promise.all([
     lineaDe(supabase, sesion, 'org', 'plaza', (versiones ?? []).map((v) => v.id)),
     org.rpc('dependencias', { p_cargo: fila.cargo_id, p_plaza: ref }),
     actual?.reporta_a_ref ? org.rpc('describir_plazas', { p_refs: [actual.reporta_a_ref] }) : Promise.resolve({ data: [] as { ref: string; cargo: string; unidad: string }[] }),
@@ -468,6 +509,8 @@ async function fichaPlaza(supabase: Cliente, sesion: Sesion, ref: string): Promi
     verCostos ? org.rpc('costo_mensual', { p_cargo: fila.cargo_id, p_fecha: hoy }) : Promise.resolve({ data: null }),
     editar ? org.from('unidad').select('ref, nombre').is('escenario_id', null).filter('vigencia', 'cs', vigente(hoy)).order('nombre').range(0, 499) : Promise.resolve({ data: [] as { ref: string; nombre: string }[] }),
     editar ? org.from('cargo').select('id, nombre').eq('activo', true).order('nombre').range(0, 999) : Promise.resolve({ data: [] as { id: string; nombre: string }[] }),
+    // Fase 4 (30-nov-2026): lo que la caja hace en los procesos, por su cargo (y lo que es de la plaza: el dueño, el jefe del área).
+    org.rpc('procesos_de_plaza', { p_plaza: ref }),
   ])
   const d = (dep.data ?? { procesos: [], rutas: [] }) as { procesos: { ref: string; nombre: string; codigo: string | null }[]; rutas: { ruta: string; paso: string }[] }
   const jefe = reporta.data?.[0]
@@ -484,6 +527,48 @@ async function fichaPlaza(supabase: Cliente, sesion: Sesion, ref: string): Promi
     const e = o.empleados as unknown as { nombre_completo: string; ficha: string | null } | null
     return { id: o.id, empleado: o.empleado_id, nombre: e?.nombre_completo ?? 'Persona', ficha: e?.ficha ?? null, tipo: o.tipo, desde: typeof o.vigencia === 'string' ? (o.vigencia.match(/^[[(]([\d-]*)/)?.[1] ?? null) : null, excede: o.excede_dotacion }
   })
+  // Los procesos de la caja, por rol (dueña · aprueba · revisa · ejecuta · apoya · informado), heredados de su cargo.
+  const vinculos = (susProcesos ?? []).filter((v) => v.estado !== 'descartado')
+  const porRol = new Map<string, typeof vinculos>()
+  for (const v of vinculos) {
+    const r = v.es_dueno ? 'dueno' : v.rol
+    porRol.set(r, [...(porRol.get(r) ?? []), v])
+  }
+  const ORDEN_ROL = ['dueno', 'aprueba', 'revisa', 'ejecuta', 'apoya', 'informado'] as const
+  const ROL_CAJA: Record<string, string> = { dueno: 'dueña de', aprueba: 'aprueba', revisa: 'revisa', ejecuta: 'ejecuta', apoya: 'apoya', informado: 'informada en' }
+  const cuantos = (r: string) => new Set((porRol.get(r) ?? []).map((v) => v.proceso_ref)).size
+  const resumenProcesos = ORDEN_ROL.filter((r) => cuantos(r) > 0).map((r) => `${ROL_CAJA[r]} ${numero(cuantos(r))}`).join(' · ')
+  const seccionProcesos: SeccionFicha = {
+    clave: 'procesos',
+    etiqueta: 'Procesos',
+    n: new Set(vinculos.map((v) => v.proceso_ref)).size || undefined,
+    bloques: [
+      {
+        tipo: 'texto',
+        texto: `Los de su cargo (${fila.cargo ?? 'el cargo de la plaza'}) y los que son de esta plaza: el dueño y el «jefe del área». La persona no es dueña: la plaza lo es. «Sugerido» es lo que salió de los documentos y falta confirmar.`,
+      },
+      ...ORDEN_ROL.filter((r) => porRol.has(r)).map((r) => ({
+        tipo: 'lista' as const, envolver: true,
+        titulo: `${r === 'dueno' ? 'Dueña' : (ROLES_CARGO_PROCESO[r as keyof typeof ROLES_CARGO_PROCESO] ?? r)} · ${porRol.get(r)!.length}`,
+        items: porRol.get(r)!.map((v) => ({
+          tipo: v.proceso_codigo ?? 'Proceso',
+          titulo: v.proceso,
+          detalle:
+            [
+              v.estado === 'sugerido' ? `sugerido${v.confianza ? ` (confianza ${v.confianza})` : ''}` : null,
+              v.via === 'generico' ? 'por ser el jefe del área' : null,
+              v.documento_codigo ? `según ${v.documento_codigo}` : null,
+              v.cita ? `«${v.cita.length > 120 ? `${v.cita.slice(0, 117)}…` : v.cita}»` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || null,
+          ficha: `proceso:${v.proceso_ref}`,
+        })),
+      })),
+      ...(!vinculos.length ? [{ tipo: 'texto' as const, texto: 'Ni su cargo ni la plaza tienen procesos vinculados todavía.' }] : []),
+      ...(fila.cargo_id ? [{ tipo: 'lista' as const, items: [{ tipo: 'Cargo', titulo: `Todo lo de ${fila.cargo ?? 'su cargo'}: descripción, plazas y procesos`, ficha: `cargo:${fila.cargo_id}` }] }] : []),
+    ],
+  }
   const secciones: SeccionFicha[] = [
     {
       clave: 'ocupantes',
@@ -519,6 +604,7 @@ async function fichaPlaza(supabase: Cliente, sesion: Sesion, ref: string): Promi
           : []),
       ],
     },
+    seccionProcesos,
     {
       clave: 'dependencias',
       etiqueta: 'Dependencias',
@@ -572,6 +658,14 @@ async function fichaPlaza(supabase: Cliente, sesion: Sesion, ref: string): Promi
       },
       { etiqueta: 'Dotación aprobada', valor: numero(fila.dotacion), ...ed('plaza.dotacion', 'entero', String(fila.dotacion)) },
       { etiqueta: 'Titulares', valor: `${numero(fila.ocupadas)}${fila.exceso ? ` (${fila.exceso} por encima)` : fila.vacantes ? ` (${fila.vacantes} vacante${fila.vacantes === 1 ? '' : 's'})` : ''}` },
+      // Quién la ocupa y qué hace en los procesos, a la vista al tocar la caja (fase 4, 30-nov-2026).
+      {
+        etiqueta: 'La ocupa',
+        valor: personas.length
+          ? `${personas.slice(0, 3).map((p) => p.nombre).join(', ')}${personas.length > 3 ? ` y ${numero(personas.length - 3)} más (pestaña «Ocupantes»)` : ''}`
+          : 'Nadie: vacante',
+      },
+      { etiqueta: 'En los procesos', valor: resumenProcesos ? `${resumenProcesos} (pestaña «Procesos»)` : 'Sin procesos vinculados' },
       {
         etiqueta: 'Reporta a',
         valor: jefe ? `${jefe.cargo} · ${jefe.unidad}` : '—',
@@ -612,13 +706,24 @@ async function fichaPlaza(supabase: Cliente, sesion: Sesion, ref: string): Promi
 // Cargo
 // -----------------------------------------------------------------------------
 
+/**
+ * La ficha del cargo (30-nov-2026, Organización y personas · fase 3, maqueta aprobada): sus pestañas propias —
+ * **Descripción · Datos · Plazas y ocupantes · Procesos · Formación · Versiones · (Costo 🔒) · Historial**—.
+ * La descripción es el documento vivo de tipología `descripcion_cargo` enlazado al cargo, por secciones plegables y
+ * editables (al borrador propio, con versiones y la ruta «Documento del SGC»); si no tiene, «Crear descripción» la abre
+ * con la plantilla. Los procesos salen de `org.cargo_proceso`, agrupados por rol, con su evidencia; los sugeridos se
+ * confirman en Cargos › Por confirmar. Los datos del catálogo se editan por propuesta, como siempre.
+ */
 async function fichaCargo(supabase: Cliente, sesion: Sesion, id: string): Promise<Ficha | null> {
   const hoy = hoyCaracas()
   const org = supabase.schema('org')
   const editar = puede(sesion, 'sistema:estructura', 'editar')
   const verCostos = puede(sesion, 'sistema:costos')
   const editarCostos = puede(sesion, 'sistema:costos', 'editar')
-  const [{ data: c }, { data: plazas }, cat, dep, { linea, visible }, { data: versiones }, { data: otros }] = await Promise.all([
+  const verDocs = puede(sesion, 'sistema:documentos')
+  const editarDocs = puede(sesion, 'sistema:documentos', 'editar')
+  const verProcesos = puede(sesion, 'sistema:procesos')
+  const [{ data: c }, { data: plazas }, cat, dep, { linea, visible }, { data: versiones }, { data: otros }, { data: susProcesos }, { data: desc }, { data: carriles }] = await Promise.all([
     org.from('cargo').select('id, nombre, clave, familia, nivel, sinonimos, proposito, activo, nombres_anteriores, visto_hasta, reemplazado_por, nota').eq('id', id).maybeSingle(),
     supabase.schema('ui').rpc('plazas', { p_al: hoy }).eq('cargo_id', id).order('unidad').range(0, 199),
     catalogo(supabase, ['familia_cargo']),
@@ -626,11 +731,24 @@ async function fichaCargo(supabase: Cliente, sesion: Sesion, id: string): Promis
     lineaDe(supabase, sesion, 'org', 'cargo', [id]),
     org.from('cargo_version').select('nombre, familia, nivel, activo, vigencia, creado_en').eq('cargo_id', id).order('creado_en', { ascending: false }).range(0, 49),
     org.from('cargo').select('id, nombre, activo').order('nombre').range(0, 999),
+    org.rpc('procesos_de_cargo', { p_cargo: id }),
+    verDocs ? org.rpc('descripcion_de_cargo', { p_cargo: id }) : Promise.resolve({ data: [] as { documento_id: string }[] }),
+    verProcesos ? supabase.schema('sgc').rpc('carriles_por_confirmar', { p_cargo: id }) : Promise.resolve({ data: [] as { proceso_ref: string; proceso_codigo: string | null; proceso: string; flujo: string; escrito: string | null; nota: string | null; actividades: number }[] }),
   ])
   if (!c) return null
   const nombreDe = new Map((otros ?? []).map((x) => [x.id, x.nombre]))
-  const { data: absorbe } = await org.from('cargo').select('id, nombre').eq('reemplazado_por', id).range(0, 99)
   const filas = plazas ?? []
+  const refs = filas.map((p) => p.ref as string)
+  const [{ data: absorbe }, { data: ocupantes }, { data: reportan }] = await Promise.all([
+    org.from('cargo').select('id, nombre').eq('reemplazado_por', id).range(0, 99),
+    refs.length
+      ? org.from('ocupacion').select('plaza_ref, tipo, excede_dotacion, empleado_id').in('plaza_ref', refs).filter('vigencia', 'cs', vigente(hoy)).range(0, 499).then(async (r) => ({ data: await ocupantesCon(supabase, r.data ?? []) }))
+      : Promise.resolve({ data: [] as { plaza_ref: string; tipo: string; excede_dotacion: boolean; empleado_id: string; empleados: unknown }[] }),
+    refs.length ? org.from('plaza').select('ref, reporta_a_ref').in('ref', refs).is('escenario_id', null).filter('vigencia', 'cs', vigente(hoy)) : Promise.resolve({ data: [] as { ref: string; reporta_a_ref: string | null }[] }),
+  ])
+  const jefes = [...new Set((reportan ?? []).map((r) => r.reporta_a_ref).filter(Boolean))] as string[]
+  const { data: jefesDesc } = jefes.length ? await org.rpc('describir_plazas', { p_refs: jefes }) : { data: [] as { ref: string; cargo: string; unidad: string }[] }
+  const jefeDe = new Map((reportan ?? []).map((r) => [r.ref, (jefesDesc ?? []).find((j) => j.ref === r.reporta_a_ref) ?? null]))
   const dot = filas.reduce((s, p) => s + (p.dotacion ?? 0), 0)
   const ocu = filas.reduce((s, p) => s + (p.ocupadas ?? 0), 0)
   const d = (dep.data ?? { procesos: [], rutas: [] }) as { procesos: { ref: string; nombre: string; codigo: string | null }[]; rutas: { ruta: string; paso: string }[] }
@@ -640,51 +758,261 @@ async function fichaCargo(supabase: Cliente, sesion: Sesion, id: string): Promis
       : {}
   const anteriores = (Array.isArray(c.nombres_anteriores) ? c.nombres_anteriores : []) as { nombre: string; visto_hasta?: string | null; fuente?: string | null }[]
   const historia = (versiones ?? []).filter((v) => v.vigencia !== 'empty')
-  const secciones: SeccionFicha[] = [
+
+  // ── Descripción (el documento vivo) ───────────────────────────────────────
+  const docId = (desc ?? [])[0]?.documento_id ?? null
+  const vivo = docId ? await leerDocumentoVivo(supabase, docId) : null
+  let descripcion: DocumentoVivoFicha | null = null
+  let versionesDesc: VersionDoc[] = []
+  if (vivo) {
+    versionesDesc = vivo.versiones
+    const mio = vivo.versiones.find((v) => v.estado === 'borrador' && v.creadoPor === sesion.perfil.id)
+    const enRevision = vivo.versiones.find((v) => v.estado === 'en_revision')
+    const lectura = mio ?? enRevision ?? versionDeLectura(vivo.versiones)
+    const editable = editarDocs && !!lectura && ['borrador', 'vigente', 'transcripcion'].includes(lectura.estado) && !enRevision
+    const ranuras = lectura ? ranurasDeDocumento(lectura.contenido.secciones, PLANTILLAS_TIPOLOGIA.descripcion_cargo, true) : PLANTILLAS_TIPOLOGIA.descripcion_cargo.map((t) => ({ titulo: t, indice: null, deLaPlantilla: true }))
+    const secciones = ranuras.map((r) => ({ titulo: r.titulo, indice: r.indice, bloques: r.indice !== null && lectura ? lectura.contenido.secciones[r.indice].bloques : [] }))
+    // Los códigos que cita el texto, para enlazarlos a su documento.
+    const codigos = [...new Set(JSON.stringify(secciones).match(/II-\d{2}-\d{2}-\d{3}/g) ?? [])].slice(0, 200)
+    const { data: citados } = codigos.length ? await supabase.schema('sgc').from('documento').select('id, codigo, estado').in('codigo', codigos) : { data: [] as { id: string; codigo: string; estado: string }[] }
+    const enlaces: Record<string, string> = {}
+    for (const x of citados ?? []) if (!enlaces[x.codigo] || x.estado === 'vigente') enlaces[x.codigo] = x.id
+    descripcion = {
+      id: vivo.doc.id,
+      codigo: vivo.doc.codigo,
+      titulo: vivo.doc.titulo,
+      href: `/sistema/nucleo/documentos/${vivo.doc.id}`,
+      version: lectura ? { id: lectura.id, numero: lectura.numero, etiqueta: lectura.etiqueta, estado: lectura.estado, fecha: lectura.fecha, motivo: lectura.motivo } : null,
+      editable,
+      banda: mio && editarDocs ? 'borrador' : lectura?.estado === 'transcripcion' && editable ? 'transcripcion' : null,
+      enRevision: enRevision ? { numero: enRevision.numero, motivo: enRevision.motivo } : null,
+      secciones,
+      enlaces,
+    }
+  }
+  const seccionDescripcion: SeccionFicha = {
+    clave: 'descripcion',
+    etiqueta: 'Descripción',
+    bloques: !verDocs
+      ? [{ tipo: 'texto', texto: 'La descripción del cargo es un documento del SGC: la ve quien tiene la casilla «Documentos».' }]
+      : descripcion
+        ? [{ tipo: 'documento', documento: descripcion }]
+        : [
+            {
+              tipo: 'texto',
+              tono: 'ambar',
+              texto: c.activo
+                ? `Este cargo todavía no tiene descripción. La plantilla trae: ${PLANTILLAS_TIPOLOGIA.descripcion_cargo.join(' · ')}. Nace en tu borrador (la identificación y el propósito salen del catálogo) y rige cuando la aprueban el dueño del proceso 3.6.11 y Gestión de la Calidad.`
+                : 'Cargo histórico sin descripción guardada.',
+            },
+            ...(c.activo && editarDocs
+              ? [{ tipo: 'acciones' as const, acciones: [{ accion: 'cargo.descripcion', etiqueta: 'Crear descripción', tono: 'principal' as const, confirmar: 'Se crea el documento de la descripción con la plantilla, en tu borrador: solo tú lo ves hasta que lo envíes a revisión.' }] }]
+              : []),
+          ],
+  }
+
+  // ── Datos del catálogo (por propuesta) ────────────────────────────────────
+  const datos: DatoFicha[] = [
+    { etiqueta: 'Nombre', valor: c.nombre, ...ed('cargo.nombre', 'texto', c.nombre, undefined, 'El nombre de antes queda entre los anteriores y en la versión anterior, con su fecha.') },
+    { etiqueta: 'Familia', valor: etiquetaDe(cat.familia_cargo, c.familia), ...ed('cargo.familia', 'opciones', c.familia ?? '', [{ valor: '', etiqueta: 'Sin familia' }, ...(cat.familia_cargo ?? [])]) },
     {
-      clave: 'dependencias',
-      etiqueta: 'Dependencias',
-      n: d.procesos.length + d.rutas.length,
-      bloques: [
-        { tipo: 'lista', titulo: 'Procesos que dirigen sus plazas', vacio: 'Ninguna plaza de este cargo es dueña de un proceso vigente.', items: d.procesos.map((p) => ({ tipo: 'Proceso', titulo: p.nombre, detalle: p.codigo, ficha: `proceso:${p.ref}` })) },
-        { tipo: 'lista', titulo: 'Rutas de aprobación donde firma', vacio: 'No firma en ninguna ruta activa.', items: d.rutas.map((r) => ({ tipo: 'Ruta', titulo: r.paso, detalle: r.ruta })) },
-      ],
+      etiqueta: 'Nivel',
+      valor: c.nivel ? `${c.nivel} · ${NIVEL_CARGO[c.nivel] ?? ''}` : '—',
+      ...ed('cargo.nivel', 'opciones', c.nivel ? String(c.nivel) : '', [{ valor: '', etiqueta: 'Sin nivel' }, ...Object.entries(NIVEL_CARGO).map(([n, t]) => ({ valor: n, etiqueta: `${n} · ${t}` }))]),
     },
     {
-      clave: 'versiones',
-      etiqueta: 'Versiones',
-      n: historia.length,
-      bloques: [
-        {
-          tipo: 'pasos',
-          titulo: 'Cómo ha sido el cargo en el tiempo',
-          pasos: historia.map((v, i) => ({
-            orden: historia.length - i,
-            nombre: v.nombre,
-            quien: [
-              v.nivel ? `Nivel ${v.nivel} · ${NIVEL_CARGO[v.nivel] ?? ''}` : 'Sin nivel',
-              etiquetaDe(cat.familia_cargo, v.familia, 'sin familia'),
-              tramo(v.vigencia),
-            ].join(' · '),
-            estado: v.activo ? (typeof v.vigencia === 'string' && enRango(v.vigencia, hoy) ? 'Vigente' : 'Anterior') : 'Histórico',
-            tono: (v.activo ? (typeof v.vigencia === 'string' && enRango(v.vigencia, hoy) ? 'verde' : 'neutro') : 'ambar') as TonoFicha,
-          })),
-        },
-        ...(anteriores.length
-          ? [
-              {
-                tipo: 'lista' as const,
-                titulo: 'Cómo se llamó antes (para leer documentos viejos)',
-                items: anteriores.map((n) => ({ tipo: 'Nombre anterior', titulo: n.nombre, detalle: [n.visto_hasta ? `visto hasta ${fechaCorta(n.visto_hasta)}` : null, n.fuente].filter(Boolean).join(' · ') || null })),
-              },
-            ]
-          : []),
-        ...((absorbe ?? []).length
-          ? [{ tipo: 'lista' as const, titulo: 'Cargos que pasaron a este', items: (absorbe ?? []).map((x) => ({ tipo: 'Histórico', titulo: x.nombre, ficha: `cargo:${x.id}` })) }]
-          : []),
-      ],
+      etiqueta: 'Sinónimos',
+      valor: c.sinonimos?.length ? c.sinonimos.join('; ') : '—',
+      ...ed('cargo.sinonimos', 'textoLargo', (c.sinonimos ?? []).join('; '), undefined, 'Cómo se escribe hoy el mismo cargo (padrón, nómina, documentos), separados por «;».'),
     },
+    { etiqueta: 'Propósito', valor: c.proposito ?? '—', ...ed('cargo.proposito', 'textoLargo', c.proposito ?? '') },
+    {
+      etiqueta: 'Estado',
+      valor: c.activo
+        ? 'Activo'
+        : `Histórico${c.visto_hasta ? `, visto hasta el ${fechaCorta(c.visto_hasta)}` : ''}${c.reemplazado_por ? ` · lo reemplaza «${nombreDe.get(c.reemplazado_por) ?? 'otro cargo'}»` : ''}`,
+      ...(editar && !c.activo ? { editar: { accion: 'cargo.activo', control: 'opciones' as const, valor: 'inactivo', opciones: [{ valor: 'inactivo', etiqueta: 'Histórico' }, { valor: 'activo', etiqueta: 'Volver a activarlo' }], conFecha: true } } : {}),
+    },
+    ...(editar && c.activo
+      ? [
+          {
+            etiqueta: 'Fusionar en',
+            valor: '—',
+            editar: {
+              accion: 'cargo.fusionar',
+              control: 'opciones' as const,
+              valor: '',
+              opciones: [{ valor: '', etiqueta: 'Elige el cargo que queda…' }, ...(otros ?? []).filter((x) => x.activo && x.id !== id).map((x) => ({ valor: x.id, etiqueta: x.nombre }))],
+              conFecha: true,
+              ayuda: 'Este cargo se absorbe en el que elijas: sus plazas (con su gente), lo que hace en los procesos, sus descripciones y las rutas donde firma pasan al que queda, y este queda histórico, con su nombre entre los anteriores del otro.',
+            },
+          },
+        ]
+      : []),
+    ...(c.nota ? [{ etiqueta: 'Nota', valor: c.nota }] : []),
+    { etiqueta: 'Plazas', valor: `${numero(filas.length)} · dotación ${numero(dot)} · ${numero(ocu)} titulares` },
   ]
+
+  // ── Plazas y ocupantes ────────────────────────────────────────────────────
+  const gentePorPlaza = new Map<string, { id: string; nombre: string; ficha: string | null; tipo: string; excede: boolean }[]>()
+  for (const o of ocupantes ?? []) {
+    const e = o.empleados as unknown as { nombre_completo: string; ficha: string | null } | null
+    gentePorPlaza.set(o.plaza_ref, [...(gentePorPlaza.get(o.plaza_ref) ?? []), { id: o.empleado_id, nombre: e?.nombre_completo ?? 'Persona', ficha: e?.ficha ?? null, tipo: o.tipo, excede: o.excede_dotacion }])
+  }
+  const seccionPlazas: SeccionFicha = {
+    clave: 'plazas',
+    etiqueta: 'Plazas y ocupantes',
+    n: ocu || undefined,
+    bloques: filas.length
+      ? filas.slice(0, 40).map((p) => {
+          const gente = (gentePorPlaza.get(p.ref as string) ?? []).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+          const jefe = jefeDe.get(p.ref as string)
+          const estado = p.exceso > 0 ? ` · ▲ ${p.exceso} por encima` : p.vacantes > 0 ? ` · ${p.vacantes} vacante${p.vacantes === 1 ? '' : 's'}` : ' · completa'
+          return {
+            tipo: 'lista' as const,
+            titulo: `${p.unidad ?? 'Unidad'} · ${numero(p.ocupadas)} de ${numero(p.dotacion)}${estado}`,
+            items: [
+              { tipo: 'Plaza', titulo: `${p.cargo ?? c.nombre} · ${p.unidad ?? ''}`, detalle: jefe ? `Reporta a ${jefe.cargo} · ${jefe.unidad}` : 'No reporta a otra plaza', ficha: `plaza:${p.ref}` },
+              ...gente.slice(0, 12).map((g) => ({
+                tipo: g.excede ? 'Por encima' : g.tipo === 'titular' ? 'Ocupa' : `Ocupa (${g.tipo})`,
+                titulo: g.nombre,
+                detalle: g.ficha ? `Ficha ${g.ficha}` : 'Cargada a mano (sin ficha)',
+                ficha: `persona:${g.id}`,
+              })),
+              ...(gente.length > 12 ? [{ tipo: 'Y más', titulo: `Ver las ${gente.length} personas en Personas`, href: `${BASE}/personas?q=${encodeURIComponent(c.nombre)}` }] : []),
+            ],
+            vacio: 'Vacante.',
+          }
+        })
+      : [{ tipo: 'texto', tono: 'ambar', texto: c.activo ? 'Cargo activo sin plaza: o se le crea una plaza (en el organigrama o en un escenario, propone) o se da de baja.' : 'Cargo histórico: ya no tiene plazas.' }],
+  }
+
+  // ── Procesos (org.cargo_proceso), por rol, con su evidencia ───────────────
+  const ORDEN_ROL = ['dueno', 'aprueba', 'revisa', 'ejecuta', 'apoya', 'informado'] as const
+  const vinculos = (susProcesos ?? []).filter((v) => v.estado !== 'descartado')
+  const porRol = new Map<string, typeof vinculos>()
+  for (const v of vinculos) {
+    const r = v.es_dueno ? 'dueno' : v.rol
+    porRol.set(r, [...(porRol.get(r) ?? []), v])
+  }
+  const sugeridos = vinculos.filter((v) => v.estado === 'sugerido').length
+  const corta = (t: string | null) => (t ? (t.length > 140 ? `«${t.slice(0, 137)}…»` : `«${t}»`) : null)
+  const seccionProcesos: SeccionFicha = {
+    clave: 'procesos',
+    etiqueta: 'Procesos',
+    n: new Set(vinculos.map((v) => v.proceso_ref)).size || undefined,
+    bloques: [
+      {
+        tipo: 'texto',
+        texto: `Los procesos se vinculan al cargo: cada plaza y cada persona del cargo los heredan, y así el organigrama queda amarrado a los procesos por caja. El dueño es una plaza. «Sugerido» es lo que salió de los documentos y falta confirmar${sugeridos ? ` (${numero(sugeridos)} de este cargo)` : ''}.`,
+      },
+      ...(sugeridos
+        ? [{ tipo: 'lista' as const, items: [{ tipo: 'Por confirmar', titulo: `Confirmar o descartar los ${numero(sugeridos)} sugeridos de este cargo`, detalle: 'Cargos › Por confirmar, con su cita', href: `${BASE}/cargos/por-confirmar?cargo=${id}` }] }]
+        : []),
+      ...ORDEN_ROL.filter((r) => porRol.has(r)).map((r) => ({
+        tipo: 'lista' as const, envolver: true,
+        titulo: `${ROLES_CARGO_PROCESO[r as keyof typeof ROLES_CARGO_PROCESO] ?? r} · ${porRol.get(r)!.length}`,
+        items: porRol.get(r)!.map((v) => ({
+          tipo: v.proceso_codigo ?? 'Proceso',
+          titulo: v.proceso,
+          detalle:
+            [
+              v.estado === 'sugerido' ? `sugerido${v.confianza ? ` (confianza ${v.confianza})` : ''}` : 'confirmado',
+              v.documento_codigo ? `según ${v.documento_codigo}` : null,
+              corta(v.cita),
+              v.evidencias > 1 ? `${v.evidencias} evidencias` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || null,
+          ficha: `proceso:${v.proceso_ref}`,
+        })),
+      })),
+      ...(!vinculos.length ? [{ tipo: 'texto' as const, texto: 'Este cargo todavía no tiene procesos vinculados.' }] : []),
+      ...((carriles ?? []).length
+        ? [
+            {
+              tipo: 'lista' as const, envolver: true,
+              titulo: `En flujos, por confirmar · ${(carriles ?? []).length}`,
+              items: (carriles ?? []).slice(0, 20).map((k) => ({
+                tipo: k.proceso_codigo ?? 'Flujo',
+                titulo: `${k.proceso} · ${k.flujo}`,
+                detalle: [k.escrito ? `el original dice «${k.escrito}»` : null, `${k.actividades} actividad${k.actividades === 1 ? '' : 'es'}`, k.nota].filter(Boolean).join(' · '),
+                href: `${BASE}/cargos/por-confirmar?tipo=carriles&cargo=${id}`,
+              })),
+            },
+          ]
+        : []),
+      { tipo: 'lista', titulo: 'Rutas de aprobación donde firma', vacio: 'No firma en ninguna ruta activa.', items: d.rutas.map((x) => ({ tipo: 'Ruta', titulo: x.paso, detalle: x.ruta })) },
+    ],
+  }
+
+  // ── Formación ─────────────────────────────────────────────────────────────
+  const competencias = descripcion?.secciones.find((s) => /competenc/i.test(s.titulo))
+  const seccionFormacion: SeccionFicha = {
+    clave: 'formacion',
+    etiqueta: 'Formación',
+    bloques: [
+      {
+        tipo: 'datos',
+        filas: [
+          { etiqueta: 'Curso de Ajito', valor: 'Operando · lo hacen las personas de planta y administrativas con su enlace personal (Formación › Curso de Ajito).' },
+          { etiqueta: 'Plan del cargo', valor: 'Planificado: la formación obligatoria y recomendada por cargo llega con «Desempeño y competencias».' },
+          { etiqueta: 'Competencias', valor: competencias?.bloques.length ? 'En la descripción del cargo (sección Competencias).' : 'La sección «Competencias» de la descripción todavía no tiene texto.' },
+        ],
+      },
+    ],
+  }
+
+  // ── Versiones (la descripción y el cargo en el catálogo) ──────────────────
+  const ETIQUETA_DESC: Record<string, string> = { vigente: 'Vigente', transcripcion: 'Por validar', historica: 'Histórica', borrador: 'Borrador', en_revision: 'En revisión', reemplazada: 'Reemplazada' }
+  const TONO_DESC: Record<string, TonoFicha> = { vigente: 'verde', transcripcion: 'ambar', historica: 'neutro', borrador: 'ambar', en_revision: 'azul', reemplazada: 'neutro' }
+  const seccionVersiones: SeccionFicha = {
+    clave: 'versiones',
+    etiqueta: 'Versiones',
+    n: versionesDesc.length + historia.length || undefined,
+    bloques: [
+      ...(versionesDesc.length
+        ? [
+            {
+              tipo: 'pasos' as const,
+              titulo: 'La descripción',
+              pasos: versionesDesc.map((v) => ({
+                orden: v.numero,
+                nombre: v.etiqueta ?? `Versión ${v.numero}`,
+                quien: [v.fecha ? fechaCorta(v.fecha) : null, v.motivo].filter(Boolean).join(' · ') || null,
+                estado: ETIQUETA_DESC[v.estado] ?? v.estado,
+                tono: TONO_DESC[v.estado] ?? 'neutro',
+              })),
+            },
+            { tipo: 'texto' as const, texto: 'Una versión aprobada no se toca: el cambio es una versión nueva, con su aprobación. La comparación sección por sección está en el documento completo («Versiones»).' },
+          ]
+        : [{ tipo: 'texto' as const, texto: verDocs ? 'La descripción todavía no tiene versiones.' : 'Las versiones de la descripción las ve quien tiene «Documentos».' }]),
+      {
+        tipo: 'pasos',
+        titulo: 'El cargo en el catálogo',
+        pasos: historia.map((v, i) => ({
+          orden: historia.length - i,
+          nombre: v.nombre,
+          quien: [v.nivel ? `Nivel ${v.nivel} · ${NIVEL_CARGO[v.nivel] ?? ''}` : 'Sin nivel', etiquetaDe(cat.familia_cargo, v.familia, 'sin familia'), tramo(v.vigencia)].join(' · '),
+          estado: v.activo ? (typeof v.vigencia === 'string' && enRango(v.vigencia, hoy) ? 'Vigente' : 'Anterior') : 'Histórico',
+          tono: (v.activo ? (typeof v.vigencia === 'string' && enRango(v.vigencia, hoy) ? 'verde' : 'neutro') : 'ambar') as TonoFicha,
+        })),
+      },
+      ...(anteriores.length
+        ? [
+            {
+              tipo: 'lista' as const,
+              titulo: 'Cómo se llamó antes (para leer documentos viejos)',
+              items: anteriores.map((n) => ({ tipo: 'Nombre anterior', titulo: n.nombre, detalle: [n.visto_hasta ? `visto hasta ${fechaCorta(n.visto_hasta)}` : null, n.fuente].filter(Boolean).join(' · ') || null })),
+            },
+          ]
+        : []),
+      ...((absorbe ?? []).length ? [{ tipo: 'lista' as const, titulo: 'Cargos que pasaron a este', items: (absorbe ?? []).map((x) => ({ tipo: 'Histórico', titulo: x.nombre, ficha: `cargo:${x.id}` })) }] : []),
+    ],
+  }
+
+  // ── Costo 🔒 ───────────────────────────────────────────────────────────────
+  const secciones: SeccionFicha[] = [seccionDescripcion, { clave: 'datos', etiqueta: 'Datos', bloques: [{ tipo: 'datos', filas: datos }] }, seccionPlazas, seccionProcesos, seccionFormacion, seccionVersiones]
   if (verCostos) {
     const [{ data: ref }, { data: costo }] = await Promise.all([
       org.from('costo_referencia').select('id, salario_mensual, moneda, bonos_usd_mensual, vigencia, fuente').eq('cargo_id', id).filter('vigencia', 'cs', vigente(hoy)).maybeSingle(),
@@ -719,56 +1047,37 @@ async function fichaCargo(supabase: Cliente, sesion: Sesion, id: string): Promis
       ],
     })
   }
+
+  // ── Historial ─────────────────────────────────────────────────────────────
+  secciones.push({
+    clave: 'historial',
+    etiqueta: 'Historial',
+    bloques: visible
+      ? linea.length
+        ? [{ tipo: 'pasos', titulo: 'El cargo en la auditoría', pasos: linea.map((l, i) => ({ orden: linea.length - i, nombre: l.texto, quien: l.quien ?? null, estado: fechaCorta(l.en.slice(0, 10)), tono: 'neutro' as TonoFicha, en: l.en })) }]
+        : [{ tipo: 'texto', texto: 'Sin cambios registrados en la auditoría.' }]
+      : [{ tipo: 'texto', texto: 'La auditoría la ve quien tiene la casilla «Auditoría».' }],
+  })
+
+  const unaPlaza = filas.length === 1 ? (filas[0].ref as string) : null
   return {
     ...vacia('cargo', id, c.nombre),
-    subtitulo: etiquetaDe(cat.familia_cargo, c.familia, 'Sin familia'),
-    codigo: c.clave,
-    estado: c.activo ? { etiqueta: 'Activo', tono: 'verde' } : { etiqueta: 'Histórico', tono: 'ambar' },
+    subtitulo: filas.length ? `${filas[0].unidad ?? ''}${filas.length > 1 ? ` y ${filas.length - 1} más` : ''} · ${numero(filas.length)} plaza${filas.length === 1 ? '' : 's'} · ${numero(ocu)}/${numero(dot)}` : 'Sin plaza',
+    codigo: descripcion?.codigo ?? c.clave,
+    estado: !c.activo
+      ? { etiqueta: 'Histórico', tono: 'ambar' }
+      : !verDocs
+        ? { etiqueta: 'Activo', tono: 'verde' }
+        : !descripcion
+          ? { etiqueta: 'Sin descripción', tono: 'ambar' }
+          : descripcion.version?.estado === 'vigente'
+            ? { etiqueta: 'Descripción vigente', tono: 'verde' }
+            : { etiqueta: `Descripción ${descripcion.version ? (ETIQUETA_DESC[descripcion.version.estado] ?? descripcion.version.estado).toLowerCase() : 'sin texto'}`, tono: 'ambar' },
     hrefModulo: `${BASE}/cargos?ficha=cargo:${id}`,
-    datos: [
-      { etiqueta: 'Nombre', valor: c.nombre, ...ed('cargo.nombre', 'texto', c.nombre, undefined, 'El nombre de antes queda entre los anteriores y en la versión anterior, con su fecha.') },
-      { etiqueta: 'Familia', valor: etiquetaDe(cat.familia_cargo, c.familia), ...ed('cargo.familia', 'opciones', c.familia ?? '', [{ valor: '', etiqueta: 'Sin familia' }, ...(cat.familia_cargo ?? [])]) },
-      {
-        etiqueta: 'Nivel',
-        valor: c.nivel ? `${c.nivel} · ${NIVEL_CARGO[c.nivel] ?? ''}` : '—',
-        ...ed('cargo.nivel', 'opciones', c.nivel ? String(c.nivel) : '', [
-          { valor: '', etiqueta: 'Sin nivel' },
-          ...Object.entries(NIVEL_CARGO).map(([n, t]) => ({ valor: n, etiqueta: `${n} · ${t}` })),
-        ]),
-      },
-      {
-        etiqueta: 'Sinónimos',
-        valor: c.sinonimos?.length ? c.sinonimos.join('; ') : '—',
-        ...ed('cargo.sinonimos', 'textoLargo', (c.sinonimos ?? []).join('; '), undefined, 'Cómo se escribe hoy el mismo cargo (padrón, nómina, documentos), separados por «;».'),
-      },
-      { etiqueta: 'Propósito', valor: c.proposito ?? '—', ...ed('cargo.proposito', 'textoLargo', c.proposito ?? '') },
-      {
-        etiqueta: 'Estado',
-        valor: c.activo
-          ? 'Activo'
-          : `Histórico${c.visto_hasta ? `, visto hasta el ${fechaCorta(c.visto_hasta)}` : ''}${c.reemplazado_por ? ` · lo reemplaza «${nombreDe.get(c.reemplazado_por) ?? 'otro cargo'}»` : ''}`,
-        ...(editar && !c.activo ? { editar: { accion: 'cargo.activo', control: 'opciones' as const, valor: 'inactivo', opciones: [{ valor: 'inactivo', etiqueta: 'Histórico' }, { valor: 'activo', etiqueta: 'Volver a activarlo' }], conFecha: true } } : {}),
-      },
-      ...(editar && c.activo
-        ? [
-            {
-              etiqueta: 'Fusionar en',
-              valor: '—',
-              editar: {
-                accion: 'cargo.fusionar',
-                control: 'opciones' as const,
-                valor: '',
-                opciones: [{ valor: '', etiqueta: 'Elige el cargo que queda…' }, ...(otros ?? []).filter((x) => x.activo && x.id !== id).map((x) => ({ valor: x.id, etiqueta: x.nombre }))],
-                conFecha: true,
-                ayuda: 'Este cargo se absorbe en el que elijas: sus plazas (con su gente), lo que hace en los procesos, sus descripciones y las rutas donde firma pasan al que queda, y este queda histórico, con su nombre entre los anteriores del otro.',
-              },
-            },
-          ]
-        : []),
-      ...(c.nota ? [{ etiqueta: 'Nota', valor: c.nota }] : []),
-      { etiqueta: 'Plazas', valor: `${numero(filas.length)} · dotación ${numero(dot)} · ${numero(ocu)} titulares` },
-    ],
+    pestanasPropias: { lineaEn: 'historial' },
+    datos,
     acciones: [
+      ...(unaPlaza ? [{ href: `${BASE}?caja=p:${unaPlaza}&ficha=plaza:${unaPlaza}`, etiqueta: 'Ver su caja en el organigrama' }] : []),
       ...(editar && c.activo
         ? [
             {
@@ -1318,7 +1627,7 @@ async function fichaEscenario(supabase: Cliente, sesion: Sesion, id: string): Pr
   const { data: e } = await org.from('escenario').select('*').eq('id', id).maybeSingle()
   if (!e || e.alcance !== 'estructura') return null
   const borrador = e.estado === 'borrador'
-  const editar = borrador && puede(sesion, 'sistema:escenarios', 'editar')
+  const editar = borrador && puedeDisenar(sesion, 'editar')
   const comparable = ['borrador', 'en_aprobacion', 'aprobado'].includes(e.estado)
   const [cmp, { data: uEsc }, { data: cargos }, flujo, creador, { linea, visible }, aprob] = await Promise.all([
     comparable ? org.rpc('comparar_escenario', { p_escenario: id }) : Promise.resolve({ data: [] }),

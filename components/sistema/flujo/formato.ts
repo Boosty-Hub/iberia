@@ -118,7 +118,7 @@ export function enlaceObjeto(tipo: string, objetoId: string, refProceso?: string
     case 'escenario_procesos':
       return `/sistema/nucleo/procesos/escenarios/${objetoId}`
     case 'cambios':
-      return `/sistema/cambios/${objetoId}`
+      return `/sistema/nucleo/escenarios/cambios/${objetoId}`
     case 'nivel_ia':
       return '/sistema/administracion/ia'
     case 'flujo_version':

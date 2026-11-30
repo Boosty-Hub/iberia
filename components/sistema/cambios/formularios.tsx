@@ -2,7 +2,7 @@
 
 import { useActionState, useTransition, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { descartarCambios, enviarCambios, quitarCambio, type EstadoCambios } from '@/app/sistema/cambios/acciones'
+import { descartarCambios, enviarCambios, quitarCambio, type EstadoCambios } from '@/app/sistema/nucleo/escenarios/mis-cambios/acciones'
 
 const BOTON = 'inline-flex h-9 items-center justify-center rounded-lg px-3 text-[13px] font-semibold disabled:opacity-50'
 

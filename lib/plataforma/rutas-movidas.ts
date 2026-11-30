@@ -10,6 +10,7 @@ import { FUNDIDOS, PLANIFICADAS_ORG } from '@/lib/plataforma/dominios'
  * - `/sistema/nucleo/formacion/avance/personas` (Avance por persona) → Personas, con `f.estado` como `f.curso` (sin
  *   filtro, las matriculadas).
  * - `/sistema/modulo/PER-TAL` y `PER-ADM` (fundidos en Organización y personas) → su primera pestaña «Planificado».
+ * - `/sistema/cambios` («Mis cambios») y `/sistema/cambios/<lote>` → Escenarios y cambios (30-nov-2026).
  */
 export function rutaMovida(pathname: string, sp: URLSearchParams): string | null {
   const ruta = pathname.replace(/\/+$/, '')
@@ -20,6 +21,10 @@ export function rutaMovida(pathname: string, sp: URLSearchParams): string | null
     if (!q.has('f.curso')) for (const v of ['pendiente', 'en_curso', 'completado']) q.append('f.curso', v)
     return conParametros('/sistema/nucleo/organizacion/personas', q)
   }
+  // «Mis cambios» vive en Organización y personas › Escenarios y cambios (30-nov-2026, fase 5), y el lote con él.
+  if (ruta === '/sistema/cambios') return conParametros('/sistema/nucleo/escenarios/mis-cambios', sp)
+  const lote = ruta.match(/^\/sistema\/cambios\/([0-9a-f-]{36})$/i)
+  if (lote) return conParametros(`/sistema/nucleo/escenarios/cambios/${lote[1]}`, sp)
   const m = ruta.match(/^\/sistema\/modulo\/([A-Z]{3}-[A-Z]{2,4})$/)
   if (m && FUNDIDOS[m[1]]) {
     const primera = PLANIFICADAS_ORG.find((p) => p.modulo === m[1])

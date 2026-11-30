@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { puede, requerirPermiso } from '@/lib/auth'
+import { puede, puedeDisenar, requerirPermiso } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { fechaLarga } from '@/lib/plataforma/formato'
 import { leerContexto } from '@/lib/plataforma/servidor'
@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { marcasPlazas } from '@/lib/ia/marcas'
 import { BotonAccionIa } from '@/components/sistema/ia/gobierno'
 import { revisarPlazasIa } from '@/components/sistema/ia/acciones'
+import { KpiMetrica, precargarMetricas } from '@/lib/plataforma/metricas'
 
 export const metadata: Metadata = { title: 'Plazas · Organización' }
 
@@ -27,12 +28,12 @@ export default async function PlazasPage({ searchParams }: PageProps<'/sistema/n
   const supabase = await createClient()
   // Se edita lo de hoy (la fecha de otro día se mira, no se cambia).
   const editaReal = !ctx.esc && ctx.esHoy && puede(sesion, 'sistema:estructura', 'editar')
-  const editaEsc = Boolean(ctx.esc) && puede(sesion, 'sistema:escenarios', 'editar')
+  const editaEsc = Boolean(ctx.esc) && puedeDisenar(sesion, 'editar')
   const { data: nominas } = editaReal
     ? await supabase.schema('control').from('catalogo').select('clave, etiqueta').eq('tipo', 'tipo_nomina').eq('activo', true).order('orden')
     : { data: [] as { clave: string; etiqueta: string }[] }
   // R4 · NUC-ORG-IA-05: las marcas ⚑ de la IA (solo en la realidad) y el filtro «con propuestas».
-  const ia = ctx.esc ? null : await marcasPlazas()
+  const [ia] = await Promise.all([ctx.esc ? null : marcasPlazas(), precargarMetricas(['dotacion_aprobada', 'dotacion_ocupada', 'dotacion_vacantes', 'dotacion_por_encima'], ctx)])
   const conPropuestas = sp.ia === 'con' && ia !== null
   const otros = new URLSearchParams()
   for (const [k, v] of Object.entries(sp)) if (k !== 'ia' && k !== 'pag') for (const x of [v].flat()) if (x) otros.append(k, String(x))
@@ -75,6 +76,12 @@ export default async function PlazasPage({ searchParams }: PageProps<'/sistema/n
         }
         descripcion={`Las plazas vigentes al ${fechaLarga(ctx.al)}${ctx.esc ? ', con los cambios del escenario' : ''}: dotación aprobada, titulares y lo que falta o sobra. ${editaReal ? 'La dotación y la nómina se editan en la celda (rige desde hoy; la versión anterior queda en el historial). ' : editaEsc ? 'La dotación se edita en la celda, solo dentro del escenario. ' : ''}Una fila abre su ficha.`}
       />
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiMetrica clave="dotacion_aprobada" ctx={ctx} sesion={sesion} />
+        <KpiMetrica clave="dotacion_ocupada" ctx={ctx} sesion={sesion} titulo="Ocupada" />
+        <KpiMetrica clave="dotacion_vacantes" ctx={ctx} sesion={sesion} />
+        <KpiMetrica clave="dotacion_por_encima" ctx={ctx} sesion={sesion} titulo="Por encima" />
+      </div>
       <TablaServidor
         fuente={fuente}
         sp={sp}

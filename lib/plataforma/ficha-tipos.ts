@@ -91,7 +91,7 @@ export type DatoFicha = { etiqueta: string; valor: string; mono?: boolean; edita
 /** Los bloques de una pestaña propia del tipo (Impacto, Ruta, Costo…). */
 export type BloqueFicha =
   | { tipo: 'datos'; titulo?: string; filas: DatoFicha[] }
-  | { tipo: 'lista'; titulo?: string; items: Ficha['relaciones']; vacio?: string }
+  | { tipo: 'lista'; titulo?: string; items: Ficha['relaciones']; vacio?: string; /** El detalle se lee entero (hasta 3 líneas), sin cortarlo: la evidencia de un vínculo. */ envolver?: boolean }
   | {
       tipo: 'pasos'
       titulo?: string
@@ -111,6 +111,27 @@ export type BloqueFicha =
   | { tipo: 'cifras'; titulo?: string; cifras: { etiqueta: string; valor: string; detalle?: string | null; tono?: TonoFicha }[]; sello?: string | null }
   | { tipo: 'acciones'; titulo?: string; acciones: AccionFicha[] }
   | { tipo: 'archivos'; titulo?: string; archivos: ArchivoFicha[]; vacio?: string }
+  | { tipo: 'documento'; titulo?: string; documento: DocumentoVivoFicha }
+
+/**
+ * Un documento vivo del SGC dentro de una ficha (30-nov-2026: la descripción del cargo). Lo pinta
+ * `components/sistema/organizacion/documento-ficha.tsx` con las mismas piezas de los documentos vivos: secciones
+ * plegables, «Editar sección» al borrador propio y la banda de envío a revisión. `enlaces`: los códigos que cita el texto
+ * y a qué documento llevan.
+ */
+export type DocumentoVivoFicha = {
+  id: string
+  codigo: string
+  titulo: string
+  href: string
+  /** La versión que se lee (el borrador propio, la que está en revisión, la vigente, la transcripción…). */
+  version: { id: string; numero: number; etiqueta: string | null; estado: string; fecha: string | null; motivo: string | null } | null
+  editable: boolean
+  banda: 'borrador' | 'transcripcion' | null
+  enRevision: { numero: number; motivo: string | null } | null
+  secciones: { titulo: string; indice: number | null; bloques: unknown[] }[]
+  enlaces: Record<string, string>
+}
 
 /**
  * Un archivo de origen de un documento (`sgc.documento_archivo`). `ver` sirve el PDF en línea para la vista previa;

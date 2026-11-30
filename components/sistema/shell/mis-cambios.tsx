@@ -37,7 +37,7 @@ export function MisCambios({ inicial }: { inicial: number }) {
     <>
       {n > 0 && (
         <Link
-          href="/sistema/cambios"
+          href="/sistema/nucleo/escenarios/mis-cambios"
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#FFD036]/60 bg-[#FFD036]/15 px-2 text-sm font-medium whitespace-nowrap text-[#FFD036] hover:bg-[#FFD036]/25"
           title="Cambios en tu borrador, sin enviar a aprobación"
         >
@@ -54,7 +54,7 @@ export function MisCambios({ inicial }: { inicial: number }) {
           <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-[#b7791f]" aria-hidden />
           <div className="min-w-0 flex-1">
             <p>{aviso}</p>
-            <Link href="/sistema/cambios" className="mt-1 inline-block font-semibold text-acento-700 hover:underline">
+            <Link href="/sistema/nucleo/escenarios/mis-cambios" className="mt-1 inline-block font-semibold text-acento-700 hover:underline">
               Ver mis cambios y enviarlos →
             </Link>
           </div>

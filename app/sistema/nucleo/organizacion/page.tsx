@@ -5,7 +5,7 @@ import { fechaDe, fmtFecha, hoyCaracas } from '@/components/sistema/organizacion
 import { EsquemaOrganizacion } from '@/components/sistema/organizacion/esquema'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { Aviso } from '@/components/ui'
-import { puede, requerirPermiso } from '@/lib/auth'
+import { puede, puedeDisenar, requerirPermiso } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Organigrama · Organización' }
@@ -25,7 +25,7 @@ export default async function OrganizacionPage({ searchParams }: PageProps<'/sis
   const hoy = hoyCaracas()
   const fecha = fechaDe(sp.al ?? sp.fecha)
   const vista = sp.vista === 'esquema' ? 'esquema' : 'lienzo'
-  const verEscenarios = puede(sesion, 'sistema:escenarios')
+  const verEscenarios = puedeDisenar(sesion)
   const escPedido = typeof sp.esc === 'string' && /^[0-9a-f-]{36}$/i.test(sp.esc) && verEscenarios && vista === 'lienzo' ? sp.esc : null
 
   const org = supabase.schema('org')
@@ -70,7 +70,7 @@ export default async function OrganizacionPage({ searchParams }: PageProps<'/sis
         vista={vista}
         fechaBase={esc ? fmtFecha(esc.fecha_base) : null}
         editarEscenario={esc ? `/sistema/nucleo/escenarios/${esc.id}` : null}
-        nuevoEscenario={puede(sesion, 'sistema:escenarios', 'crear') ? '/sistema/nucleo/escenarios' : null}
+        nuevoEscenario={puedeDisenar(sesion, 'crear') ? '/sistema/nucleo/escenarios?nuevo=1' : null}
       />
     </>
   )
@@ -84,7 +84,7 @@ export default async function OrganizacionPage({ searchParams }: PageProps<'/sis
     )
   }
 
-  const editable = !!esc && esc.estado === 'borrador' && puede(sesion, 'sistema:escenarios', 'editar')
+  const editable = !!esc && esc.estado === 'borrador' && puedeDisenar(sesion, 'editar')
   const [filas, tipos, cargos] = await Promise.all([
     org.rpc('lienzo', { p_fecha: fecha, p_escenario: esc?.id }),
     supabase.schema('control').from('catalogo').select('clave, etiqueta').eq('tipo', 'tipo_unidad').eq('activo', true).order('orden'),

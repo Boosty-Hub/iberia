@@ -13,6 +13,7 @@ import { Chip, EscaleraDocumentos } from '@/components/sistema/procesos/vivos'
 import { AccionesEstructura, BandaCaracterizacion, BotonConfirmarTodos, DesplegarTodo, EditorCampo } from '@/components/sistema/procesos/vivos-cliente'
 import { diferencias } from '@/lib/plataforma/comparar-texto'
 import { BloqueFlujo, VersionesFlujo } from '@/components/sistema/procesos/flujo'
+import { QuienInterviene } from '@/components/sistema/procesos/intervienen'
 
 export const metadata: Metadata = { title: 'Proceso · Procesos' }
 
@@ -128,6 +129,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
               <Caracterizacion ficha={ficha} refProceso={ref} editable={editar && propuesta?.estado !== 'en_revision'} />
             </div>
             <div className="grid content-start gap-2">
+              <QuienInterviene refProceso={ref} sesion={sesion} />
               {sugeridos > 0 && editar && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-oro-50 px-3 py-2 text-[12.5px] text-oro-900">
                   <span>{sugeridos} documento{sugeridos === 1 ? '' : 's'} con enlace sugerido por la revisión.</span>

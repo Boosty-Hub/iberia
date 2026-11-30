@@ -286,6 +286,16 @@ export function Lienzo(p: PropsLienzo) {
     [abrir, arbol],
   )
 
+  // `?caja=<id>` (30-nov-2026): llegar a una caja desde otra pantalla —el dueño de un proceso, el cargo— la despliega,
+  // la elige y la centra, como el buscador.
+  const cajaPedida = useRef(false)
+  useEffect(() => {
+    if (cajaPedida.current) return
+    cajaPedida.current = true
+    const caja = new URLSearchParams(window.location.search).get('caja')
+    if (caja && arbol.porId.has(caja)) enfocar(caja)
+  }, [arbol, enfocar])
+
   const verFicha = useCallback(
     (n: NodoLienzo) => {
       if (n.ficha) abrirFicha(router, n.ficha)

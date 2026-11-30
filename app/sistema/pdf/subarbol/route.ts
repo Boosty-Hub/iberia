@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { obtenerSesion, puede } from '@/lib/auth'
+import { obtenerSesion, puede, puedeDisenar } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { esFecha, esUuid, fechaLarga, hoyCaracas } from '@/lib/plataforma/formato'
 import { htmlSubarbol, nodosMapa, nodosOrganigrama, rama, type NodoPdf } from '@/lib/plataforma/pdf-subarbol'
@@ -38,7 +38,7 @@ async function generar(p: Record<string, string>) {
   if (!puede(sesion, tipo === 'procesos' ? 'sistema:procesos' : 'sistema:estructura')) return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
 
   const al = esFecha(p.al) ? p.al : hoyCaracas()
-  const escId = esUuid(p.esc) && puede(sesion, 'sistema:escenarios') ? p.esc : null
+  const escId = esUuid(p.esc) && (puede(sesion, 'sistema:escenarios') || puedeDisenar(sesion)) ? p.esc : null
   const raiz = p.raiz && ID.test(p.raiz) ? p.raiz : null
   const abiertos = p.abiertos ? new Set(p.abiertos.split(',').filter((x) => ID.test(x)).slice(0, 5000)) : null
 
