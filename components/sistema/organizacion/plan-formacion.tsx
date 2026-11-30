@@ -52,7 +52,7 @@ function FormPlan({
   const [estado, accion, pendiente] = useActionState(fijarPlanCargo, {})
   useAlProponer(estado, cerrar)
   return (
-    <form action={accion} className="flex flex-col gap-2.5 p-3 text-[12.5px]">
+    <form action={accion} className="flex flex-col gap-2.5 p-3 text-left text-[12.5px]">
       <input type="hidden" name="cargo" value={cargo.id} />
       <p className="font-semibold text-marca-800">Plan de formación · {cargo.nombre}</p>
       {formaciones.map((f) => {
