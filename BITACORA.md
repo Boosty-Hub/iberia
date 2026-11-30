@@ -60,14 +60,27 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 > (sesión 61); Mis archivos, la Guía, la ventana flotante, el widget de soporte y 18 tutoriales con voz, también (sesión 62).
 > Correos por Resend con diseño desde el 27/11 (sesión 63). Falta lo de Iberia: la dirección de retorno nueva en Entra y
 > la prueba de Microsoft 365, y la plantilla de WhatsApp (`PENDIENTES.md`). **Procesos y documentos vivos**: los 20 macroprocesos **en producción desde el 29/11**, con tipologías
-> e imágenes (sesiones 64 a 68; `plataforma/propuestas/macros/CONTINUAR.md`). **Organización y personas** (fase 0) y los **flujos por proceso**, en producción desde el 30/11 (sesión 68).
+> e imágenes (sesiones 64 a 68; `plataforma/propuestas/macros/CONTINUAR.md`). **Organización y personas** (el módulo único, con el plan de formación por cargo) y los **flujos por proceso**, en producción desde el 30/11 (sesiones 68 a 70).
 
 ---
 
-## 30 de noviembre · Sesión 69 — Organización y personas, el módulo único (fases 1 y 2, en pruebas)
+## 30 de noviembre · Sesión 70 — Plan por cargo, nombre del módulo y respaldo confiable (en producción)
 
-**Encargo aprobado por Gabriel**: calcar la maqueta `plataforma/propuestas/organizacion-y-personas.html` (fases 1 y 2 del plan).
-Rama `organizacion-personas/modulo`, commits locales sin push; migración `20261130100000` **solo en pruebas**.
+- **Formación › Plan por cargo** (de la maqueta; migración `20261130120000`, `main` `ad1af20`, respaldo previo
+  `produccion-2026-11-30T10-21-32`): catálogo de formaciones colgado del SGC y matriz cargo × formación con historia, por
+  propuesta. **Decidido sin preguntar, por la fuente**: SSL e inducción del cargo **vigentes y obligatorias para los 111 cargos**
+  (el SGC las exige a todo el personal: II-24-31-002 §2 y §5.1; II-21-40-014 e II-21-20-004), como primera carga por la
+  instrucción de Gabriel; BPF y SGC quedan **sugeridas** (21) donde la descripción del cargo las nombra; el curso de Ajito en
+  ningún plan (lo decide Capital Humano). `probar-plan-formacion` 19/19; recorrido en producción sin errores.
+- **El respaldo pagina por clave primaria, reintenta y falla en voz alta** si una tabla queda corta (`5b5585e`): el del 30/11 en
+  la madrugada había guardado la auditoría a medias sin avisar.
+- Cabeceras de Organigrama, Cargos, Plazas, Dotación, Costos, Requisiciones, Conciliación e Historial: «Organización y personas».
+- El 403 del Portal planta (sesión 68) no se repite: 200 y ninguna petición falla.
+
+## 30 de noviembre · Sesión 69 — Organización y personas, el módulo único (fases 1 a 5)
+
+**Encargo aprobado por Gabriel**: calcar la maqueta `plataforma/propuestas/organizacion-y-personas.html`. Se construyó en la rama
+`organizacion-personas/modulo` contra pruebas y **pasó a producción el mismo 30/11** (ver la sesión 68).
 
 - **Construido**: el riel con «Organización y personas» (NUC-ORG + NUC-FOR), «Procesos» solo, Portal planta en Administración
   y «Seguridad y salud» planificado; Talento y Administración de personal como pestañas «Planificado»; pestañas con vistas
