@@ -60,7 +60,34 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 > (sesión 61); Mis archivos, la Guía, la ventana flotante, el widget de soporte y 18 tutoriales con voz, también (sesión 62).
 > Correos por Resend con diseño desde el 27/11 (sesión 63). Falta lo de Iberia: la dirección de retorno nueva en Entra y
 > la prueba de Microsoft 365, y la plantilla de WhatsApp (`PENDIENTES.md`). **Procesos y documentos vivos**: los 20 macroprocesos **en producción desde el 29/11**, con tipologías
-> e imágenes (sesiones 64 a 67; `plataforma/propuestas/macros/CONTINUAR.md`).
+> e imágenes (sesiones 64 a 68; `plataforma/propuestas/macros/CONTINUAR.md`). **Organización y personas** (fase 0) y los **flujos por proceso**, en producción desde el 30/11 (sesión 68).
+
+---
+
+## 29 y 30 de noviembre · Sesión 68 — Organización y personas (fase 0), flujos por proceso y la primera carga
+
+**Pedidos de Gabriel** (voz y Telegram): un solo módulo «Organización y personas» (una sola lista de personas; Padrón y
+accesos dentro de la ficha; Portal planta a Administración; Seguridad y salud aparte); cruzar el organigrama actual con los
+viejos y los procesos con los cargos; todo autogestionable y con versiones; y el flujograma de cada proceso por carriles.
+
+- **Investigado** (`plataforma/_trabajo/estructura/` y `flujos/`, fuera de git): la mitad de las plazas salía de organigramas
+  de 2023; el **008 del 10-02-2026** (`contenido/archivos/`) es el actual, pero «por confirmar» porque hubo reducción.
+  Cinco organigramas posteriores lo contradicen en 14 puntos: se tomó el más reciente de cada área (opción A). Procesos ×
+  cargos: 18.671 menciones; «quien aprueba» no indica al dueño (firma el jefe 122 veces contra 93 el dueño).
+- **Decidió Gabriel**: los 24 sinónimos dudosos del catálogo son el mismo puesto; «Auxiliar de Oficina» se resuelve por el
+  área (Contabilidad o SST); las listas de WhatsApp no aplican aquí. **La primera carga entra aprobada sin firma de usuario**
+  (excepción única, registrada en la solicitud y en las notas: «Carga inicial … por instrucción de Gabriel»).
+- **Construido** (migraciones `20261129110000` a `150000`, ramas `organizacion-personas/fase-0` y `procesos/flujos`, en
+  `main` `4f0b7f0`): catálogo con nivel, nombres anteriores, cargos históricos y versiones; `org.cargo_proceso` con roles y
+  dueño único; descripciones de cargo como documento vivo por cargo; cambiar el cargo de una plaza, dar de baja y fusionar
+  cargos, alta/edición/egreso de personas por propuesta con versiones (`importar-padron` ya no pisa), plaza nueva con su
+  ocupante en el mismo lote, «Comparar fechas»; y el bloque **Flujo** del proceso (carriles por cargo, versionado).
+- **En producción el 30/11** (respaldo `produccion-2026-11-30T01-47-54`): catálogo publicado (111 activos, 30 históricos);
+  2.748 vínculos cargo↔proceso confirmados (los 151 de **dueño** quedan como sugerencia: confirmarlos cambia la plaza dueña);
+  227 descripciones en 96 documentos de cargo; **381 flujos vigentes en 99 procesos** (5.390 actividades, 3.665 con cargo);
+  escenario «Organigrama 2026 · por confirmar» en borrador a nombre de Gabriel. Verificado en pantalla (3.4.1).
+- 🔴 **Se rompió y se reparó en pruebas**: la primera corrida de `probar-autogestion` dio de baja un cargo real de pruebas;
+  ya no puede repetirlo. El enlace automático de ejecutores se equivocaba (rol genérico a un cargo): regla corregida.
 
 ---
 
@@ -359,87 +386,12 @@ plataforma se lleva en la hoja de ruta.
 
 ---
 
-## 19 y 20 de noviembre · Sesión 56 — levantamiento ISO, plan maestro y la Plataforma Iberia construida en pruebas
+## 19 y 20 de noviembre · Sesión 56 — levantamiento ISO, plan maestro y la Plataforma Iberia en producción
 
-**Levantamiento ISO (19/11).** La carpeta del SGC del cliente («Procesos Iberia», 10.994 archivos, 22 GB) se movió al
-repositorio y se leyó archivo por archivo. Tanto esa carpeta como el análisis (`levantamiento-iso/`) quedan **fuera de git**,
-excluidos en `.git/info/exclude`. Lo que se encontró:
-- **No hay certificación ISO 9001.**
-- Hubo tres arranques (2002, 2005-08 y 2008); el trabajo de fondo fue entre 2009 y 2013.
-- ISODOCUMENT (2012) fracasó.
-- 🔴 Las presentaciones de inducción traen contraseñas en texto plano.
-
-**Plan maestro (20/11).** Está en `plataforma/plan/`, fuera de git, y lo escribieron 26 agentes:
-- Contenido: esqueleto, 11 capítulos, anexos A a E y decisiones G-01 a G-13.
-- **D-01:** la plataforma va en la misma app, el mismo repositorio y el mismo Supabase, en `/sistema`.
-- Tamaño: 65 módulos y 11 portales, con IA por niveles de N0 a N4.
-- ⚠️ Un agente publicó por error el cap. 03 como *artifact* privado. Gabriel todavía no dice si se borra.
-
-**Lo que pidió Gabriel y lo que decidió, el mismo día y por notas de voz:**
-- **Etapa 1 (Anexo D):** procesos y estructura primero; todo editable; un solo sistema de usuarios, roles y permisos; dotación con costos y requisición de personal.
-- **El rediseño (Anexo E):** tras ver la Etapa 1 dijo que no priorizaba el dato. Ahora va una tabla densa con ficha lateral; organigrama y mapas en un lienzo que se mueve y se despliega con clic; tasas BCV en dólar y euro más el paralelo con su brecha; la IA visible.
-  - **Tasas:** la oficial se toma de bcv.org.ve y se verifica contra DolarApi; el paralelo sale de DolarApi.
-  - **Mejoras:** se aplican sobre la marcha, sin preguntar.
-- **Integración:** todo el panel viejo y el canal se integran a la plataforma; solo el informe queda afuera, intacto.
-- **Historial de cambios:** lo ve quien ve el objeto.
-
-**Lo que se construyó.** Va en commits de la rama `plataforma/etapa-1`, sin push, y se probó **solo contra el Supabase de pruebas**: «Iberia Pruebas», `wsqhsjbwkjlqrdxnyadq`, con sus claves en `.env.local` como `SUPABASE_PRUEBAS_*`.
-
-| Commit | Qué trae |
-|---|---|
-| `56d8532` | Etapa 1: esquemas `org`, `sgc`, `flujo` y `control` con vigencias, escenarios y auditoría encadenada; requisición con impacto y ruta; matriz única con el nivel `usuario` |
-| `5abd12f` | Armazón con barra global y riel con nombres; `TablaServidor`, `FichaObjeto` y `KpiMetrica`; lienzo con React Flow 12.12.1; tasas en `control.tasa_cambio`, solo inserción, con el intermedio de Sectigo, porque el BCV manda la cadena rota |
-| `982912d` | Organización, Procesos y Documentos en el diseño nuevo; línea de tiempo con comentarios y @menciones; notificaciones; tareas; bandeja |
-| `de108d5` | IA visible (esquema `ia`, gobierno, actividad inmutable, 3 capacidades vivas); registro único de métricas (`ui.metrica`); Mi día por rol; Ctrl K |
-| `c7d4adc` | R6: arreglos de la revisión de seguridad independiente, suplencia por ruta, rendimiento, accesibilidad sin violaciones (axe), PDF del subárbol, `pasar-a-produccion.mjs` (simulacro) |
-| `c772687` | Integración en `/sistema` de Programa (consumos, calendario, entrevistas, archivos), Formación, Padrón y accesos y la administración del canal. La app `/canal` suma «Para ti», tareas, avisos y Mi cargo, con las mismas URLs para las apps nativas. `/dashboard` redirige a `/sistema` |
-
-**Lo que se decidió:**
-- La requisición digital no pide edad, sexo, estatura ni peso, porque chocan con la LOTTT.
-- Los costos son **de referencia por cargo**: componentes «por confirmar» con vigencia, en el perímetro de nómina y sin IA. No se cargó ningún costo ni tasa inventados.
-- Suplencia: nadie decide dos pasos de la misma solicitud. Solo las rutas operativas (requisición y ficha de proceso) permiten que administración supla pasos sin cuenta, y queda marcado; las de doble firma no lo permiten.
-- El techo de NUC-DOC-IA-02 es N4 solo para metadatos y N2 para marcar vigente.
-
-**Lo que se rompió o se encontró:**
-- 🔴 **En PRODUCCIÓN, desde agosto, cualquier sesión leía por la API las 27.951 líneas de transcripción y los 394 hallazgos con su cita.** Cuentas expuestas: las dos Marthas y las dos de revisión de Apple. Además, quien tenía su ficha enlazada podía darse permiso de publicar o moderar.
-  - **Corregido en producción el 20/11** con autorización de Gabriel (`20261120233000_hotfix_lecturas`). Comprobado: una cuenta lectora pasó de 27.951 a 0.
-  - Efecto pendiente: la portada del informe cuenta «hallazgos validados» con la sesión de quien lee; a las lectoras les da 0.
-- 🔴 **Padrón:** dejaba leer cédula, teléfono y correo a cualquier sesión (en producción hay 4 de cada uno).
-- 🔴 **Expediente y entrevistas:** cualquier sesión podía listar y bajar todo el expediente del bucket de archivos, y leer las notas del consultor, los participantes y los metadatos de las entrevistas.
-- **Arreglo de las dos anteriores:** está en la rama (`234000` y `235000`, con `probar-privacidad` 93/93) y **sale con el paso a producción, no sola**, porque el código de `main` lee el padrón completo. Debe salir **antes de mandar los enlaces a planta**.
-- 🔴 El Supabase de pruebas nació con el registro público abierto. Se cerró y no hubo intrusos; `importar-base` ahora se detiene si lo encuentra abierto.
-- **La revisión de seguridad independiente encontró 11 fallas, todas corregidas en la rama:**
-  - publicar sin aprobación;
-  - cambiar lo ya enviado;
-  - la auditoría filtraba el paralelo y el perímetro;
-  - un solo admin firmaba toda la cadena;
-  - actividad de IA falsa;
-  - `EXECUTE` abierto a `PUBLIC`.
-- Deriva en producción: `renombrar_hablante` existe sin migración.
-- `db push --include-all` empuja también las migraciones de otros; en pruebas se aplica por la Management API (`scripts/plataforma/sql-pruebas.mjs`).
-
-**En producción desde el 20/11 a las 5:35 p. m.** Gabriel escribió «publica todo en main y continúa».
-- **Respaldo previo:** `scripts/plataforma/respaldar-produccion.mjs`, con 46 tablas y 29.568 filas, guardado en `plataforma/respaldos/` (fuera de git), porque el plan gratis no tiene PITR.
-- **Paso a producción:** `pasar-a-produccion.mjs --ejecutar --confirmo --acepto-plan-free`, con dos tropiezos:
-  - la `211000` necesita `control.modulo` cargado antes;
-  - los esquemas hay que exponerlos antes de importar.
-- **Ajustes posteriores:**
-  - los parámetros de costo se cargan por clave;
-  - `TASAS_SECRETO` se cargó en Netlify y en el repo;
-  - las tasas se capturan solas con GitHub Actions (`tasas.yml`), probado contra producción;
-  - `next` pasó a 16.4.6 y `npm audit` da 0.
-- **Comprobaciones:** `probar:supabase` en producción 103/103; recorrido con la cuenta de Gabriel y con la cuenta de revisión de Apple en el canal.
-- Hubo unos 5 minutos con la base nueva y el código viejo, de noche.
-
-**Dónde quedamos.** La plataforma está en producción, en el plan gratis. Faltan:
-- pasar a Pro (G-06);
-- enlazar las cuentas de los aprobadores a sus fichas (hasta entonces decide la suplencia, marcada);
-- decidir cómo se mandan los enlaces a planta;
-- Comercial, que espera las tablas de ventas;
-- el espejo de JD, que espera de Iberia la VM, DB2 y la tarjeta;
-- la base de conocimiento operando el 18-dic.
-
-Todo, con su dueño, en `PENDIENTES.md`.
+Compactada el 30/11; la versión larga: `git show 4f0b7f0:BITACORA.md`. Se leyó la carpeta del SGC (10.994 archivos; sin
+certificación ISO 9001), se escribió el plan maestro (`plataforma/plan/`, 65 módulos, D-01: todo en `/sistema`) y se
+construyó la Etapa 1 y el rediseño en pruebas. 🔴 Se cerró en producción que cualquier sesión leyera transcripciones,
+hallazgos, contacto del padrón y el expediente. **En producción desde el 20/11** (respaldo previo, `pasar-a-produccion.mjs`).
 
 ---
 
