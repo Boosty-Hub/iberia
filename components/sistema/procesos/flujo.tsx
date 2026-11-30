@@ -12,7 +12,7 @@ import { FlujoProceso, type DatosFlujo } from './flujo-cliente'
  */
 
 type Fila = { id: string; flujo_id: string; numero: number; estado: EstadoVersion; origen: string; nota: string | null; motivo: string | null; creado_por: string | null; creado_en: string; vigente_desde: string | null; reemplazada_en: string | null }
-type Fuente = { tipo?: string; documento_id?: string | null; codigo?: string | null; titulo?: string | null; archivo_id?: string | null; ruta?: string | null }
+type Fuente = { tipo?: string; documento_id?: string | null; codigo?: string | null; titulo?: string | null; archivo_id?: string | null; ruta?: string | null; ia?: boolean; que?: string | null }
 
 /** Qué versión se muestra: la pedida; si no, el borrador propio, la vigente, la que está en revisión o la propuesta. */
 function elegir(vs: Fila[], pedida: string | undefined, yo: string): Fila | null {
@@ -95,7 +95,11 @@ export async function BloqueFlujo({ refProceso, mapa, editar, yo, recorrido, ver
     documentos,
     originales,
     procesos,
-    fuente: fuentes[0] ? { codigo: fuentes[0].codigo ?? null, titulo: fuentes[0].titulo ?? null, tipo: ORIGEN_VERSION[mostrada?.origen ?? ''] ?? null } : null,
+    fuente: fuentes[0] ? {
+      codigo: fuentes[0].codigo ?? null, titulo: fuentes[0].titulo ?? null, tipo: ORIGEN_VERSION[mostrada?.origen ?? ''] ?? null,
+      // Armado por IA combinando fuentes: se dice de cuáles y qué se tomó de cada una (sobrevive a las ediciones: viaja en `fuentes`).
+      ia: fuentes.some((f) => f.ia) ? fuentes.filter((f) => f.ia).map((f) => `${f.codigo ?? 'la caracterización'}${f.que ? ` (${f.que})` : ''}`).join('; ') : null,
+    } : null,
     editar: editar && !otroBorrador && !propias.some((v) => v.estado === 'en_revision'),
     bloqueo: otroBorrador ? 'Otra persona tiene un borrador abierto de este flujo.' : propias.some((v) => v.estado === 'en_revision') ? 'Hay una versión en revisión: se decide en la Bandeja de quien aprueba.' : null,
     cargos: (cargos ?? []).map((c) => ({ id: c.id, nombre: c.nombre, familia: c.familia, sinonimos: c.sinonimos ?? [] })),

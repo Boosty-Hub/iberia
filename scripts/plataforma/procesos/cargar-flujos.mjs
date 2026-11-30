@@ -1,6 +1,7 @@
 /**
  * Carga los flujos de los procesos (los 55 con fuente completa: Visio de carriles, pasos transcritos o tabla de
- * desarrollo) como versión PROPUESTA de `sgc.flujo_version` (nunca vigente: la valida el dueño y la aprueba otra persona).
+ * desarrollo; y los de flujo parcial que la IA armó combinando fuentes, `flujos-parciales.json` de armar_parciales.py)
+ * como versión PROPUESTA de `sgc.flujo_version` (nunca vigente: la valida el dueño y la aprueba otra persona).
  *
  *   node --env-file=.env.local scripts/plataforma/procesos/cargar-flujos.mjs [--revisar] [--enlaces] [--destino produccion --confirmo]
  *   (`--enlaces` lista los carriles que empataron con un cargo de otro nombre, para revisarlos)
@@ -20,7 +21,7 @@
  * vigente) no se toca.
  */
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { claveNombre, csv, o, opciones, plano, proyecto, todo } from '../estructura/comun.mjs'
 
@@ -28,6 +29,10 @@ const { produccion, revisar } = opciones()
 const { admin, nombre: destino } = proyecto(produccion)
 const CARPETA = path.resolve('plataforma/_trabajo/flujos')
 const entradas = JSON.parse(readFileSync(path.join(CARPETA, 'flujos-armados.json'), 'utf8'))
+// Los procesos con flujo parcial (29-nov-2026): propuestas armadas por IA a partir de varias fuentes (armar_parciales.py).
+// Van siempre juntas con las de arriba: un recorrido que la carga ya no trae se apaga.
+const RUTA_PARCIALES = path.join(CARPETA, 'flujos-parciales.json')
+if (existsSync(RUTA_PARCIALES)) entradas.push(...JSON.parse(readFileSync(RUTA_PARCIALES, 'utf8')))
 
 const existe = await admin.schema('sgc').from('flujo_version').select('id', { count: 'exact', head: true })
 if (existe.error) throw new Error(`sgc.flujo_version no está en ${destino}: falta la migración 20261129150000_flujo_proceso (${existe.error.message})`)
@@ -161,6 +166,7 @@ const EQUIPOS = /^(maquina|equipo|sistema|tanque|agitador|celofanadora|termoenco
 const cacheCarril = new Map()
 function resolverCarril(escrito) {
   const k0 = escrito.trim()
+  if (k0 === 'Por confirmar') return { nombre: 'Por confirmar', enlace: 'sin_cargo', nota: 'Ninguna fuente dice quién la hace: confirmar con el dueño del proceso.' }
   if (cacheCarril.has(k0)) return cacheCarril.get(k0)
   const r = (() => {
     const partes = k0.split(/\s*\/\s*|\s+y\/o\s+/).map((x) => x.trim()).filter(Boolean)
@@ -246,7 +252,8 @@ function enContexto(x, escrito, proc) {
   if (otra) razones.push(`${x.nombre} es de ${[...rc].join(' / ')} y el dueño del proceso, de ${[...rd].join(' / ')}`)
   if (sinEvidencia) razones.push('ningún documento del proceso nombra ese cargo')
   const nota = `Por confirmar: ${razones.join('; ')}. ${dudas.includes('rol_generico') ? 'Puede ser quien corresponda en cada caso.' : `Se sugiere ${x.nombre}; confirmar o cambiarlo.`}`
-  return { ...x, enlace: 'sugerido', nota: nota.charAt(0).toUpperCase() + nota.slice(1), dudas, dudoso: true }
+  // El carril se nombra como lo escribe el original (lo que el dueño reconoce); el cargo queda como sugerencia.
+  return { ...x, nombre: escrito, enlace: 'sugerido', nota: nota.charAt(0).toUpperCase() + nota.slice(1), dudas, dudoso: true }
 }
 
 /** Un documento citado → { documento_id?, codigo, titulo?, citado, enlace }. */
@@ -316,7 +323,7 @@ for (const e of entradas) {
 }
 
 const huella = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
-const cifras = { procesos: 0, flujos: 0, nuevas: 0, iguales: 0, reemplazadas: 0, conTrabajo: 0, nodos: 0, carriles: 0, catalogo: 0, sugerido: 0, sin_cargo: 0, generico: 0, externo: 0, equipo: 0, docs: 0, docsEnlazados: 0, saltos: 0, saltosEnlazados: 0, estrictos: 0, empatados: 0, dudosos: 0 }
+const cifras = { procesos: 0, flujos: 0, nuevas: 0, iguales: 0, reemplazadas: 0, conTrabajo: 0, nodos: 0, carriles: 0, catalogo: 0, sugerido: 0, sin_cargo: 0, generico: 0, externo: 0, equipo: 0, docs: 0, docsEnlazados: 0, saltos: 0, saltosEnlazados: 0, estrictos: 0, empatados: 0, dudosos: 0, ia_procesos: 0, ia_recorridos: 0, ia_actividades: 0, ia_sin_ejecutor: 0, ia_sin_fuente: 0 }
 const porConfirmar = new Map()
 const dudosos = []
 const plan = []
@@ -327,6 +334,7 @@ for (const [ref, es] of porDestino) {
   const otras = es.filter((e) => (e.prioridad ?? 1) !== top)
   const proc = procPorRef.get(ref)
   cifras.procesos++
+  if (es.some((e) => e.ia)) cifras.ia_procesos++
   let orden = 0
   const claves = new Set()
   for (const [ie, e] of usadas.entries()) {
@@ -342,6 +350,11 @@ for (const [ref, es] of porDestino) {
       if (fuentes.some((f) => f.codigo === c)) continue
       const d = docFuente(c)
       fuentes.push({ tipo: e.fuente.tipo, documento_id: d?.id ?? null, codigo: d?.codigo ?? c, titulo: d?.titulo ?? e.fuente.titulo, archivo_id: null, huella: null, ruta: null })
+    }
+    // Armado por IA: cada fuente dice qué se tomó de ella, y la caracterización también es una fuente.
+    if (e.ia) {
+      for (const f of fuentes) Object.assign(f, { ia: true, que: e.ia.fuentes.find((x) => x.documento === f.codigo)?.que ?? null })
+      for (const x of e.ia.fuentes.filter((x) => !x.documento)) fuentes.push({ tipo: 'phva', ia: true, documento_id: null, codigo: null, titulo: 'Caracterización del proceso', que: x.que, archivo_id: null, huella: null, ruta: null })
     }
     for (const r of e.recorridos) {
       let clave = usadas.length > 1 ? `${ie + 1}${r.clave}` : r.clave
@@ -383,7 +396,15 @@ for (const [ref, es] of porDestino) {
       const contenido = { carriles, nodos, aristas: r.aristas.map((a) => ({ de: a.de, a: a.a, etiqueta: a.etiqueta ?? null, conector: a.conector ?? null })) }
       // Las notas de la extracción citan sus archivos de trabajo (visio.md): eso no va a la pantalla.
       const nota = `${e.nota ?? ''}${notaOtras}`.replace(/\s*\((?:ver )?[\w-]+\.(?:md|csv|json)\)/g, '').trim() || null
-      plan.push({ proc, clave, nombre: r.nombre, orden: orden++, origen: e.fuente.tipo, contenido, fuentes, nota, huella: huella({ contenido, fuentes, nota }) })
+      if (e.ia) {
+        cifras.ia_recorridos++
+        const act = nodos.filter((n) => n.tipo === 'actividad')
+        cifras.ia_actividades += act.length
+        cifras.ia_sin_ejecutor += act.filter((n) => { const k = carriles.find((c) => c.clave === n.carril); return !k || k.enlace === 'sugerido' || k.enlace === 'sin_cargo' }).length
+        cifras.ia_sin_fuente += act.filter((n) => carriles.find((c) => c.clave === n.carril)?.escrito === 'Por confirmar').length
+      }
+      const motivo = e.ia ? 'Armado por IA a partir de sus fuentes (29-nov-2026): por validar con el dueño del proceso' : null
+      plan.push({ proc, clave, nombre: r.nombre, orden: orden++, origen: e.fuente.tipo, contenido, fuentes, nota, motivo, huella: huella({ contenido, fuentes, nota }) })
     }
   }
 }
@@ -439,7 +460,7 @@ for (const p of plan) {
   const numero = Math.max(0, ...vs.map((v) => v.numero)) + 1
   o(await admin.schema('sgc').from('flujo_version').insert({
     flujo_id: f.id, numero, estado: 'propuesta', contenido: p.contenido, origen: p.origen, fuentes: p.fuentes, nota: p.nota,
-    motivo: 'Armado desde el original (carga del 29-nov-2026): por validar con el dueño del proceso', huella: p.huella, creado_por: null,
+    motivo: p.motivo ?? 'Armado desde el original (carga del 29-nov-2026): por validar con el dueño del proceso', huella: p.huella, creado_por: null,
   }).select('id'))
   cifras.nuevas++
 }
@@ -465,6 +486,7 @@ console.log(`Versiones propuestas nuevas: ${cifras.nuevas} (reemplazan ${cifras.
 console.log(`Carriles: ${cifras.carriles} → del catálogo ${cifras.catalogo} · por confirmar ${cifras.sugerido + cifras.sin_cargo} (sugeridos ${cifras.sugerido}, sin cargo ${cifras.sin_cargo}) · genéricos ${cifras.generico} · externos ${cifras.externo} · equipos ${cifras.equipo}`)
 console.log(`Enlaces por empate: ${cifras.empatados} · dudosos que quedan por confirmar: ${cifras.dudosos} (sinónimo débil ${cifras.duda_sinonimo_debil ?? 0}, rol genérico ${cifras.duda_rol_generico ?? 0}, otra dirección ${cifras.duda_otra_direccion ?? 0}, sin evidencia en el proceso ${cifras.duda_sin_evidencia ?? 0})`)
 console.log(`Contra la propuesta anterior: ${cambiosEnlace.carriles} carriles cambian (${cambiosEnlace.deCatalogoAPorConfirmar} de «del catálogo» a «por confirmar», ${cambiosEnlace.otros} otros) en ${cambiosEnlace.flujos} recorridos`)
+console.log(`Armados por IA (procesos con flujo parcial): ${cifras.ia_procesos} procesos · ${cifras.ia_recorridos} recorridos · ${cifras.ia_actividades} actividades, ${cifras.ia_sin_ejecutor} con ejecutor por confirmar (${cifras.ia_sin_fuente} porque ninguna fuente lo dice; las demás, porque el cargo escrito no está en el catálogo o es dudoso)`)
 console.log(`Documentos citados: ${cifras.docs} (${cifras.docsEnlazados} enlazados al SGC) · saltos a otro proceso: ${cifras.saltos} (${cifras.saltosEnlazados} enlazados)`)
 console.log(`Listos para enviar sin tocar: ${cifras.estrictos} de ${plan.length} (los demás piden etiquetar salidas o poner ejecutor)`)
 for (const a of avisos) console.log(`· ${a}`)

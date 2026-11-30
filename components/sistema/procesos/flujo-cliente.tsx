@@ -27,7 +27,7 @@ export type DatosFlujo = {
   documentos: Record<string, { codigo: string; titulo: string; estado: string } | null>
   originales: { etiqueta: string; href: string }[]
   procesos: Record<string, { codigo: string; nombre: string }>
-  fuente: { codigo: string | null; titulo: string | null; tipo: string | null } | null
+  fuente: { codigo: string | null; titulo: string | null; tipo: string | null; ia?: string | null } | null
   editar: boolean
   bloqueo: string | null
   cargos: { id: string; nombre: string; familia: string | null; sinonimos: string[] }[]
@@ -107,7 +107,8 @@ export function FlujoProceso({ datos }: { datos: DatosFlujo }) {
         <div className="min-w-0">
           <h2 id="h-flujo" className="flex items-center gap-2 text-[15.5px] font-bold"><i aria-hidden className="inline-block h-2 w-2 rounded-[2px] bg-acento-500" />Flujo del proceso</h2>
           <p className="mt-1 max-w-[80ch] text-[12.5px] text-marca-500">
-            {datos.fuente?.tipo ? <>Armado desde {datos.fuente.codigo && <code className="font-mono text-[11.5px] text-acento-700">{datos.fuente.codigo}</code>} {datos.fuente.titulo} · {datos.fuente.tipo}. </> : null}
+            {datos.fuente?.ia ? <span data-armado-ia><b className="font-semibold text-marca-700">Armado por IA</b> a partir de {datos.fuente.ia}. </span>
+              : datos.fuente?.tipo ? <>Armado desde {datos.fuente.codigo && <code className="font-mono text-[11.5px] text-acento-700">{datos.fuente.codigo}</code>} {datos.fuente.titulo} · {datos.fuente.tipo}. </> : null}
             La IA propone; el dueño del proceso lo valida y entra con la ruta de aprobación de siempre.
           </p>
         </div>

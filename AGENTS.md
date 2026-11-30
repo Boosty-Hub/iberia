@@ -1300,6 +1300,25 @@ Modelo e investigación en `plataforma/_trabajo/flujos/` (fuera de git: `modelo.
   por huella, y cada carril contra el catálogo aprobado (`claveNombre` de la Fase 0). Lo que no empata queda «por confirmar» con su
   texto original. Idempotente por huella; no toca un flujo con trabajo de una persona. Corrige los dos Visio mal enlazados
   (→ 3.1.2.1 y 2.9.12) solo si el destino existe.
+  - **La regla de empate del ejecutor** (corregida el 29-nov-2026: en 3.4.1 un paso del usuario cayó en «Asesor Comercial
+    Multicanal» porque el catálogo tiene «Representantes de Ventas» como sinónimo): empatar por clave no basta. `resolverCarril`
+    dice por dónde empató (nombre, sinónimo, nombre anterior) y si el sinónimo es **débil** (no comparte ninguna palabra del
+    oficio con el nombre, sin contar el rango «analista», «jefe»… ni las siglas: «Informática» → TI sí calza); `enContexto` lo mira
+    en su proceso: **rol genérico** (Usuario, Cliente, Proveedor, Solicitante…), **otra dirección** que la del dueño del proceso
+    (la unidad que cuelga de la Gerencia General; la cúpula es transversal) y **sin evidencia** (ningún documento del proceso nombra
+    ese cargo, `procesos-cargos.csv` de la Fase 0). Sinónimo débil o rol genérico bastan; otra dirección y sin evidencia, solo
+    juntos (un montacarguista en un proceso de Seguridad está bien). Lo dudoso queda «por confirmar» (`sugerido`) con su texto
+    original, la razón y el cargo como sugerencia, y no se junta en el carril del cargo. El informe (`informe-carga-<destino>.json`)
+    trae `dudosos` y `cambios_enlace` contra la propuesta anterior.
+- **Los procesos con flujo parcial, armados por IA** (29-nov-2026): `plataforma/_trabajo/flujos/armar_parciales.py dossier` junta
+  por proceso la caracterización, los cargos que nombran sus documentos y los recorridos **candidatos** ya armados (documentos
+  principal y «también aplica», los del padre y recorridos de otro proceso con nombre parecido); la IA decide en
+  `parciales/propuestas/<codigo>.json` (reglas y formato en `parciales/instrucciones.txt`: texto tal cual de la fuente, cada
+  actividad con documento y dónde, el ejecutor con su evidencia o `null` = «Por confirmar», y **entrevista** si no hay material
+  creíble); `armar` deja `flujos-parciales.json`, que el cargador sube junto a `flujos-armados.json` (siempre los dos: lo que no
+  viene se apaga). Esas versiones llevan en `fuentes` `ia: true` y `que` (qué se tomó de cada una), y la pestaña dice «Armado por
+  IA a partir de …» (sobrevive a las ediciones porque viaja en `fuentes`; `origen` es el de la fuente principal, sin migración).
+  Los marcados para entrevista quedan en `parciales/entrevistas.json` y en `PENDIENTES.md`.
 - Pruebas: `scripts/plataforma/procesos/probar-flujos.mjs` (25, sesiones reales, flujo de prueba propio que se borra al final) y
   `mirar-flujos.mjs` (escritorio y teléfono: detalle con teclado, Esc, edición que genera un borrador y lo descarta).
 
