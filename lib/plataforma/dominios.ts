@@ -354,6 +354,16 @@ export const PESTANAS: Record<string, Pestana[]> = {
         { etiqueta: 'Avance por área', href: '/sistema/nucleo/formacion/avance', recurso: 'modulo:adiestramiento' },
         { etiqueta: 'Certificados', href: '/sistema/nucleo/formacion/certificados', recurso: 'modulo:certificados' },
         { etiqueta: 'Recordatorios', href: '/sistema/nucleo/formacion/recordatorios', recurso: 'modulo:recordatorios', accion: 'editar' },
+        // Qué formación pide cada cargo (30-nov-2026): lo leen la estructura, el curso o Capital Humano.
+        {
+          etiqueta: 'Plan por cargo',
+          href: '/sistema/nucleo/formacion/plan',
+          recurso: 'sistema:estructura',
+          alternos: [
+            { recurso: 'modulo:adiestramiento', accion: 'ver' },
+            { recurso: 'modulo:empleados', accion: 'editar' },
+          ],
+        },
       ],
     },
     { etiqueta: 'Conciliación', href: '/sistema/nucleo/conciliacion', recurso: 'sistema:estructura' },
@@ -384,6 +394,7 @@ export const PESTANAS: Record<string, Pestana[]> = {
     { etiqueta: 'Avance', href: '/sistema/nucleo/formacion/avance', recurso: 'modulo:adiestramiento' },
     { etiqueta: 'Certificados', href: '/sistema/nucleo/formacion/certificados', recurso: 'modulo:certificados' },
     { etiqueta: 'Recordatorios', href: '/sistema/nucleo/formacion/recordatorios', recurso: 'modulo:recordatorios', accion: 'editar' },
+    { etiqueta: 'Plan por cargo', href: '/sistema/nucleo/formacion/plan', recurso: 'modulo:adiestramiento' },
   ],
   // El canal (la app de la planta): su administración. Las cifras y listas son
   // cuentas; ningún camino de aquí lee el texto de un mensaje privado.

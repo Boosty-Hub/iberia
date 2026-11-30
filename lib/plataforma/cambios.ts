@@ -44,6 +44,9 @@ export type FuncionCambio =
   | 'fijar_parametro'
   | 'aprobar_plan_dotacion'
   | 'editar_cruce'
+  | 'fijar_plan_formacion'
+  | 'crear_formacion'
+  | 'ajustar_formacion'
 
 export const AVISO_PROPUESTO = 'Quedó en tus cambios por aprobar'
 

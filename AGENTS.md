@@ -1395,6 +1395,29 @@ Encargo del dueño: un solo módulo para la estructura y la gente. Maqueta aprob
   prueba con solo «Estructura · editar» crea, edita, envía; ni él ni el lector se aprueban), `probar-modulos-permisos` (las rutas
   de «Mis cambios» redirigen). Capturas con `mirar.mjs` y `fp=`.
 
+### Formación › Plan por cargo (desde el 30 de noviembre de 2026)
+
+Qué formación pide cada cargo, de la maqueta. Migración `20261130120000_plan_formacion_cargo.sql`.
+
+- **El dato**: `org.formacion` (catálogo: inducciones y adiestramientos colgados del documento del SGC que los regula, y el curso
+  de Ajito, el único con `en_plataforma` = su avance lo lleva la plataforma) y `org.cargo_formacion` (cargo × formación:
+  `obligatoria`/`recomendada`; `vigente` con su vigencia —la que deja de regir se cierra, no se borra— o `sugerido` hasta que
+  alguien decide, y entonces `atendido`). Leen la estructura, el curso o Capital Humano (`privado.puede_ver_plan_formacion`).
+- **Escritura solo por propuesta**: `fijar_plan_formacion` (el plan de un cargo: `{formacion_id: exigencia | null}`, solo lo que
+  cambia; decidir atiende lo sugerido de esas formaciones), `crear_formacion` y `ajustar_formacion`, por `org.proponer_cambio`.
+  Proponen `sistema:estructura` · editar o `modulo:empleados` · editar (`org.exigir_plan_formacion`); el autor no se aprueba.
+- **La pantalla**: vista «Plan por cargo» de la pestaña Formación (`/sistema/nucleo/formacion/plan`, `org.plan_formacion(al)`):
+  la matriz con ● obligatoria · ○ recomendada · — y «sugerida» punteada con su fuente, filtros (con plazas, con sugerencias, todo
+  el catálogo) y «Editar»/«Decidir» por fila; abajo, el catálogo con su documento. La ficha del cargo (pestaña Formación) dice lo
+  que rige y lo sugerido; la de la persona, lo que pide su cargo y quién lleva el cumplimiento (la plataforma solo el de Ajito).
+- **La primera carga** (`scripts/plataforma/estructura/cargar-plan-formacion.mjs [--revisar] [--destino produccion --confirmo]`,
+  idempotente): vigentes, por la instrucción de Gabriel de la primera carga, las dos que el SGC exige a todos (Inducción de SSL,
+  II-24-31-002 §2 y §5.1; Inducción del cargo, II-21-40-014 e II-21-20-004); sugeridas (recomendada) las de BPF y del SGC cuando
+  la descripción del cargo las nombra en «Conocimientos específicos» o «Perfil», con la frase como fuente.
+- `node --env-file=.env.local scripts/plataforma/estructura/probar-plan-formacion.mjs`: 19 comprobaciones con sesiones reales
+  (lectura, nadie escribe por la API, errores en el acto, el lote con el autor que no se aprueba, historia y sugerencias
+  atendidas, formación nueva) y deja el cargo como estaba.
+
 ## El flujo del proceso (desde el 29 de noviembre de 2026)
 
 Encargo del dueño: cada proceso con su flujograma de actividades por carriles (un carril por cargo ejecutor), decisiones, el

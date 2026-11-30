@@ -3266,6 +3266,75 @@ export type Database = {
           },
         ]
       }
+      cargo_formacion: {
+        Row: {
+          aprobado_por: string | null
+          cargo_id: string
+          creado_en: string
+          creado_por: string | null
+          decidido_en: string | null
+          decidido_por: string | null
+          documento_id: string | null
+          estado: string
+          exigencia: string
+          formacion_id: string
+          fuente: string | null
+          id: string
+          nota: string | null
+          origen: string
+          vigencia: unknown
+        }
+        Insert: {
+          aprobado_por?: string | null
+          cargo_id: string
+          creado_en?: string
+          creado_por?: string | null
+          decidido_en?: string | null
+          decidido_por?: string | null
+          documento_id?: string | null
+          estado?: string
+          exigencia: string
+          formacion_id: string
+          fuente?: string | null
+          id?: string
+          nota?: string | null
+          origen?: string
+          vigencia?: unknown
+        }
+        Update: {
+          aprobado_por?: string | null
+          cargo_id?: string
+          creado_en?: string
+          creado_por?: string | null
+          decidido_en?: string | null
+          decidido_por?: string | null
+          documento_id?: string | null
+          estado?: string
+          exigencia?: string
+          formacion_id?: string
+          fuente?: string | null
+          id?: string
+          nota?: string | null
+          origen?: string
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cargo_formacion_cargo_id_fkey"
+            columns: ["cargo_id"]
+            isOneToOne: false
+            referencedRelation: "cargo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cargo_formacion_formacion_id_fkey"
+            columns: ["formacion_id"]
+            isOneToOne: false
+            referencedRelation: "formacion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cargo_proceso: {
         Row: {
           aprobado_por: string | null
@@ -3543,6 +3612,48 @@ export type Database = {
           publicado_en?: string | null
           tipo?: string
           vigente_desde?: string | null
+        }
+        Relationships: []
+      }
+      formacion: {
+        Row: {
+          activo: boolean
+          clave: string
+          creado_en: string
+          creado_por: string | null
+          descripcion: string | null
+          documento_id: string | null
+          en_plataforma: boolean
+          id: string
+          nombre: string
+          orden: number
+          tipo: string
+        }
+        Insert: {
+          activo?: boolean
+          clave: string
+          creado_en?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          documento_id?: string | null
+          en_plataforma?: boolean
+          id?: string
+          nombre: string
+          orden?: number
+          tipo: string
+        }
+        Update: {
+          activo?: boolean
+          clave?: string
+          creado_en?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          documento_id?: string | null
+          en_plataforma?: boolean
+          id?: string
+          nombre?: string
+          orden?: number
+          tipo?: string
         }
         Relationships: []
       }
@@ -3957,6 +4068,10 @@ export type Database = {
         Args: { p_id: string; p_parche: Json }
         Returns: undefined
       }
+      ajustar_formacion: {
+        Args: { p_id: string; p_parche: Json }
+        Returns: undefined
+      }
       alta_persona: {
         Args: { p_datos: Json; p_fecha: string }
         Returns: string
@@ -4117,6 +4232,15 @@ export type Database = {
       }
       crear_escenario_estructura: {
         Args: { p_descripcion?: string; p_fecha?: string; p_nombre: string }
+        Returns: string
+      }
+      crear_formacion: {
+        Args: {
+          p_descripcion?: string
+          p_documento_id?: string
+          p_nombre: string
+          p_tipo: string
+        }
         Returns: string
       }
       crear_plaza: {
@@ -4323,6 +4447,7 @@ export type Database = {
         Args: { p_accion: string; p_mensaje: string; p_recurso: string }
         Returns: undefined
       }
+      exigir_plan_formacion: { Args: never; Returns: undefined }
       fecha_del_cambio: { Args: never; Returns: string }
       fijar_costo_referencia: {
         Args: {
@@ -4344,6 +4469,15 @@ export type Database = {
           p_valor: number
         }
         Returns: string
+      }
+      fijar_plan_formacion: {
+        Args: {
+          p_cargo: string
+          p_fecha: string
+          p_nota?: string
+          p_plan: Json
+        }
+        Returns: undefined
       }
       fusionar_cargos: {
         Args: {
@@ -4422,6 +4556,20 @@ export type Database = {
       perfil_de_plaza: {
         Args: { p_fecha?: string; p_plaza: string }
         Returns: string
+      }
+      plan_formacion: {
+        Args: { p_al?: string }
+        Returns: {
+          cargo: string
+          cargo_id: string
+          dotacion: number
+          familia: string
+          nivel: number
+          ocupantes: number
+          plan: Json
+          plazas: number
+          sugerencias: Json
+        }[]
       }
       plano_cargo: { Args: { p: string }; Returns: string }
       plaza_jefe_de: {

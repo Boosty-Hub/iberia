@@ -21,6 +21,7 @@ import { accesosSinPadron, seccionesPadron, veePadron } from '@/lib/plataforma/f
 import { NIVEL_CARGO, ROLES_CARGO_PROCESO } from '@/lib/types'
 import { leerDocumentoVivo, PLANTILLAS_TIPOLOGIA, ranurasDeDocumento, versionDeLectura, type VersionDoc } from '@/lib/plataforma/procesos-vivos'
 import { legible as legibleCargo } from '@/lib/certificado'
+import { RUTA_PLAN } from '@/lib/plataforma/plan-formacion'
 
 /**
  * Las fichas de Organización (R1): unidad, plaza, cargo, persona, requisición,
@@ -707,6 +708,28 @@ async function fichaPlaza(supabase: Cliente, sesion: Sesion, ref: string): Promi
 // -----------------------------------------------------------------------------
 
 /**
+ * El plan de formación de un cargo a una fecha (`org.cargo_formacion`, migración 20261130120000): lo que rige y lo sugerido.
+ * Con la RLS de quien mira: sin la estructura, el curso o Capital Humano, `visible` es falso.
+ */
+export async function planDeCargo(supabase: Cliente, cargo: string, al: string) {
+  const { data, error } = await supabase
+    .schema('org')
+    .from('cargo_formacion')
+    .select('exigencia, estado, vigencia, fuente, formacion(nombre, orden, en_plataforma)')
+    .eq('cargo_id', cargo)
+    .in('estado', ['vigente', 'sugerido'])
+    .range(0, 99)
+  const filas = (data ?? []).map((r) => {
+    const f = (Array.isArray(r.formacion) ? r.formacion[0] : r.formacion) as { nombre: string; orden: number; en_plataforma: boolean } | null
+    const m = /^\[([0-9-]+),([0-9-]*)\)$/.exec(String(r.vigencia ?? ''))
+    return { nombre: f?.nombre ?? 'Formación', orden: f?.orden ?? 0, enPlataforma: !!f?.en_plataforma, exigencia: r.exigencia as 'obligatoria' | 'recomendada', estado: r.estado, fuente: r.fuente, desde: m?.[1] ?? null, hasta: m?.[2] || null }
+  })
+  const rige = filas.filter((r) => r.estado === 'vigente' && r.desde && r.desde <= al && (!r.hasta || r.hasta > al)).sort((a, b) => a.orden - b.orden)
+  const sugeridas = filas.filter((r) => r.estado === 'sugerido').sort((a, b) => a.orden - b.orden)
+  return { visible: !error, rige, sugeridas }
+}
+
+/**
  * La ficha del cargo (30-nov-2026, Organización y personas · fase 3, maqueta aprobada): sus pestañas propias —
  * **Descripción · Datos · Plazas y ocupantes · Procesos · Formación · Versiones · (Costo 🔒) · Historial**—.
  * La descripción es el documento vivo de tipología `descripcion_cargo` enlazado al cargo, por secciones plegables y
@@ -946,17 +969,45 @@ async function fichaCargo(supabase: Cliente, sesion: Sesion, id: string): Promis
     ],
   }
 
-  // ── Formación ─────────────────────────────────────────────────────────────
+  // ── Formación (el plan del cargo: Formación › Plan por cargo) ─────────────
   const competencias = descripcion?.secciones.find((s) => /competenc/i.test(s.titulo))
+  const plan = await planDeCargo(supabase, id, hoy)
   const seccionFormacion: SeccionFicha = {
     clave: 'formacion',
     etiqueta: 'Formación',
+    n: plan.rige.length || undefined,
     bloques: [
+      {
+        tipo: 'lista',
+        titulo: 'Lo que pide el cargo',
+        envolver: true,
+        vacio: plan.visible ? 'El plan de este cargo todavía no pide ninguna formación.' : 'Tu rol no ve el plan de formación.',
+        items: plan.rige.map((r) => ({
+          tipo: r.exigencia === 'obligatoria' ? 'Obligatoria' : 'Recomendada',
+          titulo: r.nombre,
+          detalle: [r.desde ? `Desde el ${fechaCorta(r.desde)}` : null, r.fuente].filter(Boolean).join(' · ') || null,
+          href: `${RUTA_PLAN}?q=${encodeURIComponent(c.nombre)}&ver=todos`,
+        })),
+      },
+      ...(plan.sugeridas.length
+        ? [
+            {
+              tipo: 'lista' as const,
+              titulo: 'Sugerido por la descripción, por decidir',
+              envolver: true,
+              items: plan.sugeridas.map((r) => ({
+                tipo: r.exigencia === 'obligatoria' ? 'Obligatoria' : 'Recomendada',
+                titulo: r.nombre,
+                detalle: r.fuente,
+                href: `${RUTA_PLAN}?q=${encodeURIComponent(c.nombre)}&ver=sugerencias`,
+              })),
+            },
+          ]
+        : []),
       {
         tipo: 'datos',
         filas: [
-          { etiqueta: 'Curso de Ajito', valor: 'Operando · lo hacen las personas de planta y administrativas con su enlace personal (Formación › Curso de Ajito).' },
-          { etiqueta: 'Plan del cargo', valor: 'Planificado: la formación obligatoria y recomendada por cargo llega con «Desempeño y competencias».' },
+          { etiqueta: 'Cambiar el plan', valor: 'En Formación › Plan por cargo: se propone y rige cuando otra persona lo aprueba.' },
           { etiqueta: 'Competencias', valor: competencias?.bloques.length ? 'En la descripción del cargo (sección Competencias).' : 'La sección «Competencias» de la descripción todavía no tiene texto.' },
         ],
       },
@@ -1386,6 +1437,26 @@ async function fichaPersona(supabase: Cliente, sesion: Sesion, id: string): Prom
     ],
   }
 
+  // El plan de formación de su cargo (Formación › Plan por cargo) y, por cada formación, quién lleva el cumplimiento.
+  const planCargo = pp ? await planDeCargo(supabase, pp.cargo_id, hoy) : null
+  const bloquePlan: BloqueFicha | null = planCargo?.visible && planCargo.rige.length
+    ? {
+        tipo: 'lista',
+        titulo: `Lo que pide su cargo (${desc0?.cargo ?? 'su plaza'})`,
+        envolver: true,
+        items: planCargo.rige.map((r) => ({
+          tipo: r.exigencia === 'obligatoria' ? 'Obligatoria' : 'Recomendada',
+          titulo: r.nombre,
+          detalle: r.enPlataforma ? 'El avance lo registra la plataforma (abajo).' : 'Sin registro en la plataforma: el cumplimiento lo lleva Capital Humano.',
+          ficha: `cargo:${pp!.cargo_id}`,
+        })),
+      }
+    : null
+  const seccionesFormacion: SeccionFicha[] = sp
+    ? [{ ...sp.formacion, bloques: [...(bloquePlan ? [bloquePlan] : []), ...sp.formacion.bloques] }]
+    : bloquePlan
+      ? [{ clave: 'formacion', etiqueta: 'Formación', bloques: [bloquePlan] }]
+      : []
   return {
     ...vacia('persona', id, e.nombre_completo),
     subtitulo: desc0 ? `${desc0.cargo} · ${desc0.unidad}` : cargoPadron ? `${cargoPadron} (del padrón) · sin plaza` : 'Sin plaza al día de hoy',
@@ -1401,7 +1472,7 @@ async function fichaPersona(supabase: Cliente, sesion: Sesion, id: string): Prom
           : { etiqueta: 'Sin plaza', tono: 'ambar' },
     hrefModulo: `${BASE}/personas?ficha=persona:${id}`,
     pestanasPropias: { lineaEn: 'historial' },
-    secciones: [resumen, cargoYPlaza, procesos, ...(sp ? [sp.formacion, sp.accesos, sp.ch] : await accesosSinPadron(supabase, sesion, e)), historial],
+    secciones: [resumen, cargoYPlaza, procesos, ...seccionesFormacion, ...(sp ? [sp.accesos, sp.ch] : await accesosSinPadron(supabase, sesion, e)), historial],
     relaciones: [],
     linea,
     lineaVisible: visible,
