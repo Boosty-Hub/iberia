@@ -11,7 +11,7 @@ import { estaLista, mandarPlantilla, type Conexion } from '@/lib/whatsapp'
 /**
  * Lo que se hace con el padrón: matricular, acuñar el enlace personal, mandarlo,
  * enlazar la cuenta que ya existe y dar por pasada una corrección. Lo usan la
- * barra del padrón (`/sistema/personas/padron`, en lote) y la ficha de la
+ * lista de Personas (`/sistema/nucleo/organizacion/personas`, en lote) y la ficha de la
  * persona (de a una). Cada función vuelve a pedir `modulo:empleados` · editar:
  * la barra y la ficha no deciden nada.
  *
@@ -30,7 +30,7 @@ function limpiar(ids: string[]): string[] {
 }
 
 function refrescar() {
-  revalidatePath('/sistema/personas/padron')
+  revalidatePath('/sistema/nucleo/organizacion/personas')
   revalidatePath('/sistema/nucleo/formacion', 'layout')
 }
 
@@ -234,6 +234,32 @@ export async function enlazarCuentaPropuesta(empleadoId: string): Promise<Result
   refrescar()
   revalidatePath('/sistema/administracion/usuarios')
   return { ok: `Enlazada con ${cuenta.email}.` }
+}
+
+/**
+ * Enlaza en lote las fichas que tienen una cuenta que coincide (Personas › «Enlazar cuenta»). Como en la ficha, la
+ * cuenta no la manda el navegador: el cruce se hace aquí una vez, y solo se enlaza la que propone para cada ficha.
+ */
+export async function enlazarCuentasPropuestas(entrada: string[]): Promise<Resultado> {
+  await requerirPermiso('modulo:empleados', 'editar')
+  const ids = limpiar(entrada)
+  if (!ids.length) return { error: 'Marca al menos una ficha.' }
+  const supabase = await createClient()
+  const { propuestas } = await cruzarPadron(supabase)
+  let hechas = 0
+  const fallas: string[] = []
+  for (const id of ids) {
+    const cuenta = propuestas.get(id)
+    if (!cuenta) continue
+    const error = await enlazarCuentaConFicha(cuenta.id, id, cuenta.email)
+    if (error) fallas.push(`${cuenta.email}: ${error}`)
+    else hechas++
+  }
+  refrescar()
+  revalidatePath('/sistema/administracion/usuarios')
+  if (!hechas && fallas.length) return { error: fallas.slice(0, 3).join(' · ') }
+  if (!hechas) return { error: 'Ninguna de las marcadas tiene una cuenta que coincida (o ya están enlazadas).' }
+  return { ok: `${plural(hechas, 'ficha enlazada con su cuenta', 'fichas enlazadas con su cuenta')}.${fallas.length ? ` No se pudieron ${fallas.length}: ${fallas.slice(0, 2).join(' · ')}` : ''}` }
 }
 
 /**

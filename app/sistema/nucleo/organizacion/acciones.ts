@@ -255,7 +255,7 @@ export async function crearPersona(_a: Estado, fd: FormData): Promise<Estado> {
     return { ok: `${a.ok} El alta y su plaza van juntas en el mismo lote.` }
   }
   revalidatePath('/sistema/nucleo/organizacion', 'layout')
-  revalidatePath('/sistema/personas/padron')
+  revalidatePath('/sistema/nucleo/organizacion/personas')
   return resultado(r)
 }
 

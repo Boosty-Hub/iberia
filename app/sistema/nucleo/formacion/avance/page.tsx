@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
-import { puede, requerirPermiso } from '@/lib/auth'
+import { requerirPermiso } from '@/lib/auth'
 import { leerContexto } from '@/lib/plataforma/servidor'
 import { TABLA_FORMACION_AVANCE } from '@/lib/plataforma/tablas-formacion'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
-import { VistasAvance } from '@/components/sistema/formacion/vistas-avance'
 
 export const metadata: Metadata = { title: 'Avance · Formación' }
 
@@ -21,11 +20,10 @@ export default async function FormacionAvancePage({ searchParams }: PageProps<'/
     <>
       <CabeceraModulo
         sesion={sesion}
-        codigo="NUC-FOR"
-        migas={[{ etiqueta: 'Avance' }]}
+        codigo="NUC-ORG"
+        migas={[{ etiqueta: 'Formación', href: '/sistema/nucleo/formacion' }, { etiqueta: 'Avance por área' }]}
         descripcion="Matriculados, en curso y terminados por área y oficio, con el promedio de lecciones. Agrupa por área para ver a quién empujar sin leer lo que su gente contestó."
       />
-      <VistasAvance activa="grupos" porPersona={puede(sesion, 'modulo:empleados', 'editar')} />
       <TablaServidor fuente={TABLA_FORMACION_AVANCE} sp={sp} sesion={sesion} ctx={ctx} vacio="Todavía no hay nadie matriculado." />
     </>
   )

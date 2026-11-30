@@ -166,7 +166,7 @@ try {
     if (m.type() === 'error') problemas.push(`[consola] ${m.text()}`)
   })
 
-  await panel.goto(`${BASE}/sistema/personas/padron?q=Yorgelis`, { waitUntil: 'networkidle' })
+  await panel.goto(`${BASE}/sistema/nucleo/organizacion/personas?q=Yorgelis`, { waitUntil: 'networkidle' })
   comprobar('la persona sale en el padrón', await panel.getByText('Yorgelis Pérez').isVisible())
 
   await panel.getByRole('checkbox', { name: /marcar a yorgelis/i }).check()
@@ -306,7 +306,7 @@ try {
   comprobar('y los usos que lleva', fila?.acceso_usos === 2, String(fila?.acceso_usos))
   comprobar('y la matrícula', Boolean(fila?.matricula_id))
 
-  await panel.goto(`${BASE}/sistema/personas/padron?q=Yorgelis`, { waitUntil: 'networkidle' })
+  await panel.goto(`${BASE}/sistema/nucleo/organizacion/personas?q=Yorgelis`, { waitUntil: 'networkidle' })
   await panel.screenshot({ path: 'capturas/adiestramiento/13-padron.png', fullPage: true })
 
   await trabajador.close()

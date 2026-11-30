@@ -12,21 +12,24 @@ import {
   matricularFichas,
   resolverCorreccionPadron,
 } from '@/lib/padron-acciones'
-import type { AccionFicha, ResultadoAccionFicha, SeccionFicha, TonoFicha } from '@/lib/plataforma/ficha-tipos'
+import type { AccionFicha, DatoFicha, ResultadoAccionFicha, SeccionFicha, TonoFicha } from '@/lib/plataforma/ficha-tipos'
 import type { EntradaAccionFicha } from '@/lib/plataforma/fichas/acciones'
 import { fechaHora, fechaLarga, numero } from '@/lib/plataforma/formato'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient, createClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
 import { nombrePersona, proponer } from '@/lib/plataforma/cambios'
 import { comoSeLee } from '@/lib/telefono'
 import { estaLista, type Conexion } from '@/lib/whatsapp'
 
 /**
- * Las pestañas del padrón en la ficha de la persona: **Padrón** (lo que dice
- * Capital Humano y sus correcciones), **Accesos** (su cuenta y su enlace
- * personal) y **Formación** (su matrícula, lección por lección, y su
- * certificado). Solo existen para quien tiene `modulo:empleados` · editar —las
- * vistas que leen solo le responden al equipo—: sin el permiso, la pestaña no
- * se esconde, no llega.
+ * Las pestañas del padrón en la ficha de la persona (desde el 29-nov-2026, Organización y personas): **Formación** (su
+ * matrícula, lección por lección, y su certificado; antes vivía también en Formación › Avance por persona), **Accesos**
+ * (lo que era «Padrón y accesos»: su cuenta, si entra al Portal planta, su enlace personal, sus entradas y sus «No soy
+ * yo») y **Datos de Capital Humano 🔒** (la pestaña «Padrón» de antes: lo que dice Capital Humano, editable por
+ * propuesta, y el egreso). Solo existen para quien tiene `modulo:empleados` · editar —las vistas que leen solo le
+ * responden al equipo—: sin el permiso, la pestaña no se esconde, no llega. Quien administra cuentas
+ * (`modulo:usuarios`) ve además el rol y el estado de la cuenta y los cambia aquí: Usuarios ya no lista a la gente de
+ * Iberia.
  *
  * Del enlace sale el estado, nunca el token, su huella ni el mensaje que lo
  * lleva en claro.
@@ -44,9 +47,11 @@ const ESTADO_CURSO: Record<string, { etiqueta: string; tono: TonoFicha }> = {
   completado: { etiqueta: 'Terminó', tono: 'verde' },
 }
 
-export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: string): Promise<SeccionFicha[]> {
-  if (!veePadron(sesion)) return []
-  const [{ data: p }, { data: accesos }, { data: correcciones }, { data: conexion }, cruces, { data: areas }, { data: ultima }, { data: egreso }] = await Promise.all([
+export type SeccionesPadron = { resumen: DatoFicha[]; formacion: SeccionFicha; accesos: SeccionFicha; ch: SeccionFicha }
+
+export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: string): Promise<SeccionesPadron | null> {
+  if (!veePadron(sesion)) return null
+  const [{ data: p }, { data: accesos }, { data: correcciones }, { data: conexion }, cruces, { data: areas }, { data: ultima }, { data: egreso }, cuenta] = await Promise.all([
     supabase.from('padron_estado').select('*').eq('id', id).maybeSingle(),
     // Columnas elegidas a mano: ni la huella ni `mensaje`, que lleva el enlace en claro.
     supabase.from('accesos_estado').select('id, motivo, canal, enviado_en, expira_en, usado_en, ultimo_uso, usos, created_at, vigente').eq('empleado_id', id).order('created_at', { ascending: false }).range(0, 19),
@@ -56,8 +61,9 @@ export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: str
     supabase.from('areas').select('id, nombre').order('nombre').range(0, 299),
     supabase.rpc('versiones_empleado', { p_id: id }).limit(1),
     supabase.from('empleados').select('fecha_egreso').eq('id', id).maybeSingle(),
+    datosDeCuenta(supabase, sesion, id),
   ])
-  if (!p) return []
+  if (!p) return null
   const ingreso = (ultima ?? [])[0]?.fecha_ingreso ?? null
   // Cada dato del padrón se corrige por propuesta (`org.editar_persona`): entra cuando otra persona aprueba el lote, y la
   // versión anterior queda en «Versiones».
@@ -74,9 +80,9 @@ export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: str
 
   // ── Padrón ─────────────────────────────────────────────────────────────────
   const padron: SeccionFicha = {
-    clave: 'padron',
-    etiqueta: 'Padrón',
-    n: pendientes.length || undefined,
+    clave: 'ch',
+    etiqueta: 'Datos de Capital Humano',
+    candado: true,
     bloques: [
       ...(duplicada
         ? [{ tipo: 'texto' as const, tono: 'ambar' as const, texto: `Ficha de muestra repetida: la de Capital Humano es «${duplicada.nombre}», ficha ${duplicada.ficha}. No se matricula ni se le acuña enlace: se usa aquella.` }]
@@ -158,7 +164,8 @@ export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: str
       },
     ],
   }
-  if (!(correcciones ?? []).length) padron.bloques.pop()
+  // Las correcciones de «No soy yo» se ven en Accesos (donde la maqueta las pone), no con los datos.
+  const bloqueCorrecciones = padron.bloques.pop()
 
   // ── Accesos ────────────────────────────────────────────────────────────────
   const vivo = (accesos ?? []).find((a) => a.vigente)
@@ -181,15 +188,29 @@ export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: str
         : [{ accion: 'padron.marcar', etiqueta: 'Ya se lo mandé a mano' }]
       : []),
   ]
+  const estadoEnlace = vivo ? (!vivo.enviado_en ? 'Acuñado, sin mandar' : (vivo.usos ?? 0) === 0 ? 'Mandado · no ha entrado' : 'Ya entró') : (accesos ?? []).length ? 'Caducado' : 'Sin acuñar'
   const accesosSeccion: SeccionFicha = {
     clave: 'accesos',
     etiqueta: 'Accesos',
+    n: pendientes.length || undefined,
     bloques: [
+      {
+        tipo: 'texto',
+        tono: 'morado',
+        texto: 'Esto era «Padrón y accesos»: una sola lista de personas (Organización y personas › Personas) y, por persona, aquí, su cuenta, si entra al Portal planta y su enlace.',
+      },
       {
         tipo: 'datos',
         titulo: 'Su cuenta',
-        filas: [{ etiqueta: 'Cuenta', valor: cuentaTexto }],
+        filas: [
+          { etiqueta: 'Cuenta', valor: cuentaTexto },
+          ...(cuenta?.filas ?? []),
+          { etiqueta: 'Puede entrar al Portal planta', valor: cuenta?.portal ?? (p.cuenta_email ? 'Según el rol de su cuenta' : 'No: sin cuenta (acuñar el enlace se la crea, con el rol Personal de planta)') },
+          { etiqueta: '«No soy yo»', valor: (correcciones ?? []).length ? `${numero((correcciones ?? []).length)} (${numero(pendientes.length)} por pasar a Capital Humano)` : 'Ninguno' },
+        ],
       },
+      ...(cuenta?.acciones.length ? [{ tipo: 'acciones' as const, titulo: 'La cuenta', acciones: cuenta.acciones }] : []),
+      ...((correcciones ?? []).length && bloqueCorrecciones ? [bloqueCorrecciones] : []),
       {
         tipo: 'cifras',
         titulo: 'Su enlace personal',
@@ -201,7 +222,7 @@ export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: str
               { etiqueta: 'Caduca', valor: fechaLarga(diaCaracas(vivo.expira_en)), detalle: '120 días desde que se acuñó' },
             ]
           : [{ etiqueta: 'Estado', valor: (accesos ?? []).length ? 'Caducado' : 'Sin acuñar', tono: (accesos ?? []).length ? 'ambar' : 'neutro', detalle: !p.cedula ? 'sin cédula no se acuña' : null }],
-        sello: 'El enlace es la credencial: aquí se ve su estado, nunca el enlace.',
+        sello: 'El enlace es la credencial: aquí se ve su estado, nunca el enlace (ni su huella).',
       },
       ...(accionesAcceso.length ? [{ tipo: 'acciones' as const, acciones: accionesAcceso }] : []),
       ...((accesos ?? []).length > 1
@@ -276,7 +297,121 @@ export async function seccionesPadron(supabase: Cliente, sesion: Sesion, id: str
     }
   }
 
-  return [padron, accesosSeccion, formacion]
+  const curso = p.matricula_id ? (ESTADO_CURSO[p.estado_matricula ?? 'pendiente'] ?? ESTADO_CURSO.pendiente).etiqueta : 'Sin matrícula'
+  const resumen: DatoFicha[] = [
+    { etiqueta: 'Cuenta', valor: p.cuenta_email ? (p.cuenta_email.endsWith('@iberia.local') ? 'La de su enlace' : 'Con su correo') : propuesta ? 'Por enlazar (ya tiene una que coincide)' : 'Sin cuenta' },
+    { etiqueta: 'Portal planta', valor: `${estadoEnlace}${vivo ? ` · ${numero(vivo.usos ?? 0)} entrada${vivo.usos === 1 ? '' : 's'}` : ''}` },
+    { etiqueta: 'Formación', valor: p.matricula_id ? `Curso de Ajito · ${curso.toLowerCase()} · ${numero(Number(p.lecciones_hechas ?? 0))} de 9 lecciones` : 'Sin matrícula' },
+  ]
+  return { resumen, formacion, accesos: accesosSeccion, ch: padron }
+}
+
+/**
+ * La cuenta de la persona para quien administra cuentas (`modulo:usuarios`): su correo, su rol, si está activa y si
+ * su rol entra al Portal planta, con los botones para cambiarlos. Los perfiles solo los lee el nivel administrador
+ * (RLS de `profiles`): para cualquier otro, null.
+ */
+async function datosDeCuenta(supabase: Cliente, sesion: Sesion, id: string): Promise<{ filas: DatoFicha[]; acciones: AccionFicha[]; portal: string | null } | null> {
+  if (!puede(sesion, 'modulo:usuarios')) return null
+  const { data: e } = await supabase.from('empleados').select('perfil_id').eq('id', id).maybeSingle()
+  if (!e?.perfil_id) return null
+  const [{ data: perfil }, { data: roles }] = await Promise.all([
+    supabase.from('profiles').select('id, email, activo, rol_id, roles(nombre, nivel)').eq('id', e.perfil_id).maybeSingle(),
+    supabase.from('roles').select('id, nombre, nivel').order('sistema', { ascending: false }).order('nombre').range(0, 99),
+  ])
+  if (!perfil) return null
+  const rol = perfil.roles as { nombre: string; nivel: string } | null
+  const { data: canal } = perfil.rol_id
+    ? await supabase.from('rol_permisos').select('ver').eq('rol_id', perfil.rol_id).eq('recurso', 'modulo:canal').maybeSingle()
+    : { data: null }
+  const portal = rol?.nivel === 'admin' || canal?.ver ? 'Sí, por su rol' : 'No: su rol no tiene el Portal planta'
+  const edita = puede(sesion, 'modulo:usuarios', 'editar') && perfil.id !== sesion.userId
+  const NIVEL: Record<string, string> = { admin: 'Administración', consultor: 'Consultoría', lector: 'Lectura' }
+  return {
+    portal,
+    filas: [
+      {
+        etiqueta: 'Rol',
+        valor: rol?.nombre ?? '—',
+        ...(edita
+          ? {
+              editar: {
+                accion: 'cuenta.rol',
+                control: 'opciones' as const,
+                valor: perfil.rol_id ?? '',
+                opciones: (roles ?? []).map((r) => ({ valor: r.id, etiqueta: `${r.nombre} · ${NIVEL[r.nivel] ?? r.nivel}` })),
+                ayuda: 'Lo que cada rol puede ver y hacer se decide en Administración › Roles y permisos.',
+              },
+            }
+          : {}),
+      },
+      { etiqueta: 'Estado de la cuenta', valor: perfil.activo ? 'Activa' : 'Desactivada: no entra' },
+    ],
+    acciones: edita
+      ? [
+          perfil.activo
+            ? { accion: 'cuenta.activo', etiqueta: 'Desactivar la cuenta', tono: 'peligro' as const, confirmar: 'Deja de entrar a la plataforma y al Portal planta; la cuenta y su rastro se conservan.' }
+            : { accion: 'cuenta.activo', etiqueta: 'Reactivar la cuenta' },
+          { accion: 'cuenta.desenlazar', etiqueta: 'Quitar el enlace con esta ficha', confirmar: 'La cuenta deja de colgar de esta ficha (para corregir un enlace equivocado). La ficha y su curso se quedan.' },
+        ]
+      : [],
+  }
+}
+
+/**
+ * Accesos para quien administra cuentas sin trabajar el padrón: solo la cuenta (sin enlace ni matrícula, que viven en
+ * vistas del equipo).
+ */
+export async function accesosSinPadron(supabase: Cliente, sesion: Sesion, e: { id: string; perfil_id: string | null }): Promise<SeccionFicha[]> {
+  const cuenta = await datosDeCuenta(supabase, sesion, e.id)
+  if (!cuenta) return []
+  return [
+    {
+      clave: 'accesos',
+      etiqueta: 'Accesos',
+      bloques: [
+        { tipo: 'datos', titulo: 'Su cuenta', filas: [...cuenta.filas, { etiqueta: 'Puede entrar al Portal planta', valor: cuenta.portal ?? '—' }] },
+        ...(cuenta.acciones.length ? [{ tipo: 'acciones' as const, acciones: cuenta.acciones }] : []),
+        { tipo: 'texto', texto: 'El enlace personal, las entradas y la matrícula los ve quien trabaja el padrón (Capital Humano).' },
+      ],
+    },
+  ]
+}
+
+/** Las acciones `cuenta.*` de la ficha de la persona (rol, activar, desenlazar): las de Administración › Usuarios. */
+export async function manejarCuenta(sesion: Sesion, id: string, accion: string, e: EntradaAccionFicha): Promise<ResultadoAccionFicha> {
+  if (!puede(sesion, 'modulo:usuarios', 'editar')) return { error: 'Tu rol no administra cuentas.' }
+  const supabase = await createClient()
+  const { data: emp } = await supabase.from('empleados').select('perfil_id').eq('id', id).maybeSingle()
+  const perfil = emp?.perfil_id
+  if (!perfil) return { error: 'Esta persona no tiene una cuenta enlazada.' }
+  if (perfil === sesion.userId) return { error: 'Tu propia cuenta se cambia desde otra cuenta administradora.' }
+  if (accion === 'cuenta.rol') {
+    const { data: rol } = await supabase.from('roles').select('id, nombre').eq('id', e.valor ?? '').maybeSingle()
+    if (!rol) return { error: 'Elige un rol que exista.' }
+    const { error } = await supabase.from('profiles').update({ rol_id: rol.id }).eq('id', perfil)
+    if (error) return { error: 'No se pudo cambiar el rol.' }
+    revalidatePath('/sistema/administracion/usuarios')
+    return { ok: `Rol cambiado a ${rol.nombre}.` }
+  }
+  if (accion === 'cuenta.activo') {
+    const { data: actual } = await supabase.from('profiles').select('activo').eq('id', perfil).maybeSingle()
+    if (!actual) return { error: 'No se encontró la cuenta.' }
+    const { error } = await supabase.from('profiles').update({ activo: !actual.activo }).eq('id', perfil)
+    if (error) return { error: 'No se pudo cambiar el estado de la cuenta.' }
+    revalidatePath('/sistema/administracion/usuarios')
+    return { ok: actual.activo ? 'Cuenta desactivada.' : 'Cuenta reactivada.' }
+  }
+  if (accion === 'cuenta.desenlazar') {
+    // Como «Quitar» en Usuarios: con la clave de servicio, porque el trigger de columnas de `empleados` no deja cambiar
+    // la cuenta desde una sesión.
+    const { error } = await createAdminClient().from('empleados').update({ perfil_id: null }).eq('id', id)
+    if (error) return { error: 'No se pudo quitar el enlace.' }
+    revalidatePath('/sistema/administracion/usuarios')
+    revalidatePath('/sistema/nucleo/organizacion/personas')
+    return { ok: 'La cuenta ya no cuelga de esta ficha.' }
+  }
+  return { error: 'Acción no válida.' }
 }
 
 const diaCaracas = (iso: string | null | undefined) =>

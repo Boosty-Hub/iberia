@@ -37,7 +37,7 @@ export default async function UsuariosPage() {
     supabase.from('rol_permisos').select('rol_id').eq('recurso', 'modulo:canal').eq('ver', true),
   ])
 
-  const lista = usuarios ?? []
+  const todas = usuarios ?? []
   const rolesLista = roles ?? []
   const puedeCrear = puede(sesion, 'modulo:usuarios', 'crear')
   const puedeEditar = puede(sesion, 'modulo:usuarios', 'editar')
@@ -46,6 +46,11 @@ export default async function UsuariosPage() {
   const fichas = padron ?? []
   const libres = fichas.filter((f) => !f.perfil_id)
   const fichaDe = new Map(fichas.filter((f) => f.perfil_id).map((f) => [f.perfil_id, f]))
+  // Organización y personas (29-nov-2026): Usuarios deja de listar a la gente de Iberia. La cuenta de quien tiene su
+  // ficha del padrón se ve y se administra en su ficha (Accesos); aquí quedan las cuentas externas (Boosty, pruebas) y
+  // las de Iberia que todavía no cuelgan de ninguna ficha, que es lo que hay que resolver desde aquí.
+  const deIberia = todas.filter((u) => u.organizacion === 'iberia' && fichaDe.has(u.id))
+  const lista = todas.filter((u) => !deIberia.includes(u))
   // Qué roles entran al canal: los que lo tienen en la matriz, y el de nivel
   // administrador, que lo puede todo y no tiene matriz.
   const rolesConCanal = new Set([
@@ -61,8 +66,8 @@ export default async function UsuariosPage() {
         titulo="Usuarios"
         descripcion={
           <>
-            Quién entra al programa y con qué rol. Lo que cada rol puede ver, crear, editar o eliminar
-            se decide en{' '}
+            Quién entra al programa y con qué rol. La gente de Iberia está en Organización y personas › Personas, y su cuenta en su
+            ficha. Lo que cada rol puede ver, crear, editar o eliminar se decide en{' '}
             <Link href="/sistema/administracion/roles" className="font-medium text-acento-700 underline decoration-acento-300 underline-offset-2">
               Roles y permisos
             </Link>
@@ -77,12 +82,47 @@ export default async function UsuariosPage() {
         </div>
       )}
 
+      {deIberia.length > 0 && (
+        <section className="tarjeta mb-4 px-5 py-4" data-cuentas-iberia>
+          <h2 className="text-sm font-semibold text-marca-800">
+            Personas de Iberia con cuenta
+            <span className="ml-1.5 text-xs font-normal text-marca-500">{deIberia.length}</span>
+          </h2>
+          <p className="mt-1 text-sm text-marca-500">
+            Su cuenta (rol, activa o no, el enlace con su ficha) se ve y se cambia en su ficha, pestaña Accesos. La lista de la gente está en{' '}
+            <Link href="/sistema/nucleo/organizacion/personas?f.cuenta=enlace&f.cuenta=correo" className="font-medium text-acento-700 underline decoration-acento-300 underline-offset-2">
+              Organización y personas › Personas
+            </Link>
+            .
+          </p>
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs font-medium text-marca-600 hover:text-marca-900">Abrir la ficha de una de ellas</summary>
+            <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+              {deIberia.map((u) => {
+                const f = fichaDe.get(u.id)!
+                const rol = u.roles as { nombre: string } | null
+                return (
+                  <li key={u.id}>
+                    <Link href={`/sistema/ficha/persona/${f.id}`} className="flex min-h-9 items-center gap-2 rounded-lg border border-[var(--borde)] px-2.5 py-1.5 text-xs hover:bg-marca-50">
+                      <span className="min-w-0 flex-1 truncate font-medium text-marca-800">{f.nombre_completo}</span>
+                      <span className="shrink-0 text-marca-500">{rol?.nombre ?? u.rol}</span>
+                      {!u.activo && <Insignia tono="rojo">Desactivada</Insignia>}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </details>
+        </section>
+      )}
+
       <section className="tarjeta overflow-hidden">
         <div className="border-b border-[var(--borde)] px-5 py-3.5">
           <h2 className="text-sm font-semibold text-marca-800">
-            Cuentas
+            Cuentas externas y sin ficha
             <span className="ml-1.5 text-xs font-normal text-marca-500">{lista.length}</span>
           </h2>
+          <p className="mt-0.5 text-xs text-marca-500">Las de Boosty y las de prueba, y las de Iberia que todavía no cuelgan de su ficha del padrón.</p>
         </div>
 
         <ul className="divide-y divide-[var(--borde)]">

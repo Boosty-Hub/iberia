@@ -46,7 +46,7 @@ export async function matricularPendientes(): Promise<void> {
   const admin = createAdminClient()
   await admin.rpc('matricular_pendientes', { curso_clave: CURSO })
   revalidatePath(RUTA, 'layout')
-  revalidatePath('/sistema/personas/padron')
+  revalidatePath('/sistema/nucleo/organizacion/personas')
 }
 
 /**

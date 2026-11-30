@@ -32,8 +32,9 @@ export type ClaveDominio =
   | 'abastecimiento'
   | 'logistica'
   | 'planta'
-  | 'personas'
   | 'organizacion'
+  | 'procesos'
+  | 'sst'
   | 'programa'
   | 'datos'
   | 'administracion'
@@ -49,8 +50,11 @@ export const DOMINIOS: Dominio[] = [
   { clave: 'abastecimiento', nombre: 'Abastecimiento', corto: 'Abastec.' },
   { clave: 'logistica', nombre: 'Logística', corto: 'Logística' },
   { clave: 'planta', nombre: 'Planta', corto: 'Planta' },
-  { clave: 'personas', nombre: 'Personas', corto: 'Personas' },
-  { clave: 'organizacion', nombre: 'Organización y procesos', corto: 'Organización' },
+  // Organización y personas (29-nov-2026, encargo del dueño): la estructura y la gente en un solo módulo (NUC-ORG), con
+  // Formación al lado. «Procesos» queda solo, y «Seguridad y salud» nace planificado.
+  { clave: 'organizacion', nombre: 'Organización y personas', corto: 'Organización' },
+  { clave: 'procesos', nombre: 'Procesos', corto: 'Procesos' },
+  { clave: 'sst', nombre: 'Seguridad y salud', corto: 'Seg. y salud' },
   { clave: 'programa', nombre: 'Programa', corto: 'Programa' },
   { clave: 'datos', nombre: 'Datos', corto: 'Datos', separadoAntes: true },
   { clave: 'administracion', nombre: 'Administración', corto: 'Admin.' },
@@ -65,14 +69,22 @@ const POR_DOMINIO: Record<string, ClaveDominio> = {
   'Logística de salida': 'logistica',
   'Operaciones de planta': 'planta',
   'Calidad e inocuidad': 'planta',
-  'Personas y seguridad': 'personas',
-  'Núcleo transversal': 'organizacion',
+  'Organización y personas': 'organizacion',
+  'Procesos': 'procesos',
+  'Seguridad y salud': 'sst',
   'Programa': 'programa',
   'Datos y espejo de JD': 'datos',
   'Gestión y soporte': 'administracion',
+  'Administración': 'administracion',
+  // Los nombres de antes de la migración `organizacion_y_personas_menu` (por si una base todavía no la tiene).
+  'Personas y seguridad': 'sst',
+  'Núcleo transversal': 'procesos',
 }
 
-/** Los del núcleo que son de administrar la plataforma, o de la gente. */
+/**
+ * Los que no siguen a su campo `dominio`: los de administrar la plataforma y los de la gente. Repite lo que dice la base
+ * desde la migración `organizacion_y_personas_menu`, para que el menú no dependa de que esté aplicada.
+ */
 const POR_CODIGO: Record<string, ClaveDominio> = {
   'NUC-IDN': 'administracion',
   'NUC-FLU': 'administracion',
@@ -81,9 +93,18 @@ const POR_CODIGO: Record<string, ClaveDominio> = {
   'NUC-GIA': 'administracion',
   'NUC-IA': 'administracion',
   'NUC-NOT': 'administracion',
-  'NUC-CAN': 'personas',
-  'NUC-FOR': 'personas',
+  'NUC-CAN': 'administracion',
+  'NUC-ORG': 'organizacion',
+  'NUC-FOR': 'organizacion',
+  'PER-TAL': 'organizacion',
+  'PER-ADM': 'organizacion',
 }
+
+/**
+ * Módulos del plan que se funden en otro como pestañas «Planificado» (29-nov-2026): Talento y Administración de
+ * personal viven en Organización y personas, sobre la misma lista de gente. No salen en la columna como módulos.
+ */
+export const FUNDIDOS: Record<string, string> = { 'PER-TAL': 'NUC-ORG', 'PER-ADM': 'NUC-ORG' }
 
 /** Si un dominio nuevo aparece en la base sin estar arriba, decide el prefijo. */
 const POR_PREFIJO: Record<string, ClaveDominio> = {
@@ -94,8 +115,8 @@ const POR_PREFIJO: Record<string, ClaveDominio> = {
   LOG: 'logistica',
   OPE: 'planta',
   CAL: 'planta',
-  PER: 'personas',
-  NUC: 'organizacion',
+  PER: 'sst',
+  NUC: 'procesos',
   PRG: 'programa',
   DAT: 'datos',
   GES: 'administracion',
@@ -108,7 +129,8 @@ export function dominioDe(m: Pick<ModuloPlan, 'codigo' | 'dominio'>): ClaveDomin
 /** El subgrupo dentro de la columna, cuando un dominio junta dos de la base. */
 export function grupoDe(m: Pick<ModuloPlan, 'codigo' | 'dominio'>): string {
   if (POR_CODIGO[m.codigo] === 'administracion') return 'Plataforma'
-  if (POR_CODIGO[m.codigo] === 'personas') return 'Comunicación y formación'
+  // NUC-ORG y NUC-FOR van juntos (en una base sin la migración, cada uno traería su dominio viejo).
+  if (POR_CODIGO[m.codigo] === 'organizacion') return 'Organización y personas'
   return m.dominio
 }
 
@@ -130,26 +152,6 @@ export const MODULOS_MI_DIA: ModuloPlan[] = [
     orden: -1,
   },
 ]
-
-/**
- * «Padrón y accesos» tampoco es un módulo del plan: es una vista del maestro de
- * persona (NUC-IDN) para quien trabaja el padrón —ficha, plaza, cuenta,
- * matrícula y enlace personal—. Va en Personas, junto a Formación, porque es
- * donde Capital Humano lo busca. Se abre con `modulo:empleados` · editar: su
- * vista solo le responde al equipo.
- */
-export const MODULO_PADRON: ModuloPlan = {
-  codigo: 'PER-PAD',
-  nombre: 'Padrón y accesos',
-  dominio: 'Personas y seguridad',
-  fase: null,
-  estado: 'operando',
-  ruta: '/sistema/personas/padron',
-  recurso: 'modulo:empleados',
-  accion: 'editar',
-  descripcion: 'Las fichas del padrón con su plaza, su cuenta, su matrícula y su enlace personal.',
-  orden: 57,
-}
 
 /**
  * Módulos que reúnen pantallas con casillas distintas: salen en el menú si la
@@ -199,7 +201,9 @@ export const MODULO_ARCHIVOS: ModuloPlan = {
 }
 
 /** Los módulos que declara la interfaz y no la base: se suman a los del plan. */
-export const MODULOS_INTERFAZ: ModuloPlan[] = [...MODULOS_MI_DIA, MODULO_ASISTENTE, MODULO_ARCHIVOS, MODULO_PADRON]
+// «Padrón y accesos» (PER-PAD) fue un módulo de interfaz hasta el 29-nov-2026: lo reemplazaron Organización y personas ›
+// Personas (la lista única) y la ficha de la persona (Accesos, Datos de Capital Humano 🔒).
+export const MODULOS_INTERFAZ: ModuloPlan[] = [...MODULOS_MI_DIA, MODULO_ASISTENTE, MODULO_ARCHIVOS]
 
 export const ESTADO_MODULO: Record<EstadoModulo, { etiqueta: string; color: string }> = {
   operando: { etiqueta: 'Operando', color: '#1f8a5b' },
@@ -209,13 +213,72 @@ export const ESTADO_MODULO: Record<EstadoModulo, { etiqueta: string; color: stri
 }
 
 /** Pestaña de un módulo: una ruta de verdad. `recurso` = lo que exige su página. */
-export type Pestana = { etiqueta: string; href: string; recurso?: string; accion?: 'ver' | 'crear' | 'editar' }
+export type Pestana = {
+  etiqueta: string
+  href: string
+  recurso?: string
+  accion?: 'ver' | 'crear' | 'editar'
+  /** Otra casilla que también abre la pestaña (la lista de Personas: la estructura o el padrón). */
+  alternos?: { recurso: string; accion?: 'ver' | 'crear' | 'editar' }[]
+  /** Planificada: va al final, separada y en gris (29-nov-2026: Talento y Administración de personal). */
+  plan?: boolean
+  /**
+   * Las vistas de la pestaña, cada una con su ruta y su casilla (Plazas y dotación, Formación). La pestaña sale si
+   * alguna se puede abrir y lleva a la primera que se pueda; dentro, una barra segmentada pasa de una a otra.
+   */
+  sub?: Pestana[]
+  /** El nombre de la propia pestaña en esa barra («Plazas», «Curso de Ajito»). */
+  etiquetaSub?: string
+}
 
 /**
  * Las pestañas de los módulos que ya tienen pantallas. La anatomía común
  * (Resumen · Explorar · Ficha · Lienzo · Bandeja · Configuración · Historial · IA)
  * se va llenando por bloques; aquí solo va lo que existe.
  */
+/**
+ * Las pestañas planificadas de Organización y personas (Talento y Administración de personal). El texto de cada una lo
+ * pinta `/sistema/nucleo/organizacion/plan/[clave]`.
+ */
+export const PLANIFICADAS_ORG: { clave: string; etiqueta: string; modulo: 'PER-TAL' | 'PER-ADM'; texto: string; incluye: string[] }[] = [
+  {
+    clave: 'ingreso',
+    etiqueta: 'Ingreso e inducción',
+    modulo: 'PER-TAL',
+    texto:
+      'Del sí de la requisición al primer día: selección, documentos, firma, inducción (incluida la de Seguridad y salud) y alta en la plaza. Al terminar, la persona aparece en Personas ya ocupando su plaza; no se crea en otro lado.',
+    incluye: ['Candidatos y selección por requisición', 'Lista de ingreso con documentos (los personales, en el perímetro de Capital Humano 🔒)', 'Inducción por cargo, según el plan de formación', 'Alta en la plaza: propone el movimiento'],
+  },
+  {
+    clave: 'desempeno',
+    etiqueta: 'Desempeño y competencias',
+    modulo: 'PER-TAL',
+    texto: 'Evaluaciones por ciclo y competencias por cargo, que salen de la descripción del cargo (sección Competencias).',
+    incluye: ['Ciclos de evaluación y responsables', 'Competencias heredadas del cargo', 'Resultado en la ficha de la persona (pestaña nueva)'],
+  },
+  {
+    clave: 'solicitudes',
+    etiqueta: 'Solicitudes y asistencia',
+    modulo: 'PER-ADM',
+    texto: 'Vacaciones, permisos, constancias y asistencia. La persona las pide desde el Portal planta; aquí se aprueban.',
+    incluye: ['Solicitudes desde el Portal planta', 'Aprobación por el jefe de la plaza «reporta a»', 'Asistencia por turno (si se conecta el reloj)'],
+  },
+  {
+    clave: 'egreso',
+    etiqueta: 'Egreso',
+    modulo: 'PER-TAL',
+    texto: 'Salida ordenada: fecha, motivo, entrega, cierre de la cuenta y del enlace personal, y la plaza queda vacante.',
+    incluye: ['Motivo y fecha (hoy ya se propone desde la ficha: «Dar egreso»)', 'Cierra cuenta, acceso al Portal planta y enlace en el mismo paso', 'La plaza queda vacante (o se cierra por escenario)'],
+  },
+  {
+    clave: 'nomina',
+    etiqueta: 'Nómina 🔒',
+    modulo: 'PER-ADM',
+    texto: 'Perímetro: sin IA, solo con la casilla de nómina y con cada lectura registrada. Vive en JD Edwards; aquí solo se espeja lo necesario.',
+    incluye: ['Espejo de conceptos y períodos (DAT-CNX)', 'Costo por plaza hacia Costos 🔒', 'Sin datos personales fuera del perímetro'],
+  },
+]
+
 export const PESTANAS: Record<string, Pestana[]> = {
   'MI-DIA': [
     { etiqueta: 'Mi día', href: '/sistema' },
@@ -224,18 +287,44 @@ export const PESTANAS: Record<string, Pestana[]> = {
     { etiqueta: 'Agenda', href: '/sistema/agenda' },
     { etiqueta: 'Notificaciones', href: '/sistema/notificaciones' },
   ],
+  // Organización y personas (29-nov-2026, maqueta `plataforma/propuestas/organizacion-y-personas.html`): un solo módulo
+  // para la estructura y la gente. Las casillas son las de siempre; Personas se abre con la estructura o con el padrón.
   'NUC-ORG': [
     { etiqueta: 'Resumen', href: '/sistema/nucleo/organizacion/resumen', recurso: 'sistema:estructura' },
     { etiqueta: 'Organigrama', href: '/sistema/nucleo/organizacion', recurso: 'sistema:estructura' },
-    { etiqueta: 'Plazas', href: '/sistema/nucleo/organizacion/plazas', recurso: 'sistema:estructura' },
-    { etiqueta: 'Personas', href: '/sistema/nucleo/organizacion/personas', recurso: 'sistema:estructura' },
+    {
+      etiqueta: 'Personas',
+      href: '/sistema/nucleo/organizacion/personas',
+      recurso: 'sistema:estructura',
+      alternos: [{ recurso: 'modulo:empleados', accion: 'editar' }],
+    },
     { etiqueta: 'Cargos', href: '/sistema/nucleo/organizacion/cargos', recurso: 'sistema:estructura' },
-    { etiqueta: 'Dotación', href: '/sistema/nucleo/organizacion/dotacion', recurso: 'sistema:dotacion' },
+    {
+      etiqueta: 'Plazas y dotación',
+      etiquetaSub: 'Plazas',
+      href: '/sistema/nucleo/organizacion/plazas',
+      recurso: 'sistema:estructura',
+      sub: [{ etiqueta: 'Plan de dotación', href: '/sistema/nucleo/organizacion/dotacion', recurso: 'sistema:dotacion' }],
+    },
     { etiqueta: 'Costos 🔒', href: '/sistema/nucleo/organizacion/costos', recurso: 'sistema:costos' },
     { etiqueta: 'Requisiciones', href: '/sistema/nucleo/organizacion/requisiciones', recurso: 'sistema:requisiciones', accion: 'crear' },
-    { etiqueta: 'Escenarios', href: '/sistema/nucleo/escenarios', recurso: 'sistema:escenarios' },
+    { etiqueta: 'Escenarios y cambios', href: '/sistema/nucleo/escenarios', recurso: 'sistema:escenarios' },
+    {
+      etiqueta: 'Formación',
+      etiquetaSub: 'Curso de Ajito',
+      href: '/sistema/nucleo/formacion',
+      recurso: 'modulo:adiestramiento',
+      sub: [
+        { etiqueta: 'Avance por área', href: '/sistema/nucleo/formacion/avance', recurso: 'modulo:adiestramiento' },
+        { etiqueta: 'Certificados', href: '/sistema/nucleo/formacion/certificados', recurso: 'modulo:certificados' },
+        { etiqueta: 'Recordatorios', href: '/sistema/nucleo/formacion/recordatorios', recurso: 'modulo:recordatorios', accion: 'editar' },
+      ],
+    },
     { etiqueta: 'Conciliación', href: '/sistema/nucleo/conciliacion', recurso: 'sistema:estructura' },
     { etiqueta: 'Historial', href: '/sistema/nucleo/organizacion/historial', recurso: 'sistema:auditoria' },
+    // Talento (PER-TAL) y Administración de personal (PER-ADM), fundidos aquí: el plan solo lo ve quien lee la hoja
+    // de ruta (o el nivel administrador), como los módulos planificados del menú.
+    ...PLANIFICADAS_ORG.map((p) => ({ etiqueta: p.etiqueta, href: `/sistema/nucleo/organizacion/plan/${p.clave}`, recurso: 'modulo:programa', plan: true })),
   ],
   // Desde el 28-nov-2026 (rediseño, Gabriel): todo se desprende del mapa; sin pestañas. Lo técnico vive en
   // Herramientas del SGC (`HERRAMIENTAS_SGC`), un botón discreto de la cabecera.
@@ -252,14 +341,14 @@ export const PESTANAS: Record<string, Pestana[]> = {
     { etiqueta: 'Roles y permisos', href: '/sistema/administracion/roles', recurso: 'modulo:roles' },
     { etiqueta: 'Portadas de Mi día', href: '/sistema/administracion/portadas', recurso: 'modulo:roles', accion: 'editar' },
   ],
-  // Integración del panel viejo: el curso de Ajito y el padrón.
+  // El curso de Ajito: sus pantallas son la pestaña «Formación» de Organización y personas. Estas pestañas son para la
+  // columna de quien tiene Formación sin la estructura (allí NUC-FOR es el módulo activo).
   'NUC-FOR': [
     { etiqueta: 'Resumen', href: '/sistema/nucleo/formacion', recurso: 'modulo:adiestramiento' },
     { etiqueta: 'Avance', href: '/sistema/nucleo/formacion/avance', recurso: 'modulo:adiestramiento' },
     { etiqueta: 'Certificados', href: '/sistema/nucleo/formacion/certificados', recurso: 'modulo:certificados' },
     { etiqueta: 'Recordatorios', href: '/sistema/nucleo/formacion/recordatorios', recurso: 'modulo:recordatorios', accion: 'editar' },
   ],
-  'PER-PAD': [{ etiqueta: 'Padrón', href: '/sistema/personas/padron', recurso: 'modulo:empleados', accion: 'editar' }],
   // El canal (la app de la planta): su administración. Las cifras y listas son
   // cuentas; ningún camino de aquí lee el texto de un mensaje privado.
   'NUC-CAN': [
@@ -349,25 +438,62 @@ export function esExterno(href: string): boolean {
 /** Rutas que cuentan como de un módulo sin ser su pestaña: los documentos se abren dentro de Procesos (28-nov-2026). */
 const RUTAS_EXTRA: Record<string, string[]> = { 'NUC-PRO': ['/sistema/nucleo/documentos'] }
 
+/** Si dos módulos reclaman la misma ruta, gana este: Formación es pestaña de Organización y personas y también NUC-FOR. */
+const PREFERIDO_EN_EMPATE = 'NUC-ORG'
+
+/** Las rutas de una pestaña: la suya y las de sus vistas. */
+export const rutasDePestana = (p: Pestana): string[] => [p.href, ...(p.sub ?? []).map((s) => s.href)]
+
+const calzaRuta = (ruta: string, h: string) => {
+  const base = h.split('?')[0]
+  return ruta === base || (base !== '/sistema' && ruta.startsWith(base + '/'))
+}
+
 export function moduloDeRuta(ruta: string, modulos: ModuloPlan[]): ModuloPlan | null {
   const candidatos: [string, ModuloPlan][] = []
   for (const m of modulos) {
-    const propias = [hrefModulo(m), ...(PESTANAS[m.codigo] ?? []).map((p) => p.href), ...(RUTAS_EXTRA[m.codigo] ?? [])]
-    for (const h of propias) if (h.startsWith('/sistema')) candidatos.push([h, m])
+    const propias = [hrefModulo(m), ...(PESTANAS[m.codigo] ?? []).flatMap(rutasDePestana), ...(RUTAS_EXTRA[m.codigo] ?? [])]
+    for (const h of propias) if (h.startsWith('/sistema')) candidatos.push([h.split('?')[0], m])
   }
   const calza = candidatos
-    .filter(([h]) => ruta === h || (h !== '/sistema' && ruta.startsWith(h + '/')))
-    .sort((a, b) => b[0].length - a[0].length)[0]
+    .filter(([h]) => calzaRuta(ruta, h))
+    .sort((a, b) => b[0].length - a[0].length || Number(b[1].codigo === PREFERIDO_EN_EMPATE) - Number(a[1].codigo === PREFERIDO_EN_EMPATE))[0]
   return calza?.[1] ?? null
 }
 
-/** La pestaña activa de un módulo para una ruta (la más larga que calce). */
+/** La ruta más larga que calza entre las de las pestañas (y sus vistas): la vista activa. */
+export function rutaActiva(ruta: string, pestanas: Pestana[]): string | null {
+  let mejor: string | null = null
+  for (const p of pestanas) for (const h of rutasDePestana(p)) if (calzaRuta(ruta, h) && (!mejor || h.length > mejor.length)) mejor = h
+  return mejor
+}
+
+/** La pestaña activa de un módulo para una ruta (la más larga que calce, contando sus vistas). */
 export function pestanaDeRuta(ruta: string, pestanas: Pestana[]): Pestana | null {
-  return (
-    pestanas
-      .filter((p) => ruta === p.href || (p.href !== '/sistema' && ruta.startsWith(p.href + '/')))
-      .sort((a, b) => b.href.length - a.href.length)[0] ?? null
-  )
+  const h = rutaActiva(ruta, pestanas)
+  return h ? (pestanas.find((p) => rutasDePestana(p).includes(h)) ?? null) : null
+}
+
+/**
+ * Las pestañas que una sesión puede abrir: cada una con su casilla (o una alterna), y la que tiene vistas sale si
+ * alguna se puede abrir, apuntando a la primera; `sub` queda con las vistas abiertas (la propia primero, con
+ * `etiquetaSub`) solo si son dos o más. Lo usan el armazón (la columna) y la cabecera del módulo.
+ */
+export function pestanasPermitidas(lista: Pestana[], permite: (recurso: string, accion: 'ver' | 'crear' | 'editar') => boolean): Pestana[] {
+  const abre = (p: Pestana) =>
+    !p.recurso ||
+    permite(p.recurso, p.accion ?? 'ver') ||
+    (p.accion === 'crear' && permite(p.recurso, 'ver')) ||
+    (p.alternos ?? []).some((a) => permite(a.recurso, a.accion ?? 'ver'))
+  const r: Pestana[] = []
+  for (const p of lista) {
+    const propia = abre(p)
+    const subs = (p.sub ?? []).filter(abre)
+    if (!propia && !subs.length) continue
+    const vistas = [...(propia ? [{ etiqueta: p.etiquetaSub ?? p.etiqueta, href: p.href }] : []), ...subs.map((s) => ({ etiqueta: s.etiqueta, href: s.href }))]
+    r.push({ ...p, href: vistas[0].href, sub: vistas.length > 1 ? vistas : undefined })
+  }
+  return r
 }
 
 /** Lo que antes eran pestañas de Procesos: herramientas de quien administra el SGC (rediseño del 28-nov-2026). */

@@ -171,7 +171,7 @@ const PANTALLAS_PANEL: [ruta: string, recurso: string, accion: Accion][] = [
   ['/sistema/nucleo/formacion', 'modulo:adiestramiento', 'ver'],
   ['/sistema/nucleo/formacion/certificados', 'modulo:certificados', 'ver'],
   ['/sistema/nucleo/formacion/recordatorios', 'modulo:recordatorios', 'editar'],
-  ['/sistema/personas/padron', 'modulo:empleados', 'editar'],
+  ['/sistema/nucleo/organizacion/personas', 'modulo:empleados', 'editar'],
   ['/sistema/nucleo/canal', 'modulo:reportes', 'ver'],
   ['/sistema/administracion/usuarios', 'modulo:usuarios', 'ver'],
   ['/sistema/administracion/roles', 'modulo:roles', 'ver'],

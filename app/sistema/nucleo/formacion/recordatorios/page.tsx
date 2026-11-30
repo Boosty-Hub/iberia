@@ -75,8 +75,8 @@ export default async function FormacionRecordatoriosPage({ searchParams }: PageP
     <>
       <CabeceraModulo
         sesion={sesion}
-        codigo="NUC-FOR"
-        migas={[{ etiqueta: 'Recordatorios' }]}
+        codigo="NUC-ORG"
+        migas={[{ etiqueta: 'Formación', href: '/sistema/nucleo/formacion' }, { etiqueta: 'Recordatorios' }]}
         acciones={<span className={ESTADO}>{encendida ? 'WhatsApp encendido' : 'WhatsApp sin conectar: se manda a mano'}</span>}
         descripcion={
           <>

@@ -202,16 +202,24 @@ export function ListaModulos({
                     </Link>
                     {pes.length > 1 && (
                       <ul className="mt-0.5 mb-1 ml-[22px] flex flex-col border-l border-[var(--borde)] pl-2">
-                        {pes.map((p) => {
+                        {pes.map((p, i) => {
                           const on = pesActiva?.href === p.href
+                          // Las planificadas (Talento y Administración de personal en Organización y personas) van al final, bajo su rótulo.
+                          const rotulo = p.plan && !pes[i - 1]?.plan
                           return (
                             <li key={p.href}>
+                              {rotulo && <p className="px-2 pt-2 pb-0.5 text-[10px] font-semibold tracking-[0.1em] text-marca-400 uppercase">Planificado</p>}
                               <Link
                                 href={conContexto(p.href)}
                                 aria-current={on ? 'page' : undefined}
-                                className={cn('flex min-h-7 items-center rounded-md px-2 py-1 text-[12.5px]', FOCO, on ? 'font-semibold text-acento-700' : 'text-marca-600 hover:bg-[#f0f1f4] hover:text-marca-900')}
+                                className={cn(
+                                  'flex min-h-7 items-center rounded-md px-2 py-1 text-[12.5px]',
+                                  FOCO,
+                                  on ? 'font-semibold text-acento-700' : p.plan ? 'text-marca-400 hover:bg-[#f0f1f4] hover:text-marca-700' : 'text-marca-600 hover:bg-[#f0f1f4] hover:text-marca-900'
+                                )}
                               >
-                                {p.etiqueta}
+                                <span className="min-w-0 flex-1">{p.etiqueta}</span>
+                                {p.plan && <PuntoEstado estado="planificado" />}
                                 <IndicadorEnlace />
                               </Link>
                             </li>

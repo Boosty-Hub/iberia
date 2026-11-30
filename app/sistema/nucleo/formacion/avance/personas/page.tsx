@@ -1,33 +1,13 @@
-import type { Metadata } from 'next'
-import { requerirPermiso } from '@/lib/auth'
-import { leerContexto } from '@/lib/plataforma/servidor'
-import { TABLA_FORMACION_PERSONAS } from '@/lib/plataforma/tablas-formacion'
-import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
-import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
-import { VistasAvance } from '@/components/sistema/formacion/vistas-avance'
-
-export const metadata: Metadata = { title: 'Avance por persona · Formación' }
+import { redirect } from 'next/navigation'
+import { rutaNueva } from '@/lib/plataforma/redireccion'
 
 /**
- * El avance por persona, lección por lección (`ui.formacion_personas()`, con la
- * RLS de `matriculas`: solo el equipo ve a los demás). Son nombres y avances,
- * lo mismo que dice el padrón, así que se abre con su casilla
- * (`modulo:empleados` · editar). Las respuestas no salen nunca. La fila abre la
- * ficha de la persona.
+ * «Avance por persona» desapareció el 29-nov-2026 (Organización y personas, fase 2): el avance de cada quien es una
+ * columna y un filtro de Personas, y la pestaña Formación de su ficha. La dirección vieja redirige con sus parámetros;
+ * el estado del curso (`f.estado`) pasa a `f.curso`, y sin él, a las matriculadas.
  */
-export default async function FormacionAvancePersonasPage({ searchParams }: PageProps<'/sistema/nucleo/formacion/avance/personas'>) {
-  const [sesion, sp] = await Promise.all([requerirPermiso('modulo:empleados', 'editar'), searchParams])
-  const ctx = await leerContexto(sp)
-  return (
-    <>
-      <CabeceraModulo
-        sesion={sesion}
-        codigo="NUC-FOR"
-        migas={[{ etiqueta: 'Avance', href: '/sistema/nucleo/formacion/avance' }, { etiqueta: 'Por persona' }]}
-        descripcion="Cada matrícula con sus lecciones: ✓ terminada, «va» empezada. «Días sin volver» es lo que mira el empujón. Lo que respondió cada quien no sale aquí."
-      />
-      <VistasAvance activa="personas" porPersona />
-      <TablaServidor fuente={TABLA_FORMACION_PERSONAS} sp={sp} sesion={sesion} ctx={ctx} vacio="Nadie matriculado con estos filtros." />
-    </>
-  )
+export default async function AvancePorPersonaViejo({ searchParams }: PageProps<'/sistema/nucleo/formacion/avance/personas'>) {
+  const sp = { ...(await searchParams) }
+  if (sp['f.estado'] === undefined) sp['f.estado'] = ['pendiente', 'en_curso', 'completado']
+  redirect(rutaNueva('/sistema/nucleo/organizacion/personas', sp, { 'f.estado': 'f.curso' }))
 }

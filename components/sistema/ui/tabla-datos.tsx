@@ -252,6 +252,8 @@ export function TablaDatos({
   const [marcadas, setMarcadas] = useState<Map<string, Fila>>(() => new Map())
   const [enLote, iniciarLote] = useTransition()
   const [avisoLote, setAvisoLote] = useState<{ texto: string; error?: boolean } | null>(null)
+  // La acción en lote que pide un valor (la plaza de destino) y lo que se lleva escrito.
+  const [pidiendo, setPidiendo] = useState<{ clave: string; valor: string; fecha: string } | null>(null)
   const extra = lote ? 1 : 0
   // Tras una acción la página se vuelve a pintar: para contar se usa la fila
   // fresca si está en esta página, y la guardada si no.
@@ -277,13 +279,19 @@ export function TablaDatos({
       }
       return n
     })
-  const ejecutarLote = (a: LoteTabla['acciones'][number], claves: string[]) => {
+  const ejecutarLote = (a: LoteTabla['acciones'][number], claves: string[], entrada?: { valor: string; fecha?: string }) => {
+    if (a.pide && !entrada) {
+      setPidiendo({ clave: a.clave, valor: '', fecha: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(new Date()) })
+      return
+    }
     if (a.confirmar && !window.confirm(a.confirmar)) return
     iniciarLote(async () => {
       setAvisoLote(null)
       try {
-        const r = await a.ejecutar(claves)
+        const r = await a.ejecutar(claves, entrada)
         if (r && r.error) return setAvisoLote({ texto: r.error, error: true })
+        if (a.propone) avisarPropuesto(r?.ok)
+        setPidiendo(null)
         // La selección se queda: el trabajo es una secuencia sobre la misma gente
         // (matricular, acuñar, mandar), y cada botón cuenta a quién le aplica.
         setAvisoLote({ texto: (r && r.ok) || 'Listo.' })
@@ -783,7 +791,7 @@ export function TablaDatos({
                 </button>
               )
             })}
-            <button type="button" onClick={() => setMarcadas(new Map())} className="ml-1 text-xs text-marca-500 underline hover:text-marca-800">
+            <button type="button" onClick={() => (setMarcadas(new Map()), setPidiendo(null))} className="ml-1 text-xs text-marca-500 underline hover:text-marca-800">
               Quitar la selección
             </button>
             {enLote && (
@@ -792,6 +800,46 @@ export function TablaDatos({
               </span>
             )}
           </div>
+          {(() => {
+            const a = pidiendo ? lote.acciones.find((x) => x.clave === pidiendo.clave) : null
+            if (!a?.pide || !pidiendo) return null
+            const claves = marcadasHoy.filter(([, f]) => !a.aplica || Boolean(f[a.aplica])).map(([k]) => k)
+            return (
+              <form
+                className="mt-2 flex flex-wrap items-end gap-2 border-t border-[var(--borde)] pt-2"
+                onSubmit={(ev) => {
+                  ev.preventDefault()
+                  if (!pidiendo.valor) return setAvisoLote({ texto: `Elige: ${a.pide!.rotulo.toLowerCase()}.`, error: true })
+                  ejecutarLote(a, claves, { valor: pidiendo.valor, fecha: a.pide!.conFecha ? pidiendo.fecha : undefined })
+                }}
+              >
+                <label className="flex w-full min-w-0 flex-col gap-0.5 text-[11.5px] text-marca-600 sm:w-auto sm:min-w-64 sm:flex-1">
+                  {a.pide.rotulo}
+                  <select value={pidiendo.valor} onChange={(ev) => setPidiendo({ ...pidiendo, valor: ev.target.value })} className="campo h-9 min-w-0 py-1 text-xs">
+                    <option value="">Elige…</option>
+                    {a.pide.opciones.map((o) => (
+                      <option key={o.valor} value={o.valor}>
+                        {o.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {a.pide.conFecha && (
+                  <label className="flex flex-col gap-0.5 text-[11.5px] text-marca-600">
+                    Desde el
+                    <input type="date" value={pidiendo.fecha} onChange={(ev) => setPidiendo({ ...pidiendo, fecha: ev.target.value })} className="campo h-9 py-1 text-xs" />
+                  </label>
+                )}
+                <button type="submit" disabled={enLote || !claves.length} className="inline-flex h-9 items-center rounded-lg bg-[#D4332C] px-3 text-xs font-semibold text-white hover:bg-[#b92a24] disabled:opacity-45">
+                  {a.pide.boton} ({numero(claves.length)})
+                </button>
+                <button type="button" onClick={() => setPidiendo(null)} className="inline-flex h-9 items-center rounded-lg border border-[var(--borde)] bg-white px-3 text-xs text-marca-700 hover:bg-marca-50">
+                  Cancelar
+                </button>
+                {a.pide.nota && <p className="w-full text-[11.5px] text-marca-500">{a.pide.nota}</p>}
+              </form>
+            )
+          })()}
           {(lote.avisos ?? []).map((av) => {
             const n = marcadasHoy.filter(([, f]) => Boolean(f[av.columna])).length
             return n ? (

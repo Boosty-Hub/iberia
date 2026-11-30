@@ -172,7 +172,7 @@ try {
         ver((await p.getByRole('link', { name: new RegExp(destino) }).count()) >= 1, `el menú trae «${destino}»`)
       }
       await p.screenshot({ path: `${SALIDA}/${nombre}-portada.png` })
-      for (const ruta of ['/sistema/programa/levantamiento/entrevistas', '/sistema/programa/biblioteca', '/sistema/administracion/usuarios', '/sistema/administracion/roles', '/sistema/personas/padron', '/informe']) {
+      for (const ruta of ['/sistema/programa/levantamiento/entrevistas', '/sistema/programa/biblioteca', '/sistema/administracion/usuarios', '/sistema/administracion/roles', '/sistema/nucleo/organizacion/personas', '/informe']) {
         const r = await p.goto(`${BASE}${ruta}`, { waitUntil: 'networkidle' })
         ver(r?.ok() && new URL(p.url()).pathname.startsWith(ruta.split('?')[0]), `abre ${ruta}`, `${r?.status()} ${p.url()}`)
       }

@@ -76,7 +76,7 @@ const PAGINAS = [
   { nombre: '12-programa', ruta: '/sistema/programa/consumos' },
   // La Fase 2 y New Iberia, desde el 28 de octubre de 2026.
   { nombre: '12b-calendario', ruta: '/sistema/programa/calendario' },
-  { nombre: '13-empleados', ruta: '/sistema/personas/padron' },
+  { nombre: '13-empleados', ruta: '/sistema/nucleo/organizacion/personas' },
 ]
 
 /**

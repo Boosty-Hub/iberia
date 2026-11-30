@@ -8,14 +8,21 @@ import { createClient } from '@/lib/supabase/server'
 import { comoSeLee } from '@/lib/telefono'
 
 /**
- * El padrón de trabajo (`/sistema/personas/padron`): una fila por ficha de
- * `padron_estado` —la vista que corre como su dueña para poder mirar `accesos`
- * y se cierra con `es_editor()`— cruzada con la plaza que ocupa hoy
- * (`ui.personas`, con la RLS de la estructura) y con las cuentas por el nombre
- * (`cruzarPadron`: la ficha de muestra repetida y la cuenta que coincide).
+ * La lista única de personas (Organización y personas › Personas, desde el 29-nov-2026; antes «Padrón y accesos»):
+ * una fila por ficha del padrón —en plaza, sin plaza o sobre la dotación—, de dos maneras según quién mira:
  *
- * Todo con la sesión de quien mira. Del enlace sale el estado —acuñado,
- * mandado, entradas, caducidad—, nunca el token ni su huella.
+ * - **Quien trabaja el padrón** (`modulo:empleados` · editar): `padron_estado` —la vista que corre como su dueña
+ *   para poder mirar `accesos` y se cierra con `es_editor()`— con su cuenta, su enlace (Portal planta) y su
+ *   matrícula, cruzada con las cuentas por el nombre (`cruzarPadron`: la ficha de muestra repetida y la cuenta que
+ *   coincide). `leerPadron`.
+ * - **Quien solo ve la estructura** (`sistema:estructura`): el directorio de `empleados` (las columnas que
+ *   `authenticated` puede leer: nombre, ficha, cargo, área, nivel; solo las activas) y nada del padrón.
+ *   `leerDirectorio`.
+ *
+ * Las dos cruzan la plaza que ocupa hoy (`ui.personas`, con la RLS de la estructura: sin ese permiso, vacía) y el
+ * catálogo de cargos (`org.cargo`, para decir si el cargo del padrón es otro que el de su plaza, contando sinónimos).
+ * Todo con la sesión de quien mira. Del enlace sale el estado —acuñado, mandado, entradas, caducidad—, nunca el token
+ * ni su huella.
  */
 
 export type FilaPadron = Record<string, string | number | boolean | null>
@@ -50,23 +57,104 @@ export const ENLACE_PADRON: Record<string, string> = {
   caducado: 'Caducado',
 }
 
-/** Las filas del padrón, leídas una vez por petición. */
-export const leerPadron = cache(async (): Promise<FilaPadron[]> => {
-  const supabase = await createClient()
-  const hoy = diaCaracas(new Date().toISOString())!
-  const [{ data: padron }, { data: plazas }, { data: correcciones }, cruces] = await Promise.all([
-    supabase.from('padron_estado').select('*').order('nombre_completo').range(0, 4999),
-    // La plaza de hoy: con la RLS de la estructura (sin ese permiso, la columna sale vacía).
-    supabase.schema('ui').rpc('personas', { p_al: hoy }).select('empleado_id, plaza_ref, cargo, unidad, tipo').range(0, 4999),
-    supabase.from('correcciones_padron').select('empleado_id').is('resuelta_en', null).range(0, 4999),
-    cruzarPadron(supabase),
-  ])
+/** En la estructura: en su plaza, por encima de la dotación aprobada, sin plaza, o inactiva en el padrón. */
+export const ESTRUCTURA_PERSONA: Record<string, string> = {
+  en_plaza: 'En su plaza',
+  sobre_dotacion: 'Sobre la dotación',
+  sin_plaza: 'Sin plaza',
+  inactiva: 'Inactiva',
+}
 
-  const plazaDe = new Map<string, { plaza_ref: string; cargo: string | null; unidad: string | null; tipo: string }>()
-  for (const p of (plazas ?? []) as { empleado_id: string; plaza_ref: string; cargo: string | null; unidad: string | null; tipo: string }[]) {
+type PlazaHoy = { plaza_ref: string; cargo_id: string | null; cargo: string | null; unidad: string | null; direccion: string | null; tipo: string; tipo_nombre: string | null; desde: string | null; certeza: string | null; excede: string | null }
+
+/**
+ * La plaza de hoy de cada persona (la de titular si tiene varias) y los nombres de cada cargo del catálogo —el suyo y
+ * sus sinónimos, sin tildes—, para decir si el cargo del padrón es otro. Con la RLS de la estructura.
+ */
+async function plazasYCargos(supabase: Awaited<ReturnType<typeof createClient>>, al?: string) {
+  const dia = al ?? diaCaracas(new Date().toISOString())!
+  const [{ data: plazas }, { data: cargos }] = await Promise.all([
+    supabase.schema('ui').rpc('personas', { p_al: dia }).select('empleado_id, plaza_ref, cargo_id, cargo, unidad, direccion, tipo, tipo_nombre, desde, certeza, excede').range(0, 4999),
+    supabase.schema('org').from('cargo').select('id, nombre, sinonimos').range(0, 1999),
+  ])
+  const plazaDe = new Map<string, PlazaHoy>()
+  for (const p of (plazas ?? []) as (PlazaHoy & { empleado_id: string })[]) {
     const ya = plazaDe.get(p.empleado_id)
     if (!ya || (ya.tipo !== 'titular' && p.tipo === 'titular')) plazaDe.set(p.empleado_id, p)
   }
+  const nombresDe = new Map<string, Set<string>>()
+  for (const c of cargos ?? []) nombresDe.set(c.id, new Set([c.nombre, ...((c.sinonimos as string[] | null) ?? [])].map((n) => plano(n).trim())))
+  /** ¿El cargo que escribe el padrón es otro que el de su plaza? Sin plaza o sin cargo en el padrón, no se dice. */
+  const distinto = (cargoPadron: string | null | undefined, plaza: PlazaHoy | undefined) => {
+    if (!plaza || !cargoPadron || !plaza.cargo_id) return false
+    const nombres = nombresDe.get(plaza.cargo_id)
+    const p = plano(cargoPadron).trim()
+    return nombres ? !nombres.has(p) : p !== plano(plaza.cargo).trim()
+  }
+  return { plazaDe, distinto }
+}
+
+/** Las columnas de la estructura, iguales en las dos lecturas. */
+function columnasEstructura(activo: boolean, cargoPadron: string | null, area: string | null, plaza: PlazaHoy | undefined, distinto: boolean) {
+  const cargo = cargoPadron ? legible(cargoPadron) : null
+  return {
+    cargo: plaza?.cargo ?? cargo,
+    cargo_de: plaza ? 'plaza' : cargo ? 'padron' : null,
+    cargo_padron: cargo,
+    cargo_distinto: distinto ? 'si' : null,
+    unidad: plaza?.unidad ?? area,
+    direccion: plaza?.direccion ?? null,
+    estructura: !activo ? 'inactiva' : !plaza ? 'sin_plaza' : plaza.excede === 'si' ? 'sobre_dotacion' : 'en_plaza',
+    ocupacion: plaza?.tipo ?? null,
+    ocupacion_nombre: plaza?.tipo_nombre ?? null,
+    desde: plaza?.desde ?? null,
+    certeza: plaza?.certeza ?? null,
+    plaza_ref: plaza?.plaza_ref ?? null,
+    plaza: plaza ? [plaza.cargo, plaza.unidad].filter(Boolean).join(' · ') : null,
+    ver_plaza: plaza ? 'plaza' : '',
+  }
+}
+
+/**
+ * La lista para quien solo ve la estructura (`sistema:estructura`): el directorio del padrón (solo las activas: es lo
+ * que la política «directorio visible» deja leer) con su plaza de hoy. Sin cuenta, enlace ni matrícula.
+ */
+export const leerDirectorio = cache(async (al?: string, cliente?: Awaited<ReturnType<typeof createClient>>): Promise<FilaPadron[]> => {
+  // `cliente`: el del asistente de IA, que consulta con el token de quien pregunta (sin él, la sesión de la petición).
+  const supabase = cliente ?? (await createClient())
+  const [{ data: gente }, { data: areas }, { plazaDe, distinto }] = await Promise.all([
+    supabase.from('empleados').select('id, nombre_completo, ficha, cargo, area_id, activo').eq('activo', true).order('nombre_completo').range(0, 4999),
+    supabase.from('areas').select('id, nombre').range(0, 999),
+    plazasYCargos(supabase, al),
+  ])
+  const area = new Map((areas ?? []).map((a) => [a.id, a.nombre]))
+  return (gente ?? []).map((e) => {
+    const plaza = plazaDe.get(e.id)
+    const nombreArea = e.area_id ? (area.get(e.area_id) ?? null) : null
+    return {
+      id: e.id,
+      nombre: e.nombre_completo,
+      ficha: e.ficha,
+      origen: e.ficha ? 'capital_humano' : 'a_mano',
+      area: nombreArea,
+      activo: 'si',
+      ...columnasEstructura(true, e.cargo, nombreArea, plaza, distinto(e.cargo, plaza)),
+      busqueda: plano([e.nombre_completo, e.ficha, e.cargo, nombreArea, plaza?.cargo, plaza?.unidad].filter(Boolean).join(' ')),
+    }
+  })
+})
+
+/** Las filas del padrón, leídas una vez por petición. */
+export const leerPadron = cache(async (al?: string): Promise<FilaPadron[]> => {
+  const supabase = await createClient()
+  const [{ data: padron }, { data: correcciones }, cruces, { plazaDe, distinto }] = await Promise.all([
+    supabase.from('padron_estado').select('*').order('nombre_completo').range(0, 4999),
+    supabase.from('correcciones_padron').select('empleado_id').is('resuelta_en', null).range(0, 4999),
+    cruzarPadron(supabase),
+    // La plaza de hoy: con la RLS de la estructura (sin ese permiso, las columnas de la estructura salen vacías).
+    plazasYCargos(supabase, al),
+  ])
+
   const pendientes = new Map<string, number>()
   for (const c of correcciones ?? []) pendientes.set(c.empleado_id, (pendientes.get(c.empleado_id) ?? 0) + 1)
 
@@ -76,6 +164,7 @@ export const leerPadron = cache(async (): Promise<FilaPadron[]> => {
     const propuesta = cruces.propuestas.get(id) ?? null
     const activo = Boolean(p.activo)
     const plaza = plazaDe.get(id)
+    const conPlaza = Boolean(plaza)
     const cuenta = p.cuenta_email
       ? p.cuenta_email.endsWith('@iberia.local')
         ? 'enlace'
@@ -112,18 +201,15 @@ export const leerPadron = cache(async (): Promise<FilaPadron[]> => {
       ficha: p.ficha,
       origen: duplicada ? 'muestra_repetida' : muestra ? 'a_mano' : 'capital_humano',
       repite_a: duplicada ? `${duplicada.nombre} · ficha ${duplicada.ficha}` : null,
-      // Como se lee en el canal: el listado de Capital Humano llega en mayúsculas.
-      cargo: p.cargo ? legible(p.cargo) : null,
       area: p.area_nombre ?? null,
+      // Cargo, unidad y estado en la estructura (el cargo, como se lee en el canal: el listado llega en mayúsculas).
+      ...columnasEstructura(activo, p.cargo, p.area_nombre ?? null, plaza, distinto(p.cargo, plaza)),
       nivel: p.nivel,
       familia,
       familia_nombre: FAMILIAS_OFICIO[familia] ?? familia,
       telefono,
       con_telefono: telefono ? 'si' : 'no',
       activo: activo ? 'si' : 'no',
-      plaza_ref: plaza?.plaza_ref ?? null,
-      plaza: plaza ? [plaza.cargo, plaza.unidad].filter(Boolean).join(' · ') : null,
-      ver_plaza: plaza ? 'plaza' : '',
       cuenta,
       cuenta_email: cuenta === 'correo' ? p.cuenta_email : cuenta === 'por_enlazar' ? (propuesta?.email ?? null) : null,
       curso,
@@ -144,7 +230,10 @@ export const leerPadron = cache(async (): Promise<FilaPadron[]> => {
       sin_cedula: marcable && !vigente && !p.cedula,
       sin_telefono: marcable && !telefono,
       por_enlazar: marcable && cuenta === 'por_enlazar',
-      busqueda: plano([p.nombre_completo, p.ficha, p.cargo, p.area_nombre, plaza?.unidad].filter(Boolean).join(' ')),
+      // Mover a otra plaza (o asignar a una, si no tiene): propone; entra cuando se aprueba el lote.
+      puede_mover: marcable,
+      con_plaza: conPlaza,
+      busqueda: plano([p.nombre_completo, p.ficha, p.cargo, p.area_nombre, plaza?.cargo, plaza?.unidad].filter(Boolean).join(' ')),
     }
   })
 })

@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { Suspense } from 'react'
 import { puede, requerirSesion } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { PESTANAS, type Pestana } from '@/lib/plataforma/dominios'
+import { PESTANAS, pestanasPermitidas, type Pestana } from '@/lib/plataforma/dominios'
 import { iniciales } from '@/lib/plataforma/formato'
 import { COOKIE_COLUMNA, COOKIE_RIEL, leerMoneda, modulosDelPlan, modulosVisibles, tasasDelDia } from '@/lib/plataforma/servidor'
 import { misPendientes } from '@/components/sistema/shell/acciones'
@@ -69,7 +69,7 @@ export default async function SistemaLayout({ children }: LayoutProps<'/sistema'
   const menu = modulosVisibles(sesion, modulos)
   const pestanas: Record<string, Pestana[]> = {}
   for (const [codigo, lista] of Object.entries(PESTANAS)) {
-    pestanas[codigo] = lista.filter((p) => !p.recurso || puede(sesion, p.recurso, p.accion ?? 'ver') || (p.accion === 'crear' && puede(sesion, p.recurso)))
+    pestanas[codigo] = pestanasPermitidas(lista, (r, a) => puede(sesion, r, a))
   }
 
   const vistasMenu: VistaMenu[] = (vistas.data ?? []).map((v) => {

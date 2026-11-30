@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
+import Link from 'next/link'
 import { puede, requerirPermiso } from '@/lib/auth'
 import { CURSO } from '@/lib/adiestramiento'
 import { createClient } from '@/lib/supabase/server'
@@ -43,8 +44,8 @@ export default async function FormacionResumenPage({ searchParams }: PageProps<'
     <>
       <CabeceraModulo
         sesion={sesion}
-        codigo="NUC-FOR"
-        migas={[{ etiqueta: 'Resumen' }]}
+        codigo="NUC-ORG"
+        migas={[{ etiqueta: 'Formación' }]}
         acciones={
           <>
             <span className={ESTADO}>{curso?.abierto ? 'Curso abierto' : 'Curso cerrado'}</span>
@@ -109,6 +110,16 @@ export default async function FormacionResumenPage({ searchParams }: PageProps<'
                 Aquí y en Avance hay cuentas por área y por oficio, sin una sola respuesta: es lo que una gerencia puede ver para empujar a su gente sin leer lo que su gente contestó.
               </p>
               <p className="mt-1.5">Lo que la gente le responde a Ajito solo lo leen su autor y el equipo de Boosty. Ajito lo promete en la lección 0 y la base lo cumple.</p>
+              {/* Organización y personas (29-nov-2026): el avance de cada persona no tiene otra lista. */}
+              <p className="mt-1.5">
+                <strong className="font-semibold text-marca-800">¿Y el avance de cada persona?</strong> Está en Personas (columnas Matrícula y Lecciones, y sus filtros) y en la ficha de cada
+                quien, pestaña Formación. Lo ve quien trabaja el padrón.
+              </p>
+              {puede(sesion, 'modulo:empleados', 'editar') && (
+                <Link href="/sistema/nucleo/organizacion/personas?f.curso=pendiente&f.curso=en_curso&f.curso=completado" className={`${BOTON_CABECERA} mt-2`}>
+                  Ver a las matriculadas en Personas →
+                </Link>
+              )}
             </div>
           </div>
         </section>

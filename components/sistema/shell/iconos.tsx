@@ -64,19 +64,25 @@ const DOMINIO: Record<ClaveDominio, (p: P) => React.ReactElement> = {
       <path d="M7 17h2M12 17h2" />
     </Base>
   ),
-  personas: (p) => (
-    <Base {...p}>
-      <circle cx="9" cy="8" r="3.2" />
-      <path d="M3 20c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2" />
-      <path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.7.6 2.7 2.4 3 5.2" />
-    </Base>
-  ),
   organizacion: (p) => (
     <Base {...p}>
       <rect x="9" y="3" width="6" height="4.5" rx="1" />
       <rect x="2.5" y="16.5" width="6" height="4.5" rx="1" />
       <rect x="15.5" y="16.5" width="6" height="4.5" rx="1" />
       <path d="M12 7.5v4.5M5.5 16.5V12h13v4.5" />
+    </Base>
+  ),
+  procesos: (p) => (
+    <Base {...p}>
+      <rect x="3" y="3.5" width="7" height="6" rx="1.2" />
+      <rect x="14" y="14.5" width="7" height="6" rx="1.2" />
+      <path d="M10 6.5h4.5a2.5 2.5 0 0 1 2.5 2.5v5.5" />
+    </Base>
+  ),
+  sst: (p) => (
+    <Base {...p}>
+      <path d="M12 3 19 6v5.4c0 4.8-3.1 8.2-7 9.6-3.9-1.4-7-4.8-7-9.6V6z" />
+      <path d="m9 12 2.2 2.2L15.5 10" />
     </Base>
   ),
   programa: (p) => (

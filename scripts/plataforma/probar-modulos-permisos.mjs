@@ -11,6 +11,7 @@
  *
  *   node --env-file=.env.local scripts/plataforma/probar-modulos-permisos.mjs [--rol usuario-iberia]
  */
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
@@ -52,6 +53,17 @@ const sinCasilla = [...pedidos].filter(([r]) => !casillas.has(r))
 ok(!sinCasilla.length, `todo permiso que pide el código es una casilla de Roles (${pedidos.size} distintos)${sinCasilla.length ? `: faltan ${sinCasilla.map(([r, f]) => `${r} (${f})`).join(', ')}` : ''}`)
 const deMenu = deRecurso(dominios).filter((r) => !casillas.has(r))
 ok(!deMenu.length, `toda pestaña y módulo de interfaz tiene su casilla${deMenu.length ? `: faltan ${deMenu.join(', ')}` : ''}`)
+// Organización y personas (29-nov-2026): al rehacer el menú ninguna casilla deja de abrir algo. Se compara con el menú
+// de main (git): todo recurso que abría una pestaña o un módulo de interfaz allá sigue abriendo uno aquí.
+try {
+  const antes = new Set(deRecurso(execFileSync('git', ['show', 'main:lib/plataforma/dominios.ts'], { encoding: 'utf8' })))
+  const ahora = new Set(deRecurso(dominios))
+  const perdidas = [...antes].filter((r) => !ahora.has(r))
+  ok(!perdidas.length, `ninguna casilla del menú de main se pierde (${antes.size})${perdidas.length ? `: ${perdidas.join(', ')}` : ''}`)
+} catch {
+  console.log('  (sin git: no se compara con el menú de main)')
+}
+ok(!/'PER-PAD'/.test(dominios.replace(/\/\/.*$/gm, '')), 'Padrón y accesos (PER-PAD) ya no es un módulo del menú')
 const { data: plan } = await admin.schema('control').from('modulo').select('codigo, nombre, dominio, estado, ruta, recurso').order('orden')
 const operando = plan.filter((m) => m.estado !== 'planificado' && m.ruta)
 const huerfanos = operando.filter((m) => !m.recurso || !casillas.has(m.recurso))
@@ -86,7 +98,7 @@ try {
   const debeVer = conPantalla.filter((m) => tiene(m.recurso) || (m.recurso === 'sistema:requisiciones' && tiene(m.recurso, 'crear')))
   const noDebeVer = conPantalla.filter((m) => !debeVer.includes(m))
   const visibles = []
-  for (const dom of ['Administración', 'Organización y procesos', 'Personas', 'Programa', 'Datos', 'Finanzas']) {
+  for (const dom of ['Administración', 'Organización y personas', 'Procesos', 'Seguridad y salud', 'Programa', 'Datos', 'Finanzas']) {
     const enlaceDom = p.locator('nav').getByRole('link', { name: new RegExp(`^${dom}`) }).first()
     if (!(await enlaceDom.count())) continue
     await enlaceDom.click()
@@ -108,6 +120,20 @@ try {
     await p.goto(`${BASE}${m.ruta}`, { waitUntil: 'networkidle' })
     const fin = new URL(p.url())
     ok(fin.pathname !== m.ruta, `${m.nombre} no abre por URL directa (termina en ${fin.pathname}${fin.search})`)
+  }
+  // Las rutas viejas de la gente redirigen con sus parámetros (29-nov-2026): el padrón, el avance por persona y el
+  // padrón del panel viejo. Se mira la redirección, no la página (el rol puede no tener la casilla).
+  const uuid = '00000000-0000-4000-8000-000000000000'
+  const viejas = [
+    [`/sistema/personas/padron?q=perez&f.enlace=sin_entrar&ficha=persona:${uuid}`, `/sistema/nucleo/organizacion/personas?q=perez&f.enlace=sin_entrar&ficha=persona%3A${uuid}`],
+    ['/sistema/nucleo/formacion/avance/personas?f.estado=en_curso', '/sistema/nucleo/organizacion/personas?f.curso=en_curso'],
+    ['/dashboard/empleados?falta=telefono', '/sistema/nucleo/organizacion/personas?f.con_telefono=no'],
+    ['/sistema/modulo/PER-TAL', '/sistema/nucleo/organizacion/plan/ingreso'],
+  ]
+  for (const [vieja, nueva] of viejas) {
+    const r = await p.request.get(`${BASE}${vieja}`, { maxRedirects: 0 })
+    const destino = r.headers()['location'] ?? ''
+    ok([307, 308].includes(r.status()) && decodeURIComponent(destino) === decodeURIComponent(nueva), `${vieja.split('?')[0]} redirige con sus parámetros (${r.status()} → ${destino})`)
   }
   await p.screenshot({ path: `capturas/plataforma/menu-${ROL}.png` })
 } finally {

@@ -81,7 +81,14 @@ export type AccionLote = {
   principal?: boolean
   aplica?: string
   confirmar?: string
-  ejecutar: (claves: string[]) => Promise<{ ok?: string; error?: string } | void>
+  /**
+   * Pide un valor antes de ejecutar (Personas › «Mover a una plaza…»: la plaza de destino y desde cuándo). La barra
+   * abre un formulario chico con la lista y, si `conFecha`, la fecha; `ejecutar` los recibe en `entrada`.
+   */
+  pide?: { rotulo: string; opciones: { valor: string; etiqueta: string }[]; conFecha?: boolean; boton: string; nota?: string }
+  /** El resultado es una propuesta (va a «Mis cambios»): la barra lo avisa como cualquier edición. */
+  propone?: boolean
+  ejecutar: (claves: string[], entrada?: { valor: string; fecha?: string }) => Promise<{ ok?: string; error?: string } | void>
 }
 export type LoteTabla = {
   nombre: string

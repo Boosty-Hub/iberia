@@ -13,11 +13,11 @@ import {
   type TipoFicha,
   type TonoFicha,
 } from '@/lib/plataforma/ficha-tipos'
-import { fechaCorta, fechaHora, fechaLarga, hoyCaracas, numero } from '@/lib/plataforma/formato'
+import { fechaCorta, fechaHora, fechaLarga, hoyCaracas, numero, plano } from '@/lib/plataforma/formato'
 import { fuenteLegible } from '@/lib/plataforma/fuentes'
 import { leerMoneda } from '@/lib/plataforma/servidor'
-import { seccionesPadron, veePadron } from '@/lib/plataforma/fichas/padron'
-import { NIVEL_CARGO } from '@/lib/types'
+import { accesosSinPadron, seccionesPadron, veePadron } from '@/lib/plataforma/fichas/padron'
+import { NIVEL_CARGO, ROLES_CARGO_PROCESO } from '@/lib/types'
 import { legible as legibleCargo } from '@/lib/certificado'
 
 /**
@@ -275,8 +275,9 @@ export async function cargarFichaOrganizacion(sesion: Sesion, tipo: TipoOrganiza
     case 'cargo':
       return puede(sesion, 'sistema:estructura') ? fichaCargo(supabase, sesion, id) : null
     case 'persona':
-      // La ficha de la persona la abre también quien trabaja el padrón (sus pestañas Padrón · Accesos · Formación).
-      return puede(sesion, 'sistema:estructura') || veePadron(sesion) ? fichaPersona(supabase, sesion, id) : null
+      // La ficha de la persona la abre quien ve la estructura, quien trabaja el padrón (Formación · Accesos · Datos de
+      // Capital Humano) y quien administra cuentas (Accesos: Usuarios ya no lista a la gente de Iberia, 29-nov-2026).
+      return puede(sesion, 'sistema:estructura') || veePadron(sesion) || puede(sesion, 'modulo:usuarios') ? fichaPersona(supabase, sesion, id) : null
     case 'requisicion':
       // La ve quien la pidió, quien tiene el permiso y quien firma en su ruta: lo decide la RLS.
       return fichaRequisicion(supabase, sesion, id)
@@ -794,14 +795,23 @@ async function fichaCargo(supabase: Cliente, sesion: Sesion, id: string): Promis
 // Persona (quien ocupa plazas). Del padrón, solo nombre y ficha: nada de contacto.
 // -----------------------------------------------------------------------------
 
+/**
+ * La ficha de la persona (29-nov-2026, Organización y personas · fase 2): sus pestañas propias en vez de las comunes —
+ * **Resumen · Cargo y plaza · Procesos · Formación · Accesos · Datos de Capital Humano 🔒 · Historial**—. Accesos es lo
+ * que era «Padrón y accesos» (cuenta, Portal planta, enlace, entradas, «No soy yo»); Datos de Capital Humano es la
+ * pestaña Padrón de antes, con la misma puerta (`modulo:empleados` · editar). Cada pestaña existe solo para quien tiene
+ * su casilla: sin ella, no se esconde, no llega.
+ */
 async function fichaPersona(supabase: Cliente, sesion: Sesion, id: string): Promise<Ficha | null> {
   const hoy = hoyCaracas()
   const org = supabase.schema('org')
   const editar = puede(sesion, 'sistema:estructura', 'editar')
   const estructura = puede(sesion, 'sistema:estructura')
+  const padronVisible = veePadron(sesion)
+  const procesosVisibles = estructura || puede(sesion, 'sistema:procesos')
   const padron = seccionesPadron(supabase, sesion, id)
   const [{ data: e }, { data: ocup }, cat, { data: versionesPersona }] = await Promise.all([
-    supabase.from('empleados').select('id, nombre_completo, ficha, cargo, activo, fecha_egreso').eq('id', id).maybeSingle(),
+    supabase.from('empleados').select('id, nombre_completo, ficha, cargo, activo, fecha_egreso, area_id, perfil_id').eq('id', id).maybeSingle(),
     !estructura ? Promise.resolve({ data: [] as { id: string; plaza_ref: string; tipo: string; vigencia: unknown; certeza: string; excede_dotacion: boolean; motivo: string | null }[] }) : org.from('ocupacion').select('id, plaza_ref, tipo, vigencia, certeza, excede_dotacion, motivo').eq('empleado_id', id).order('creado_en', { ascending: false }).range(0, 49),
     catalogo(supabase, ['tipo_ocupacion']),
     supabase.rpc('versiones_empleado', { p_id: id }),
@@ -816,73 +826,130 @@ async function fichaPersona(supabase: Cliente, sesion: Sesion, id: string): Prom
   const versiones = (versionesPersona ?? []).filter((v) => !v.vacia)
   const vigentes = ocupaciones.filter((o) => typeof o.vigencia === 'string' && enRango(o.vigencia, hoy))
   const refs = [...new Set(ocupaciones.map((o) => o.plaza_ref))]
-  const [{ data: desc }, { data: plazasHoy }, { linea, visible }] = await Promise.all([
+  const principal = vigentes.find((o) => o.tipo === 'titular') ?? vigentes[0]
+  const [{ data: desc }, { data: plazasHoy }, { linea, visible }, { data: areaFila }, { data: plazaFila }] = await Promise.all([
     refs.length ? org.rpc('describir_plazas', { p_refs: refs }) : Promise.resolve({ data: [] as { ref: string; cargo: string; unidad: string }[] }),
-    refs.length ? supabase.schema('ui').rpc('plazas', { p_al: hoy }).in('ref', refs) : Promise.resolve({ data: [] as { ref: string; unidad_ref: string; cargo_id: string }[] }),
+    refs.length ? supabase.schema('ui').rpc('plazas', { p_al: hoy }).in('ref', refs) : Promise.resolve({ data: [] as { ref: string; unidad_ref: string; cargo_id: string; dotacion: number; ocupadas: number; vacantes: number; exceso: number }[] }),
     lineaDe(supabase, sesion, 'org', 'ocupacion', ocupaciones.map((o) => o.id)),
+    e.area_id ? supabase.from('areas').select('nombre').eq('id', e.area_id).maybeSingle() : Promise.resolve({ data: null as { nombre: string } | null }),
+    principal ? org.from('plaza').select('reporta_a_ref').eq('ref', principal.plaza_ref).is('escenario_id', null).filter('vigencia', 'cs', vigente(hoy)).maybeSingle() : Promise.resolve({ data: null as { reporta_a_ref: string | null } | null }),
   ])
   const plaza = new Map((desc ?? []).map((p) => [p.ref, p]))
   const hoyPlaza = new Map((plazasHoy ?? []).map((p) => [p.ref, p]))
-  const principal = vigentes.find((o) => o.tipo === 'titular') ?? vigentes[0]
   const pp = principal ? hoyPlaza.get(principal.plaza_ref) : null
-  const dep = pp ? (await org.rpc('dependencias', { p_cargo: pp.cargo_id, p_plaza: principal!.plaza_ref })).data : null
+  const desc0 = principal ? plaza.get(principal.plaza_ref) : null
+  const reporta = plazaFila?.reporta_a_ref ?? null
+  const [dep, { data: cargoFila }, { data: jefeDesc }, { data: jefeOcup }, { data: susProcesos }] = await Promise.all([
+    pp ? org.rpc('dependencias', { p_cargo: pp.cargo_id, p_plaza: principal!.plaza_ref }).then((r) => r.data) : Promise.resolve(null),
+    pp ? org.from('cargo').select('id, nombre, sinonimos').eq('id', pp.cargo_id).maybeSingle() : Promise.resolve({ data: null as { id: string; nombre: string; sinonimos: string[] | null } | null }),
+    reporta ? org.rpc('describir_plazas', { p_refs: [reporta] }) : Promise.resolve({ data: [] as { ref: string; cargo: string; unidad: string }[] }),
+    reporta ? org.from('ocupacion').select('empleado_id, tipo').eq('plaza_ref', reporta).filter('vigencia', 'cs', vigente(hoy)).order('tipo').range(0, 4) : Promise.resolve({ data: [] as { empleado_id: string; tipo: string }[] }),
+    principal && procesosVisibles ? org.rpc('procesos_de_plaza', { p_plaza: principal.plaza_ref }) : Promise.resolve({ data: [] as { proceso_ref: string; proceso_codigo: string | null; proceso: string; rol: string; rol_generico: string | null; via: string; estado: string; confianza: string | null; es_dueno: boolean; cita: string | null; documento_codigo: string | null }[] }),
+  ])
   const d = (dep ?? { procesos: [], rutas: [] }) as { procesos: { ref: string; nombre: string; codigo: string | null }[]; rutas: { ruta: string; paso: string }[] }
+  const jefeId = (jefeOcup ?? []).find((o) => o.tipo === 'titular')?.empleado_id ?? jefeOcup?.[0]?.empleado_id ?? null
+  const { data: jefe } = jefeId ? await supabase.from('empleados').select('nombre_completo').eq('id', jefeId).maybeSingle() : { data: null }
   const desde = (v: unknown) => (typeof v === 'string' ? (v.match(/^[[(]([\d-]*)/)?.[1] ?? null) : null)
   const hasta = (v: unknown) => (typeof v === 'string' ? (v.match(/,([\d-]*)[\])]$/)?.[1] ?? null) : null)
   const CERTEZA: Record<string, string> = { exacta: 'Exacta', por_nombre_de_cargo: 'Por nombre del cargo: conviene confirmarla', manual: 'Registrada a mano' }
+
+  // ¿El cargo que escribe el padrón es otro que el de su plaza (contando los sinónimos del catálogo)?
+  const cargoPadron = e.cargo ? legibleCargo(e.cargo) : null
+  const llano = (t: string | null | undefined) => plano(t).trim()
+  const distinto = Boolean(cargoFila && cargoPadron && ![cargoFila.nombre, ...(cargoFila.sinonimos ?? [])].some((n) => llano(n) === llano(cargoPadron)))
+  const enEstructura = !e.activo ? 'Inactiva' : !principal ? 'Sin plaza' : principal.excede_dotacion ? 'Sobre la dotación' : 'En su plaza'
 
   let plazasDestino: Opcion[] = []
   if (editar && principal) {
     const { data } = await supabase.schema('ui').rpc('plazas', { p_al: hoy }).select('ref, cargo, unidad, vacantes').neq('ref', principal.plaza_ref).order('unidad').range(0, 499)
     plazasDestino = (data ?? []).map((p) => ({ valor: p.ref as string, etiqueta: `${p.cargo ?? 'Plaza'} · ${p.unidad ?? ''}${(p.vacantes as number) > 0 ? ` (${p.vacantes} vacante${p.vacantes === 1 ? '' : 's'})` : ' (llena)'}` }))
   }
-  const desc0 = principal ? plaza.get(principal.plaza_ref) : null
-  return {
-    ...vacia('persona', id, e.nombre_completo),
-    subtitulo: desc0 ? `${desc0.cargo} · ${desc0.unidad}` : 'Sin plaza al día de hoy',
-    codigo: e.ficha ? `Ficha ${e.ficha}` : null,
-    estado: !e.activo
-      ? { etiqueta: e.fecha_egreso ? `Egresó el ${fechaCorta(e.fecha_egreso)}` : 'Inactiva en el padrón', tono: 'neutro' }
-      : e.fecha_egreso
-        ? { etiqueta: `Egresa el ${fechaCorta(e.fecha_egreso)}`, tono: 'ambar' }
-        : principal
-          ? { etiqueta: etiquetaDe(cat.tipo_ocupacion, principal.tipo), tono: 'verde' }
-          : { etiqueta: 'Sin plaza', tono: 'ambar' },
-    hrefModulo: estructura ? `${BASE}/personas?ficha=persona:${id}` : `/sistema/personas/padron?ficha=persona:${id}`,
-    datos: [
-      { etiqueta: 'Nombre', valor: e.nombre_completo },
-      { etiqueta: 'Ficha', valor: e.ficha ?? '—', mono: true },
-      { etiqueta: 'Cargo según el padrón', valor: e.cargo ?? '—' },
+  const sp = await padron
+  const resumenPadron = sp?.resumen ?? null
+
+  // ── Resumen ────────────────────────────────────────────────────────────────
+  const atencion: string[] = []
+  if (distinto && desc0) atencion.push(`El padrón dice «${cargoPadron}»; su plaza, «${desc0.cargo}». Manda la plaza: se concilia con Capital Humano.`)
+  if (e.activo && estructura && !principal) atencion.push('Activa sin plaza: asígnala a una (en «Cargo y plaza», propone) o confirma que salió.')
+  if (!e.ficha) atencion.push('Cargada a mano, sin ficha de Capital Humano: cásala con su ficha antes de matricularla o acuñarle el enlace.')
+  if (principal?.excede_dotacion) atencion.push('Ocupa su plaza por encima de la dotación aprobada: se regulariza subiendo la dotación (cambio o escenario) o moviéndola.')
+  const resumen: SeccionFicha = {
+    clave: 'resumen',
+    etiqueta: 'Resumen',
+    bloques: [
       {
-        etiqueta: 'Plaza',
-        valor: desc0 ? `${desc0.cargo} · ${desc0.unidad}` : '—',
-        ...(editar && principal
-          ? {
-              editar: {
-                accion: 'persona.mover',
-                control: 'opciones' as const,
-                valor: '',
-                opciones: [{ valor: '', etiqueta: 'Elige la plaza de destino…' }, ...plazasDestino],
-                conFecha: true,
-                ayuda: 'Mover termina la ocupación en su plaza y abre otra en la de destino, desde la misma fecha. Si la de destino está llena, no se mueve nada.',
-              },
-            }
-          : {}),
+        tipo: 'datos',
+        filas: [
+          { etiqueta: 'Ficha', valor: e.ficha ? `${e.ficha} · Capital Humano` : 'Cargada a mano (sin ficha)', mono: Boolean(e.ficha) },
+          { etiqueta: 'Cargo (su plaza)', valor: desc0?.cargo ?? (estructura ? 'Sin plaza' : '—') },
+          { etiqueta: 'Cargo en el padrón', valor: `${cargoPadron ?? '—'}${distinto ? ' · distinto al de su plaza' : ''}` },
+          { etiqueta: 'Unidad', valor: desc0?.unidad ?? areaFila?.nombre ?? '—' },
+          { etiqueta: 'Reporta a', valor: jefeDesc?.[0] ? `${jefeDesc[0].cargo}${jefe?.nombre_completo ? ` · ${jefe.nombre_completo}` : ' · vacante'}` : '—' },
+          ...(estructura ? [{ etiqueta: 'En la estructura', valor: enEstructura }] : []),
+          ...(resumenPadron ?? []),
+          {
+            etiqueta: 'Ingreso, cédula, contacto',
+            valor: padronVisible ? '🔒 En la pestaña «Datos de Capital Humano»' : 'Los lleva Capital Humano; aquí solo se muestra el nombre y la ficha.',
+          },
+        ],
       },
-      { etiqueta: 'Ocupación', valor: principal ? etiquetaDe(cat.tipo_ocupacion, principal.tipo) : '—' },
-      { etiqueta: 'Desde', valor: principal ? fechaLarga(desde(principal.vigencia)) : '—' },
-      { etiqueta: 'Certeza', valor: principal ? (CERTEZA[principal.certeza] ?? principal.certeza) : '—' },
-      ...(principal?.excede_dotacion ? [{ etiqueta: 'Sobre la dotación', valor: 'Sí: está registrada por encima de la dotación aprobada' }] : []),
-      { etiqueta: 'Datos personales', valor: veePadron(sesion) ? 'Los lleva Capital Humano: están en la pestaña Padrón, que solo ve quien trabaja el padrón.' : 'Los lleva Capital Humano en el padrón; aquí solo se muestra el nombre y la ficha.' },
+      ...(atencion.length ? [{ tipo: 'texto' as const, titulo: 'Pide atención', tono: 'ambar' as const, texto: atencion.join(' ') }] : []),
     ],
-    secciones: [
-      {
-        clave: 'trayectoria',
-        etiqueta: 'Trayectoria',
-        n: ocupaciones.length,
-        bloques: [
+  }
+
+  // ── Cargo y plaza ──────────────────────────────────────────────────────────
+  const cargoYPlaza: SeccionFicha = {
+    clave: 'cargo',
+    etiqueta: 'Cargo y plaza',
+    bloques: !estructura
+      ? [{ tipo: 'texto', texto: 'Su plaza y su trayectoria las ve quien tiene la estructura (Organización y personas).' }]
+      : [
+          {
+            tipo: 'datos',
+            titulo: principal ? 'Su plaza' : undefined,
+            filas: [
+              {
+                etiqueta: 'Plaza',
+                valor: desc0 ? `${desc0.cargo} · ${desc0.unidad}` : 'No ocupa ninguna plaza',
+                ...(editar && principal
+                  ? {
+                      editar: {
+                        accion: 'persona.mover',
+                        control: 'opciones' as const,
+                        valor: '',
+                        opciones: [{ valor: '', etiqueta: 'Elige la plaza de destino…' }, ...plazasDestino],
+                        conFecha: true,
+                        ayuda: 'Mover a otra plaza propone: va a tu borrador «Mis cambios» y, cuando se aprueba, termina la ocupación en su plaza y abre otra en la de destino desde la misma fecha. Si la de destino está llena, no se mueve nada.',
+                      },
+                    }
+                  : {}),
+              },
+              ...(pp ? [{ etiqueta: 'Dotación de la plaza', valor: `${numero(pp.ocupadas)} ocupada${pp.ocupadas === 1 ? '' : 's'} de ${numero(pp.dotacion)} aprobada${pp.dotacion === 1 ? '' : 's'}${pp.exceso > 0 ? ` · ${numero(pp.exceso)} por encima` : ''}` }] : []),
+              { etiqueta: 'Ocupación', valor: principal ? etiquetaDe(cat.tipo_ocupacion, principal.tipo) : '—' },
+              { etiqueta: 'Desde', valor: principal ? fechaLarga(desde(principal.vigencia)) : '—' },
+              { etiqueta: 'Certeza', valor: principal ? (CERTEZA[principal.certeza] ?? principal.certeza) : '—' },
+              ...(principal?.excede_dotacion ? [{ etiqueta: 'Sobre la dotación', valor: 'Sí: está registrada por encima de la dotación aprobada' }] : []),
+            ],
+          },
+          ...(!principal && e.activo
+            ? [{ tipo: 'texto' as const, tono: 'ambar' as const, texto: 'No ocupa ninguna plaza. Se le asigna desde Personas: márcala y «Mover a una plaza…» (propone), o desde la ficha de la plaza.' }]
+            : []),
+          {
+            tipo: 'lista',
+            titulo: 'Abrir',
+            items: vigentes.flatMap((o) => {
+              const p = hoyPlaza.get(o.plaza_ref)
+              const ds = plaza.get(o.plaza_ref)
+              return [
+                { tipo: 'Plaza', titulo: ds?.cargo ?? 'Plaza', detalle: ds?.unidad ?? null, ficha: `plaza:${o.plaza_ref}` },
+                ...(p ? [{ tipo: 'Cargo y su descripción', titulo: ds?.cargo ?? 'Cargo', ficha: `cargo:${p.cargo_id}` }, { tipo: 'Unidad', titulo: ds?.unidad ?? 'Unidad', ficha: `unidad:${p.unidad_ref}` }] : []),
+              ]
+            }),
+            vacio: 'Sin plaza al día de hoy.',
+          },
           {
             tipo: 'pasos',
+            titulo: 'Trayectoria',
             pasos: ocupaciones.map((o, i) => {
               const p = plaza.get(o.plaza_ref)
               const viva = typeof o.vigencia === 'string' && enRango(o.vigencia, hoy)
@@ -903,85 +970,130 @@ async function fichaPersona(supabase: Cliente, sesion: Sesion, id: string): Prom
                           motivo: 'opcional' as const,
                           conFecha: true,
                           rotuloFecha: 'Deja de ocupar desde',
-                          confirmar: 'La ocupación se cierra con esa fecha; queda en la trayectoria.',
+                          confirmar: 'La ocupación se cierra con esa fecha (propone; entra cuando se aprueba el lote) y queda en la trayectoria.',
                         },
                       ]
                     : [],
               }
             }),
           },
-        ],
-      },
-      {
-        clave: 'dependencias',
-        etiqueta: 'Dependencias',
-        n: d.procesos.length + d.rutas.length,
-        bloques: [
-          { tipo: 'lista', titulo: 'Procesos que dirige su plaza', vacio: 'Su plaza no es dueña de ningún proceso vigente.', items: d.procesos.map((p) => ({ tipo: 'Proceso', titulo: p.nombre, detalle: p.codigo, ficha: `proceso:${p.ref}` })) },
           { tipo: 'lista', titulo: 'Rutas donde firma su cargo', vacio: 'Su cargo no firma en ninguna ruta activa.', items: d.rutas.map((r) => ({ tipo: 'Ruta', titulo: r.paso, detalle: r.ruta })) },
         ],
-      },
-      ...(await padron),
+  }
+
+  // ── Procesos (los de su cargo y su plaza, desde org.cargo_proceso) ─────────
+  const ORDEN_ROL = ['dueno', 'aprueba', 'revisa', 'ejecuta', 'apoya', 'informado']
+  const vinculos = (susProcesos ?? []).filter((v) => v.estado !== 'descartado')
+  const porRol = new Map<string, typeof vinculos>()
+  for (const v of vinculos) {
+    const r = v.es_dueno ? 'dueno' : v.rol
+    porRol.set(r, [...(porRol.get(r) ?? []), v])
+  }
+  const procesos: SeccionFicha = {
+    clave: 'procesos',
+    etiqueta: 'Procesos',
+    n: new Set(vinculos.map((v) => v.proceso_ref)).size || undefined,
+    bloques: !procesosVisibles
+      ? [{ tipo: 'texto', texto: 'Los procesos de su cargo los ve quien tiene la estructura o los procesos.' }]
+      : !principal
+        ? [{ tipo: 'texto', texto: 'Sin plaza, no hereda procesos: los procesos se vinculan al cargo y llegan a cada plaza y a quien la ocupa.' }]
+        : [
+            {
+              tipo: 'texto',
+              texto: `Heredados de su cargo, ${desc0?.cargo ?? 'el de su plaza'} (y los que son de su plaza: el dueño o el jefe del área). La persona no es dueña: la plaza lo es. «Sugerido» es lo que salió de los documentos y falta confirmar.`,
+            },
+            ...(vinculos.length
+              ? ORDEN_ROL.filter((r) => porRol.has(r)).map((r) => ({
+                  tipo: 'lista' as const,
+                  titulo: `${ROLES_CARGO_PROCESO[r as keyof typeof ROLES_CARGO_PROCESO] ?? r} · ${porRol.get(r)!.length}`,
+                  items: porRol.get(r)!.map((v) => ({
+                    tipo: v.proceso_codigo ?? 'Proceso',
+                    titulo: v.proceso,
+                    detalle: [v.estado === 'sugerido' ? `sugerido${v.confianza ? ` (confianza ${v.confianza})` : ''}` : null, v.via === 'rol_generico' && v.rol_generico ? 'por ser el jefe del área' : null, v.documento_codigo ? `según ${v.documento_codigo}` : null]
+                      .filter(Boolean)
+                      .join(' · ') || null,
+                    ficha: `proceso:${v.proceso_ref}`,
+                  })),
+                }))
+              : [{ tipo: 'lista' as const, items: d.procesos.map((p) => ({ tipo: 'Dueño', titulo: p.nombre, detalle: p.codigo, ficha: `proceso:${p.ref}` })), vacio: 'Su cargo todavía no tiene procesos vinculados.' }]),
+          ],
+  }
+
+  // ── Historial ──────────────────────────────────────────────────────────────
+  const historial: SeccionFicha = {
+    clave: 'historial',
+    etiqueta: 'Historial',
+    n: versiones.length || undefined,
+    bloques: [
       ...(versiones.length
         ? [
             {
-              clave: 'versiones',
-              etiqueta: 'Versiones',
-              n: versiones.length,
-              bloques: [
-                {
-                  tipo: 'pasos' as const,
-                  titulo: 'Sus datos en el tiempo',
-                  pasos: versiones.map((v) => {
-                    const viva = !v.hasta
-                    const cambio = v.campos?.length ? v.campos.map((k: string) => CAMPO_PERSONA[k] ?? k).join(', ') : v.numero === 1 ? 'primera versión' : 'sin diferencias'
-                    return {
-                      orden: v.numero,
-                      nombre: `${v.nombre_completo ?? '—'}${v.cargo ? ` · ${legibleCargo(v.cargo)}` : ''}`,
-                      quien: [
-                        `Cambió: ${cambio}`,
-                        v.desde ? `desde el ${fechaCorta(v.desde)}` : 'desde la carga inicial',
-                        v.hasta ? `hasta el ${fechaCorta(v.hasta)}` : null,
-                        ORIGEN[v.origen] ?? v.origen,
-                        v.quien ? `propuso ${v.quien}` : null,
-                        v.aprobo ? `aprobó ${v.aprobo}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · '),
-                      estado: viva ? 'Vigente' : 'Anterior',
-                      tono: (viva ? 'verde' : 'neutro') as TonoFicha,
-                      nota:
-                        [
-                          v.area ? `Área: ${v.area}` : null,
-                          v.nivel ? `Nivel: ${v.nivel}` : null,
-                          v.activo === false ? `Inactiva${v.fecha_egreso ? ` (egreso ${fechaCorta(v.fecha_egreso)})` : ''}` : null,
-                          v.cedula ? `C.I. ${v.cedula}` : null,
-                          v.telefono ? `Tel. ${v.telefono}` : null,
-                          v.motivo_egreso ? `Motivo del egreso: ${v.motivo_egreso}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ') || null,
-                    }
-                  }),
-                },
-                { tipo: 'texto' as const, texto: 'Cada cambio a los datos de la persona deja la versión anterior. Cédula, teléfono, correo y motivo del egreso solo los ve quien trabaja el padrón.' },
-              ],
+              tipo: 'pasos' as const,
+              titulo: 'Sus datos en el tiempo (versiones)',
+              pasos: versiones.map((v) => {
+                const viva = !v.hasta
+                const cambio = v.campos?.length ? v.campos.map((k: string) => CAMPO_PERSONA[k] ?? k).join(', ') : v.numero === 1 ? 'primera versión' : 'sin diferencias'
+                return {
+                  orden: v.numero,
+                  nombre: `${v.nombre_completo ?? '—'}${v.cargo ? ` · ${legibleCargo(v.cargo)}` : ''}`,
+                  quien: [
+                    `Cambió: ${cambio}`,
+                    v.desde ? `desde el ${fechaCorta(v.desde)}` : 'desde la carga inicial',
+                    v.hasta ? `hasta el ${fechaCorta(v.hasta)}` : null,
+                    ORIGEN[v.origen] ?? v.origen,
+                    v.quien ? `propuso ${v.quien}` : null,
+                    v.aprobo ? `aprobó ${v.aprobo}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                  estado: viva ? 'Vigente' : 'Anterior',
+                  tono: (viva ? 'verde' : 'neutro') as TonoFicha,
+                  nota:
+                    [
+                      v.area ? `Área: ${v.area}` : null,
+                      v.nivel ? `Nivel: ${v.nivel}` : null,
+                      v.activo === false ? `Inactiva${v.fecha_egreso ? ` (egreso ${fechaCorta(v.fecha_egreso)})` : ''}` : null,
+                      v.cedula ? `C.I. ${v.cedula}` : null,
+                      v.telefono ? `Tel. ${v.telefono}` : null,
+                      v.motivo_egreso ? `Motivo del egreso: ${v.motivo_egreso}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || null,
+                }
+              }),
+            },
+          ]
+        : [{ tipo: 'texto' as const, texto: 'Todavía no tiene versiones registradas.' }]),
+      ...(visible && linea.length
+        ? [
+            {
+              tipo: 'pasos' as const,
+              titulo: 'Sus plazas en la auditoría',
+              pasos: linea.map((l, i) => ({ orden: linea.length - i, nombre: l.texto, quien: l.quien ?? null, estado: fechaCorta(l.en.slice(0, 10)), tono: 'neutro' as TonoFicha, en: l.en })),
             },
           ]
         : []),
+      { tipo: 'texto' as const, texto: 'Cada cambio a los datos de la persona deja la versión anterior. Cédula, teléfono, correo y motivo del egreso solo los ve quien trabaja el padrón.' },
     ],
-    relaciones: [
-      ...vigentes.flatMap((o) => {
-        const p = hoyPlaza.get(o.plaza_ref)
-        const ds = plaza.get(o.plaza_ref)
-        return [
-          { tipo: 'Plaza', titulo: ds?.cargo ?? 'Plaza', detalle: ds?.unidad ?? null, ficha: `plaza:${o.plaza_ref}` },
-          ...(p ? [{ tipo: 'Unidad', titulo: ds?.unidad ?? 'Unidad', ficha: `unidad:${p.unidad_ref}` }, { tipo: 'Cargo', titulo: ds?.cargo ?? 'Cargo', ficha: `cargo:${p.cargo_id}` }] : []),
-        ]
-      }),
-      ...d.procesos.map((p) => ({ tipo: 'Proceso que dirige', titulo: p.nombre, detalle: p.codigo, ficha: `proceso:${p.ref}` })),
-      ...d.rutas.map((r) => ({ tipo: 'Firma en', titulo: r.paso, detalle: r.ruta })),
-    ],
+  }
+
+  return {
+    ...vacia('persona', id, e.nombre_completo),
+    subtitulo: desc0 ? `${desc0.cargo} · ${desc0.unidad}` : cargoPadron ? `${cargoPadron} (del padrón) · sin plaza` : 'Sin plaza al día de hoy',
+    codigo: e.ficha ? `Ficha ${e.ficha}` : 'sin ficha',
+    estado: !e.activo
+      ? { etiqueta: e.fecha_egreso ? `Egresó el ${fechaCorta(e.fecha_egreso)}` : 'Inactiva en el padrón', tono: 'neutro' }
+      : e.fecha_egreso
+        ? { etiqueta: `Egresa el ${fechaCorta(e.fecha_egreso)}`, tono: 'ambar' }
+        : principal
+          ? principal.excede_dotacion
+            ? { etiqueta: 'Sobre la dotación', tono: 'rojo' }
+            : { etiqueta: etiquetaDe(cat.tipo_ocupacion, principal.tipo), tono: 'verde' }
+          : { etiqueta: 'Sin plaza', tono: 'ambar' },
+    hrefModulo: `${BASE}/personas?ficha=persona:${id}`,
+    pestanasPropias: { lineaEn: 'historial' },
+    secciones: [resumen, cargoYPlaza, procesos, ...(sp ? [sp.formacion, sp.accesos, sp.ch] : await accesosSinPadron(supabase, sesion, e)), historial],
+    relaciones: [],
     linea,
     lineaVisible: visible,
   }

@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { puede, type Sesion } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { DOMINIOS, MODULOS_INTERFAZ, RECURSOS_ALTERNOS, dominioDe, type ClaveDominio, type EstadoModulo, type ModuloPlan } from '@/lib/plataforma/dominios'
+import { DOMINIOS, FUNDIDOS, MODULOS_INTERFAZ, RECURSOS_ALTERNOS, dominioDe, type ClaveDominio, type EstadoModulo, type ModuloPlan } from '@/lib/plataforma/dominios'
 import { esFecha, esUuid, hoyCaracas } from '@/lib/plataforma/formato'
 
 /**
@@ -45,6 +45,8 @@ export function modulosVisibles(sesion: Sesion, modulos: ModuloPlan[]): (ModuloP
       // Rediseño de Procesos (28-nov-2026, Gabriel): «todo debe estar amarrado en los mapas de procesos». Los
       // documentos se abren desde su proceso; el inventario y la conciliación, en Herramientas del SGC.
       if (OCULTOS_DEL_MENU.has(m.codigo)) return false
+      // Talento y Administración de personal son pestañas «Planificado» de Organización y personas (29-nov-2026).
+      if (FUNDIDOS[m.codigo]) return false
       if (m.dominio === 'Mi día' && !m.recurso) return true
       if (m.estado === 'planificado' || !m.ruta) return veElPlan
       if (!m.recurso) return admin

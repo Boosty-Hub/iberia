@@ -1,4 +1,5 @@
 import type { FuenteTabla } from '@/lib/plataforma/tabla-servidor'
+import { TABLA_PERSONAS } from '@/lib/plataforma/tablas-personas'
 
 /**
  * Las fuentes de `TablaDatos` del módulo de Organización (R1). Cada una lee una
@@ -10,54 +11,6 @@ import type { FuenteTabla } from '@/lib/plataforma/tabla-servidor'
 
 const BASE = '/sistema/nucleo/organizacion'
 const opcCount = (o?: { count?: 'exact' }) => (o?.count ? { count: o.count } : undefined)
-
-export const TABLA_PERSONAS: FuenteTabla = {
-  id: 'personas',
-  titulo: 'Personas',
-  modulo: 'NUC-ORG',
-  recurso: 'sistema:estructura',
-  ruta: `${BASE}/personas`,
-  claveFila: 'id',
-  ficha: { tipo: 'persona', columna: 'empleado_id' },
-  busqueda: 'busqueda',
-  orden: { columna: 'nombre', dir: 'asc' },
-  columnas: [
-    { clave: 'nombre', etiqueta: 'Nombre', ancho: 200 },
-    { clave: 'ficha', etiqueta: 'Ficha', tipo: 'codigo', ayuda: 'Número de ficha de Capital Humano' },
-    { clave: 'cargo', etiqueta: 'Cargo', agrupable: true, ancho: 180 },
-    { clave: 'unidad', etiqueta: 'Unidad', agrupable: true, ancho: 180 },
-    { clave: 'direccion', etiqueta: 'Dirección', filtrable: true, agrupable: true },
-    {
-      clave: 'tipo',
-      etiqueta: 'Ocupación',
-      tipo: 'insignia',
-      filtrable: true,
-      agrupable: true,
-      etiquetaDe: 'tipo_nombre',
-      tonos: { titular: 'verde', interino: 'azul', encargado: 'azul', pasante: 'neutro', aprendiz_inces: 'neutro' },
-    },
-    { clave: 'desde', etiqueta: 'Desde', tipo: 'fecha' },
-    {
-      clave: 'certeza',
-      etiqueta: 'Certeza',
-      tipo: 'insignia',
-      filtrable: true,
-      etiquetas: { exacta: 'Exacta', por_nombre_de_cargo: 'Por nombre del cargo', manual: 'Registrada a mano' },
-      tonos: { exacta: 'verde', por_nombre_de_cargo: 'ambar', manual: 'azul' },
-      ayuda: '«Por nombre del cargo»: la carga casó a la persona con la plaza por el texto del cargo; conviene confirmarlo',
-    },
-    {
-      clave: 'excede',
-      etiqueta: 'Sobre la dotación',
-      tipo: 'insignia',
-      filtrable: true,
-      etiquetas: { si: 'Por encima', no: 'Dentro' },
-      tonos: { si: 'ambar', no: 'neutro' },
-      oculta: true,
-    },
-  ],
-  consulta: (supabase, ctx, select, o) => supabase.schema('ui').rpc('personas', { p_al: ctx.al }, opcCount(o)).select(select),
-}
 
 export const TABLA_CARGOS: FuenteTabla = {
   id: 'cargos',

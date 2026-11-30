@@ -89,7 +89,7 @@ try {
     if (m.type() === 'error') fallos.push(`[consola] ${m.text()}`)
   })
   // Sin tilde, a propósito: la búsqueda no las distingue.
-  await p.goto(`${BASE}/sistema/personas/padron?q=pruebaviva`, { waitUntil: 'networkidle' })
+  await p.goto(`${BASE}/sistema/nucleo/organizacion/personas?q=pruebaviva`, { waitUntil: 'networkidle' })
   // Por el número de ficha (columna Ficha) y por el origen (insignia «Muestra repetida»).
   const filaReal = p.locator('tbody tr', { hasText: '99001' })
   const filaMuestra = p.locator('tbody tr', { hasText: 'Muestra repetida' })

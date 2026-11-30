@@ -11,7 +11,7 @@ const FALTA: Record<string, [string, string]> = {
 }
 
 /**
- * El padrón vive ahora en Personas › Padrón y accesos. La dirección vieja
+ * El padrón vive ahora en Organización y personas › Personas. La dirección vieja
  * redirige con sus parámetros: `q` pasa tal cual, `nivel` va a `f.nivel` y
  * «le falta» se traduce a su filtro.
  */
@@ -19,5 +19,5 @@ export default async function EmpleadosViejo({ searchParams }: PageProps<'/dashb
   const { falta, ...resto } = await searchParams
   const filtro = typeof falta === 'string' ? FALTA[falta] : undefined
   if (filtro) resto[filtro[0]] = filtro[1]
-  redirect(rutaNueva('/sistema/personas/padron', resto, { nivel: 'f.nivel' }))
+  redirect(rutaNueva('/sistema/nucleo/organizacion/personas', resto, { nivel: 'f.nivel' }))
 }

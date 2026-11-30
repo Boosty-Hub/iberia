@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { puede, requerirSesion } from '@/lib/auth'
-import { ANATOMIA, ESTADO_MODULO, PESTANAS } from '@/lib/plataforma/dominios'
+import { ANATOMIA, ESTADO_MODULO, FUNDIDOS, PESTANAS, PLANIFICADAS_ORG } from '@/lib/plataforma/dominios'
 import { modulosDelPlan } from '@/lib/plataforma/servidor'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 
@@ -19,6 +19,12 @@ export async function generateMetadata({ params }: PageProps<'/sistema/modulo/[c
  */
 export default async function ModuloPage({ params }: PageProps<'/sistema/modulo/[codigo]'>) {
   const [sesion, { codigo }] = await Promise.all([requerirSesion(), params])
+  // Talento y Administración de personal se fundieron en Organización y personas (29-nov-2026): su página es la
+  // primera de sus pestañas «Planificado» (la hoja de ruta sigue enlazando aquí).
+  if (FUNDIDOS[codigo]) {
+    const primera = PLANIFICADAS_ORG.find((p) => p.modulo === codigo)
+    if (primera) redirect(`/sistema/nucleo/organizacion/plan/${primera.clave}`)
+  }
   const m = (await modulosDelPlan()).find((x) => x.codigo === codigo)
   if (!m) notFound()
   const conPantalla = m.ruta && m.estado !== 'planificado' && (!m.recurso || puede(sesion, m.recurso))

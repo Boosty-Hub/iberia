@@ -51,11 +51,19 @@ export default async function ResumenCanalPage({ searchParams }: PageProps<'/sis
         migas={[{ etiqueta: 'Resumen' }]}
         descripcion="La app de comunicación de toda la planta: el feed, los mensajes, los grupos y la moderación. Las cifras son cuentas; el contenido de los mensajes privados no se lee desde aquí."
         acciones={
-          puede(sesion, 'modulo:canal') ? (
-            <Link href="/canal" className={BOTON_CABECERA}>
-              Abrir la app
-            </Link>
-          ) : null
+          <>
+            {/* Las cifras son cuentas; quiénes entran está en la lista única de personas (29-nov-2026). */}
+            {puede(sesion, 'modulo:empleados', 'editar') && (
+              <Link href="/sistema/nucleo/organizacion/personas?f.enlace=entro" className={BOTON_CABECERA}>
+                Quiénes entran (Personas)
+              </Link>
+            )}
+            {puede(sesion, 'modulo:canal') && (
+              <Link href="/canal" className={BOTON_CABECERA}>
+                Abrir la app
+              </Link>
+            )}
+          </>
         }
       />
 

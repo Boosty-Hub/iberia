@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { puede, type Sesion } from '@/lib/auth'
-import { DOMINIOS, ESTADO_MODULO, MODULOS_INTERFAZ, PESTANAS, dominioDe, type Pestana } from '@/lib/plataforma/dominios'
+import { DOMINIOS, ESTADO_MODULO, MODULOS_INTERFAZ, PESTANAS, dominioDe, pestanasPermitidas, rutasDePestana, type Pestana } from '@/lib/plataforma/dominios'
 import { modulosDelPlan } from '@/lib/plataforma/servidor'
 import { PestanasModulo } from '@/components/sistema/ui/pestanas-modulo'
 import { BotonPreguntarIa } from '@/components/sistema/ia/boton-preguntar'
@@ -42,19 +42,17 @@ export async function CabeceraModulo({
   cuentas?: Record<string, number>
   descripcion?: ReactNode
 }) {
-  const [modulos, ia, tutoriales] = await Promise.all([modulosDelPlan(), estadoIa(), tutorialesDe(pestanas ?? PESTANAS[codigo] ?? [])])
+  const lista = pestanasPermitidas(pestanas ?? PESTANAS[codigo] ?? [], (r, a) => puede(sesion, r, a))
+  const [modulos, ia, tutoriales] = await Promise.all([modulosDelPlan(), estadoIa(), tutorialesDe(lista)])
   // «Preguntar a la IA» abre el asistente (26-nov-2026): sale para quien lo tiene, con la IA encendida, y no en el propio asistente.
   const preguntar = !!ia?.general && puede(sesion, 'sistema:asistente') && codigo !== 'MI-ASI'
   const m = [...MODULOS_INTERFAZ, ...modulos].find((x) => x.codigo === codigo)
   const dominio = m ? (m.dominio === 'Mi día' ? DOMINIOS[0] : DOMINIOS.find((d) => d.clave === dominioDe(m))) : null
-  const lista = (pestanas ?? PESTANAS[codigo] ?? []).filter(
-    (p) => !p.recurso || puede(sesion, p.recurso, p.accion ?? 'ver') || (p.accion === 'crear' && puede(sesion, p.recurso))
-  )
   const estado = m ? ESTADO_MODULO[m.estado] : null
   const esMiDia = codigo.startsWith('MI-')
 
   return (
-    <div className={cn('-mx-3 -mt-4 mb-4 border-b border-[var(--borde)] bg-white px-3 sm:-mx-5 sm:px-5', lista.length > 1 ? 'pt-3' : 'py-3')}>
+    <div className={cn('-mx-3 -mt-4 mb-4 border-b border-[var(--borde)] bg-white px-3 sm:-mx-5 sm:px-5', lista.length > 1 || lista.some((p) => p.sub) ? 'pt-3' : 'py-3')}>
       <nav aria-label="Migas" className="text-[12px] text-marca-400">
         <ol className="flex flex-wrap items-center gap-1">
           {dominio && !esMiDia && (
@@ -115,7 +113,7 @@ export async function CabeceraModulo({
         )}
       </div>
       {descripcion && <p className="-mt-1 mb-2 max-w-3xl text-[12.5px] text-marca-500">{descripcion}</p>}
-      {lista.length > 1 && <PestanasModulo pestanas={lista} cuentas={cuentas} />}
+      {(lista.length > 1 || lista.some((p) => p.sub)) && <PestanasModulo pestanas={lista} cuentas={cuentas} />}
     </div>
   )
 }
@@ -131,7 +129,7 @@ async function tutorialesDe(pestanas: Pestana[]): Promise<TutorialMenu[]> {
     .schema('ui')
     .from('tutorial')
     .select('ruta, titulo, descripcion, duracion_seg')
-    .in('ruta', pestanas.map((p) => p.href))
+    .in('ruta', pestanas.flatMap(rutasDePestana))
   return error ? [] : (data ?? [])
 }
 

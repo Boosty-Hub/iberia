@@ -43,7 +43,10 @@ export function FichaObjeto({
     if (variante === 'panel') titulo.current?.focus()
   }, [ficha.id, variante])
 
-  const pestanas: { clave: ClavePestana; etiqueta: string; n?: number }[] = [
+  const propias = ficha.pestanasPropias
+  const pestanas: { clave: ClavePestana; etiqueta: string; n?: number }[] = propias
+    ? (ficha.secciones ?? []).map((s) => ({ clave: `s:${s.clave}` as ClavePestana, etiqueta: s.candado ? `${s.etiqueta} 🔒` : s.etiqueta, n: s.n }))
+    : [
     { clave: 'datos', etiqueta: 'Datos' },
     ...(ficha.secciones ?? []).map((s) => ({ clave: `s:${s.clave}` as ClavePestana, etiqueta: s.candado ? `${s.etiqueta} 🔒` : s.etiqueta, n: s.n })),
     { clave: 'relaciones', etiqueta: 'Relaciones', n: ficha.relaciones.length },
@@ -51,13 +54,13 @@ export function FichaObjeto({
     { clave: 'documentos', etiqueta: 'Documentos', n: ficha.documentos.length },
     { clave: 'aprobaciones', etiqueta: 'Aprobaciones', n: ficha.aprobaciones.length },
     ...(ficha.perimetro ? [] : [{ clave: 'ia' as const, etiqueta: 'IA' }]),
-  ]
+      ]
 
   const abrirOtra = (valor: string) => (variante === 'panel' ? fijar({ ficha: valor }) : undefined)
   const hrefOtra = (valor: string) => `/sistema/ficha/${valor.replace(':', '/')}`
   const valorFicha = `${ficha.tipo}:${ficha.id}`
-  // Si la ficha nueva no tiene la pestaña que estaba abierta, se vuelve a «Datos».
-  const pestana: ClavePestana = pestanas.some((p) => p.clave === elegida) ? elegida : 'datos'
+  // Si la ficha nueva no tiene la pestaña que estaba abierta, se vuelve a la primera («Datos», o la primera propia).
+  const pestana: ClavePestana = pestanas.some((p) => p.clave === elegida) ? elegida : (pestanas[0]?.clave ?? 'datos')
   const seccion = pestana.startsWith('s:') ? ficha.secciones?.find((s) => `s:${s.clave}` === pestana) : null
 
   return (
@@ -134,6 +137,12 @@ export function FichaObjeto({
 
             {seccion && (
               <BloquesFicha bloques={seccion.bloques} fichaValor={valorFicha} alCambiar={alCambiar} abrirFicha={variante === 'panel' ? abrirOtra : undefined} hrefFicha={hrefOtra} />
+            )}
+            {seccion && propias?.lineaEn === seccion.clave && (
+              <div className="mt-4 border-t border-[var(--borde)] pt-3">
+                <p className="mb-2 text-[11px] font-semibold tracking-[0.08em] text-marca-400 uppercase">Comentarios y actividad</p>
+                <LineaTiempoCliente tipo={ficha.tipo} id={ficha.id} />
+              </div>
             )}
 
             {pestana === 'relaciones' &&

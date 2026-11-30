@@ -162,6 +162,13 @@ export type Ficha = {
   }[]
   /** En los perímetros la IA no existe, ni siquiera apagada (§7): no se pinta su pestaña. */
   perimetro: boolean
+  /**
+   * Pestañas propias en vez de las comunes (29-nov-2026, la ficha de la persona: Resumen · Cargo y plaza · Procesos ·
+   * Formación · Accesos · Datos de Capital Humano 🔒 · Historial): solo salen `secciones`, la primera abierta, sin
+   * Datos, Relaciones, Documentos, Aprobaciones ni IA. `lineaEn`: la sección donde va, al final, la línea de tiempo
+   * con los comentarios.
+   */
+  pestanasPropias?: { lineaEn?: string }
 }
 
 /** `tipo:id` → partes, o null si no es una ficha válida. */

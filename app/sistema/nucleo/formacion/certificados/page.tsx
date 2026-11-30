@@ -28,8 +28,8 @@ export default async function FormacionCertificadosPage({ searchParams }: PagePr
     <>
       <CabeceraModulo
         sesion={sesion}
-        codigo="NUC-FOR"
-        migas={[{ etiqueta: 'Certificados' }]}
+        codigo="NUC-ORG"
+        migas={[{ etiqueta: 'Formación', href: '/sistema/nucleo/formacion' }, { etiqueta: 'Certificados' }]}
         acciones={
           <>
             <Link href="/sistema/nucleo/formacion/certificados/imprimir?entregado=no" className={BOTON_CABECERA}>

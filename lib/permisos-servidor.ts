@@ -46,7 +46,12 @@ function conMenu(inventario: Recurso[], plan: { codigo: string; nombre: string; 
     const lugar = `${nombreDominio(m)} › ${m.nombre}`
     const pestanas = PESTANAS[m.codigo] ?? []
     if (!pestanas.length) anotar(m.recurso, lugar)
-    for (const p of pestanas) anotar(p.recurso ?? m.recurso, lugar, p.etiqueta)
+    for (const p of pestanas) {
+      if (p.plan) continue
+      anotar(p.recurso ?? m.recurso, lugar, p.etiqueta)
+      for (const a of p.alternos ?? []) anotar(a.recurso, lugar, p.etiqueta)
+      for (const s of p.sub ?? []) anotar(s.recurso ?? m.recurso, lugar, `${p.etiqueta} › ${s.etiqueta}`)
+    }
     for (const r of RECURSOS_ALTERNOS[m.codigo] ?? []) if (!r.endsWith(':*')) anotar(r, lugar)
   }
   const texto = (porModulo: Map<string, string[]>) => [...porModulo].map(([lugar, ps]) => (ps.length ? `${lugar} (${ps.join(', ')})` : lugar))

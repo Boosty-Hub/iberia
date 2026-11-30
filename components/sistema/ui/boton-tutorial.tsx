@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useContextoUrl } from '@/components/sistema/shell/contexto-url'
-import { pestanaDeRuta, type Pestana } from '@/lib/plataforma/dominios'
+import { rutaActiva, type Pestana } from '@/lib/plataforma/dominios'
 
 export type TutorialMenu = { ruta: string; titulo: string; descripcion: string | null; duracion_seg: number | null }
 
@@ -13,8 +13,8 @@ export type TutorialMenu = { ruta: string; titulo: string; descripcion: string |
 export function BotonTutorial({ tutoriales, pestanas }: { tutoriales: TutorialMenu[]; pestanas: Pestana[] }) {
   const { ruta } = useContextoUrl()
   const [abierto, setAbierto] = useState(false)
-  const activa = pestanaDeRuta(ruta, pestanas)
-  const clave = activa?.href ?? ruta
+  // La vista activa (una pestaña con vistas, como Plazas y dotación, tiene un video por vista).
+  const clave = rutaActiva(ruta, pestanas) ?? ruta
   const t = tutoriales.find((x) => x.ruta === clave)
   if (!t) return null
   return (
