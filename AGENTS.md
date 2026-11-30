@@ -1267,6 +1267,42 @@ base deja a mano en `cambios.fecha` (`org.fecha_del_cambio()`).
   privacidad) y deja todo como estaba. ⚠️ Escoge cargos reales: si un cargo se queda sin plazas en la prueba, una baja suya
   pasa (pasó en la primera corrida y hubo que reparar pruebas a mano).
 
+## El flujo del proceso (desde el 29 de noviembre de 2026)
+
+Encargo del dueño: cada proceso con su flujograma de actividades por carriles (un carril por cargo ejecutor), decisiones, el
+documento que se usa o se genera en cada actividad y los saltos a otros procesos. Migración `20261129150000_flujo_proceso.sql`.
+Modelo e investigación en `plataforma/_trabajo/flujos/` (fuera de git: `modelo.md`, `cobertura.csv`, `visio.md`, el prototipo).
+
+- **El dato**: `sgc.flujo` (uno por proceso y recorrido, colgado del `ref` del proceso) y `sgc.flujo_version` con el grafo en
+  `contenido` (carriles con `cargo_id`/`rol_generico`/`externo`, el texto `escrito` del original y su `enlace`; nodos con tipo,
+  carril, documentos, `otro_proceso`, fuente y `por_confirmar`; aristas con etiqueta y conector). Los tipos y la maqueta están en
+  `lib/plataforma/flujos.ts` (puro: lo usan el servidor, el cliente y el cargador).
+- **Ciclo**: `propuesta` (la carga o la IA, sin autor) → `borrador` (de una persona) → `en_revision` → `vigente` → `reemplazada`;
+  o `descartada`. Una vigente, una abierta y una propuesta por flujo (índices parciales). **Nada se pisa**: guardar abre una versión
+  nueva (`sgc.guardar_flujo`, al borrador propio), enviar una propuesta la copia a nombre de quien envía (`sgc.enviar_flujo`), y
+  publicar deja la anterior y la propuesta «reemplazadas» en Versiones.
+- **Aprobación**: tipo `flujo_version` con la MISMA ruta de las versiones de proceso y los lotes de cambios (un paso, «Aprobar
+  cambios»); el autor no se aprueba (`privado.autor_de_solicitud`). Devuelto vuelve a borrador; rechazado, descartada. Al publicar,
+  `sgc.publicar_flujo_version` reescribe `sgc.flujo_actividad` / `sgc.flujo_documento` (solo la vigente) y deja «Flujo vN vigente» en
+  la línea de tiempo del proceso (`privado.objeto_de_solicitud` lleva los avisos al proceso).
+- **Escritura y lectura**: sin políticas de escritura (ni la tabla ni la publicación desde la sesión). Lectura con `sistema:procesos`;
+  un borrador, solo su autor y quien aprueba cambios. `sgc.validar_flujo(contenido, estricto)` revisa ids, flechas, carriles,
+  cargos activos y documentos; al enviar exige además ejecutor en cada actividad, un fin y toda decisión con dos salidas
+  etiquetadas. El selector del ejecutor lee `sgc.cargos_para_flujo()` (solo nombres del catálogo, con `sistema:procesos`).
+- **La pantalla**: pestaña **Flujo** de la página del proceso (`?p=flujo&r=<recorrido>&fv=<versión>`; `ed=1` mantiene el modo
+  edición tras el primer guardado). `components/sistema/procesos/flujo.tsx` lee con la sesión (un documento que no se ve sale
+  «restringido»: código sí, título no) y `flujo-cliente.tsx` pinta el diagrama de `flujo-svg.ts` (calcado del prototipo), la lista
+  (teléfono o botón «Lista»), el detalle y el editor (texto, ejecutor, enlazar el carril entero, documentos del proceso, salidas de
+  la decisión, subir/bajar, agregar después, quitar). La bandeja lleva a `/sistema/nucleo/procesos/flujo/[version]`.
+- **La carga**: `node --env-file=.env.local scripts/plataforma/procesos/cargar-flujos.mjs [--revisar] [--enlaces] [--destino produccion
+  --confirmo]` lee `plataforma/_trabajo/flujos/flujos-armados.json` (lo arma `armar_flujos.py`, sin ids) y resuelve contra el destino:
+  proceso por código (también el calculado del subproceso), documentos por código/alias/código anterior o por nombre, el original
+  por huella, y cada carril contra el catálogo aprobado (`claveNombre` de la Fase 0). Lo que no empata queda «por confirmar» con su
+  texto original. Idempotente por huella; no toca un flujo con trabajo de una persona. Corrige los dos Visio mal enlazados
+  (→ 3.1.2.1 y 2.9.12) solo si el destino existe.
+- Pruebas: `scripts/plataforma/procesos/probar-flujos.mjs` (25, sesiones reales, flujo de prueba propio que se borra al final) y
+  `mirar-flujos.mjs` (escritorio y teléfono: detalle con teclado, Esc, edición que genera un borrador y lo descarta).
+
 ## Los tutoriales (desde el 24 de noviembre de 2026)
 
 «Ver tutorial» en la cabecera del módulo abre un popup con el video de la pestaña activa (Gabriel: todas las de

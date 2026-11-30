@@ -12,6 +12,7 @@ import { FichaObjeto } from '@/components/sistema/ui/ficha-objeto'
 import { Chip, EscaleraDocumentos } from '@/components/sistema/procesos/vivos'
 import { AccionesEstructura, BandaCaracterizacion, BotonConfirmarTodos, DesplegarTodo, EditorCampo } from '@/components/sistema/procesos/vivos-cliente'
 import { diferencias } from '@/lib/plataforma/comparar-texto'
+import { BloqueFlujo, VersionesFlujo } from '@/components/sistema/procesos/flujo'
 
 export const metadata: Metadata = { title: 'Proceso · Procesos' }
 
@@ -23,6 +24,7 @@ const ESTADO_INFORME: Record<string, string> = { propuesto: 'Propuesto por el in
 
 const PESTANAS_PROCESO = [
   { clave: 'caracterizacion', etiqueta: 'Caracterización' },
+  { clave: 'flujo', etiqueta: 'Flujo' },
   { clave: 'documentos', etiqueta: 'Documentos' },
   { clave: 'indicadores', etiqueta: 'Indicadores' },
   { clave: 'versiones', etiqueta: 'Versiones' },
@@ -38,9 +40,10 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
   const [sesion, { ref }, sp] = await Promise.all([requerirPermiso('sistema:procesos'), params, searchParams])
   if (sp.vista === 'ficha') return <FichaCompleta sesion={sesion} ref_={ref} />
   const supabase = await createClient()
-  const [mapa, { data: versiones }] = await Promise.all([
+  const [mapa, { data: versiones }, { data: flujos }] = await Promise.all([
     leerMapa(supabase),
     supabase.schema('sgc').from('proceso').select('id, version, estado, ficha, creado_en, vigencia, nota').eq('ref', ref).is('escenario_id', null).order('version', { ascending: false }),
+    supabase.schema('sgc').from('flujo').select('id').eq('proceso_ref', ref).eq('activo', true),
   ])
   const p = mapa.porRef.get(ref)
   if (!p) notFound()
@@ -86,7 +89,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
           </>
         }
       />
-      <section className="overflow-hidden rounded-2xl border border-[var(--borde)] bg-white shadow-[var(--sombra-tarjeta)]" data-proceso-pagina={p.codigo}>
+      <section className="overflow-clip rounded-2xl border border-[var(--borde)] bg-white shadow-[var(--sombra-tarjeta)]" data-proceso-pagina={p.codigo}>
         <div className="grid gap-2 px-5 pb-3 pt-5">
           <span className="font-mono text-[11px] uppercase tracking-wider text-marca-500">
             {p.nivel === 0 ? 'Macroproceso' : p.nivel === 2 ? 'Subproceso' : 'Proceso'} {p.codigo}{p.codigoSgc ? ` · código SGC ${p.codigoSgc}` : ''}{p.dueno ? ` · dueño: ${p.dueno}` : ''}
@@ -103,7 +106,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
         </div>
         <nav className="flex gap-1 overflow-x-auto border-b border-[var(--borde)] px-3" aria-label="Secciones del proceso">
           {PESTANAS_PROCESO.map((x) => {
-            const n = x.clave === 'documentos' ? docs.length : x.clave === 'indicadores' ? (ficha.indicadores?.length ?? 0) : 0
+            const n = x.clave === 'documentos' ? docs.length : x.clave === 'indicadores' ? (ficha.indicadores?.length ?? 0) : x.clave === 'flujo' ? (flujos?.length ?? 0) : 0
             return (
               <Link key={x.clave} href={`/sistema/nucleo/procesos/${ref}?p=${x.clave}`} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[13.5px] ${pest === x.clave ? 'border-acento-500 font-semibold' : 'border-transparent text-marca-500 hover:text-marca-800'}`}>
                 {x.etiqueta}{n ? <span className="ml-1 rounded-full bg-marca-100 px-1.5 text-[11px]">{n}</span> : null}
@@ -135,6 +138,20 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
             </div>
           </div>
         )}
+        {pest === 'flujo' && (
+          <div className="grid gap-3 p-3 sm:p-5" data-pestana-flujo>
+            <BloqueFlujo
+              refProceso={ref}
+              mapa={mapa}
+              editar={editar}
+              yo={sesion.userId}
+              recorrido={typeof sp.r === 'string' ? sp.r : undefined}
+              version={typeof sp.fv === 'string' ? sp.fv : undefined}
+              editando={sp.ed === '1'}
+              docsProceso={activos(p.docs)}
+            />
+          </div>
+        )}
         {pest === 'documentos' && (
           <div className="grid gap-3 p-5">
             {sugeridos > 0 && (
@@ -147,7 +164,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
           </div>
         )}
         {pest === 'indicadores' && <Indicadores ficha={ficha} refProceso={ref} editable={editar && propuesta?.estado !== 'en_revision'} />}
-        {pest === 'aprobaciones' && <AprobacionesProceso ids={(versiones ?? []).map((v) => v.id)} />}
+        {pest === 'aprobaciones' && <AprobacionesProceso ids={(versiones ?? []).map((v) => v.id)} flujos={(flujos ?? []).map((f) => f.id)} />}
         {pest === 'versiones' && (
           <div className="grid gap-2 p-5">
             {(versiones ?? []).map((v) => (
@@ -158,6 +175,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
             ))}
             <p className="text-[12.5px] text-marca-500">Cada edición va a una versión nueva (borrador) y la vigente no se toca; al aprobarse, la anterior queda reemplazada y se conserva aquí.</p>
             {propuesta && <CambiosCaracterizacion antes={(vigente?.ficha ?? {}) as Ficha} despues={(propuesta.ficha ?? {}) as Ficha} vAntes={vigente?.version ?? null} vDespues={propuesta.version} />}
+            <VersionesFlujo refProceso={ref} />
           </div>
         )}
       </section>
@@ -311,10 +329,13 @@ function CambiosCaracterizacion({ antes, despues, vAntes, vDespues }: { antes: F
 type PasoFlujo = { orden: number; nombre: string; decision: string; comentario: string | null; decidido_en: string | null }
 
 /** Las aprobaciones de las versiones de la caracterización. */
-async function AprobacionesProceso({ ids }: { ids: string[] }) {
+async function AprobacionesProceso({ ids, flujos }: { ids: string[]; flujos: string[] }) {
   const supabase = await createClient()
-  const { data } = ids.length
-    ? await supabase.schema('flujo').from('solicitud').select('id, titulo, estado, creado_en, paso(orden, nombre, decision, comentario, decidido_en)').eq('tipo_objeto', 'proceso').in('objeto_id', ids).order('creado_en', { ascending: false })
+  // Las versiones del flujo del proceso pasan por la misma ruta: sus solicitudes salen aquí también.
+  const { data: vf } = flujos.length ? await supabase.schema('sgc').from('flujo_version').select('id').in('flujo_id', flujos) : { data: [] }
+  const objetos = [...ids, ...(vf ?? []).map((v) => v.id)]
+  const { data } = objetos.length
+    ? await supabase.schema('flujo').from('solicitud').select('id, titulo, estado, creado_en, paso(orden, nombre, decision, comentario, decidido_en)').in('tipo_objeto', ['proceso', 'flujo_version']).in('objeto_id', objetos).order('creado_en', { ascending: false })
     : { data: [] }
   if (!data?.length) return <p className="p-5 text-sm text-marca-500">Sin aprobaciones todavía. Cada versión de la caracterización que se envía queda registrada aquí con sus firmas.</p>
   const ESTADO: Record<string, string> = { en_curso: 'En curso', aprobada: 'Aprobada', rechazada: 'Rechazada', devuelta: 'Devuelta', cancelada: 'Cancelada' }

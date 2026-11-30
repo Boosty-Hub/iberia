@@ -104,6 +104,26 @@ como documento vivo. Cargado en pruebas: catálogo aprobado (110 ajustes, 1 carg
 | Regrabar los tutoriales de Organización que cambian (Historial, ficha de cargo y de plaza, Personas) y del Padrón | Equipo Boosty | Pendiente |
 | El módulo unificado de Organización y personas (estas pantallas viven hoy en Organización y en el Padrón) | Equipo Boosty | Siguiente fase |
 
+### El flujo del proceso (29-nov-2026, rama `procesos/flujos` sobre la Fase 0, solo PRUEBAS)
+
+✅ Migración `20261129150000_flujo_proceso.sql` en pruebas: `sgc.flujo` / `flujo_version` (propuesta → borrador → en revisión →
+vigente → reemplazada) con la misma ruta de «Aprobar cambios», pestaña **Flujo** en la página del proceso (diagrama de carriles,
+lista en el teléfono, detalle, «Ver el original» y edición) y `cargar-flujos.mjs`. Cargados en pruebas, como **propuesta**: 55
+procesos, 304 recorridos, 5.295 nodos; 1.170 carriles → 609 del catálogo, 204 por confirmar (38 sugeridos, 166 sin cargo), 171
+genéricos, 32 externos, 154 equipos. `probar-flujos.mjs` 25/25; `mirar-flujos.mjs` sin fallos. Cómo funciona, en `AGENTS.md`.
+
+| Qué | De quién | Estado |
+|---|---|---|
+| **OK para producción**, después de la Fase 0 (el cargador resuelve contra el catálogo aprobado): la migración `20261129150000` → `cargar-flujos.mjs --destino produccion --confirmo` → regenerar `lib/database.types.ts` | Gabriel; Equipo Boosty | Pendiente |
+| Validar las propuestas con cada dueño: hoy ninguna es vigente. 160 nodos traen «por confirmar» (ramas de decisiones leídas del texto, observaciones con «?» del original) | Dueños de proceso vía Gabriel | Pendiente |
+| Los 204 carriles por confirmar: máquinas y cargos que no están en el catálogo (Pre-almacenista, Inspector de Protección de Planta, Analista de Tesorería, Cajera, Vigilante, Jefe de Distribución…). Lo que Capital Humano apruebe como sinónimo o nombre anterior entra al volver a correr el cargador (solo toca flujos sin trabajo de una persona) | Iberia (Capital Humano) vía Gabriel | Pendiente · `plataforma/_trabajo/flujos/informe-carga-pruebas.json` |
+| Fuentes raras que conviene revisar antes de validar: 3.7.1 sale de II-24-22-001-R (etapas de producción, 69 carriles: no parece Seguridad Industrial); 1.1.3 no se cargó (su tabla es una plantilla vacía); 1.3.3 sale de pasos (su único Visio es del ISODocument de 2012) | Equipo Boosty; Gabriel | Pendiente |
+| Conciliar las fuentes dobles: 2.9.12 quedó con el Visio de apertura y tiene además 16 pasos en II-42-20-001; 3.1.4 tiene sus 34 pasos y su Visio pasó a 3.1.2.1 (la nota de cada propuesta lo dice) | Dueños vía Gabriel | Pendiente |
+| «Ver el original»: 8 de los 20 Visio empatan por huella con su archivo; los demás abren la página del documento (pestaña de origen). 945 documentos citados sin código o fuera del SGC y 50 saltos a otro proceso sin enlazar | Equipo Boosty | Pendiente |
+| Lo que el modelo propone y falta: `org.cargo_proceso` «ejecuta» sugerido desde las actividades vigentes; «qué actividades ejecuta» en la ficha del cargo y «dónde se usa» en la del documento (las proyecciones `sgc.flujo_actividad` / `flujo_documento` ya existen); el resumen en «Actividades (secuencia)» de la caracterización; comparar versiones del flujo (diff) para quien aprueba; insertar una decisión y arrastrar en el diagrama | Equipo Boosty | Siguiente fase |
+| Los 62 procesos sin fuente y los 67 con fuente parcial (PHVA, imagen, documento «también aplica»): entrevista con el dueño o dibujarlos en la plataforma («Dibujar el flujo») | Equipo Boosty; dueños | Siguiente fase |
+| Tutorial de la pestaña Flujo (se graba cuando se apruebe el diseño en producción) | Equipo Boosty | Pendiente |
+
 ---
 
 ## 🔴 Lo que bloquea desde el 23 de octubre

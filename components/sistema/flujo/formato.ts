@@ -102,6 +102,8 @@ export const TIPO_OBJETO: Record<string, string> = {
   escenario_estructura: 'Escenario de estructura',
   escenario_procesos: 'Escenario de procesos',
   cambios: 'Cambios a la estructura',
+  documento_version: 'Versión de un documento',
+  flujo_version: 'Flujo de un proceso',
 }
 
 /** A dónde lleva cada objeto de una solicitud. `ref` es la identidad estable del proceso. */
@@ -119,6 +121,8 @@ export function enlaceObjeto(tipo: string, objetoId: string, refProceso?: string
       return `/sistema/cambios/${objetoId}`
     case 'nivel_ia':
       return '/sistema/administracion/ia'
+    case 'flujo_version':
+      return `/sistema/nucleo/procesos/flujo/${objetoId}`
     default:
       return null
   }

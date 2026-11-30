@@ -8098,6 +8098,195 @@ export type Database = {
           },
         ]
       }
+      flujo: {
+        Row: {
+          activo: boolean
+          clave: string
+          creado_en: string
+          id: string
+          nombre: string
+          orden: number
+          proceso_ref: string
+        }
+        Insert: {
+          activo?: boolean
+          clave?: string
+          creado_en?: string
+          id?: string
+          nombre: string
+          orden?: number
+          proceso_ref: string
+        }
+        Update: {
+          activo?: boolean
+          clave?: string
+          creado_en?: string
+          id?: string
+          nombre?: string
+          orden?: number
+          proceso_ref?: string
+        }
+        Relationships: []
+      }
+      flujo_actividad: {
+        Row: {
+          cargo_id: string | null
+          escrito: string | null
+          flujo_id: string
+          flujo_version_id: string
+          nodo_id: string
+          orden: number | null
+          proceso_ref: string
+          rol_generico: string | null
+          texto: string
+          tipo: string
+        }
+        Insert: {
+          cargo_id?: string | null
+          escrito?: string | null
+          flujo_id: string
+          flujo_version_id: string
+          nodo_id: string
+          orden?: number | null
+          proceso_ref: string
+          rol_generico?: string | null
+          texto: string
+          tipo: string
+        }
+        Update: {
+          cargo_id?: string | null
+          escrito?: string | null
+          flujo_id?: string
+          flujo_version_id?: string
+          nodo_id?: string
+          orden?: number | null
+          proceso_ref?: string
+          rol_generico?: string | null
+          texto?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flujo_actividad_flujo_id_fkey"
+            columns: ["flujo_id"]
+            isOneToOne: false
+            referencedRelation: "flujo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flujo_actividad_flujo_version_id_fkey"
+            columns: ["flujo_version_id"]
+            isOneToOne: false
+            referencedRelation: "flujo_version"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flujo_documento: {
+        Row: {
+          documento_id: string
+          flujo_version_id: string
+          nodo_id: string
+          rol: string
+        }
+        Insert: {
+          documento_id: string
+          flujo_version_id: string
+          nodo_id: string
+          rol: string
+        }
+        Update: {
+          documento_id?: string
+          flujo_version_id?: string
+          nodo_id?: string
+          rol?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flujo_documento_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flujo_documento_flujo_version_id_fkey"
+            columns: ["flujo_version_id"]
+            isOneToOne: false
+            referencedRelation: "flujo_version"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flujo_version: {
+        Row: {
+          base_id: string | null
+          contenido: Json
+          creado_en: string
+          creado_por: string | null
+          estado: string
+          flujo_id: string
+          fuentes: Json
+          huella: string | null
+          id: string
+          motivo: string | null
+          nota: string | null
+          numero: number
+          origen: string
+          reemplazada_en: string | null
+          vigente_desde: string | null
+        }
+        Insert: {
+          base_id?: string | null
+          contenido: Json
+          creado_en?: string
+          creado_por?: string | null
+          estado: string
+          flujo_id: string
+          fuentes?: Json
+          huella?: string | null
+          id?: string
+          motivo?: string | null
+          nota?: string | null
+          numero: number
+          origen: string
+          reemplazada_en?: string | null
+          vigente_desde?: string | null
+        }
+        Update: {
+          base_id?: string | null
+          contenido?: Json
+          creado_en?: string
+          creado_por?: string | null
+          estado?: string
+          flujo_id?: string
+          fuentes?: Json
+          huella?: string | null
+          id?: string
+          motivo?: string | null
+          nota?: string | null
+          numero?: number
+          origen?: string
+          reemplazada_en?: string | null
+          vigente_desde?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flujo_version_base_id_fkey"
+            columns: ["base_id"]
+            isOneToOne: false
+            referencedRelation: "flujo_version"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flujo_version_flujo_id_fkey"
+            columns: ["flujo_id"]
+            isOneToOne: false
+            referencedRelation: "flujo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       proceso: {
         Row: {
           area_texto: string | null
@@ -8277,6 +8466,15 @@ export type Database = {
           version: string
         }[]
       }
+      cargos_para_flujo: {
+        Args: never
+        Returns: {
+          familia: string
+          id: string
+          nombre: string
+          sinonimos: string[]
+        }[]
+      }
       comparar_escenario_procesos: {
         Args: { p_escenario: string }
         Returns: {
@@ -8314,6 +8512,10 @@ export type Database = {
         Args: { p_version: string }
         Returns: undefined
       }
+      descartar_borrador_flujo: {
+        Args: { p_version: string }
+        Returns: undefined
+      }
       descartar_enlace: { Args: { p_id: string }; Returns: undefined }
       editar_cruce: {
         Args: { p_campo: string; p_id: string; p_valor: string }
@@ -8336,8 +8538,23 @@ export type Database = {
         Args: { p_esc: string; p_vigente_desde: string }
         Returns: string
       }
+      enviar_flujo: {
+        Args: { p_motivo?: string; p_version: string }
+        Returns: string
+      }
       enviar_proceso: { Args: { p_id: string }; Returns: string }
       ficha_llena: { Args: { p_ficha: Json }; Returns: boolean }
+      guardar_flujo: {
+        Args: {
+          p_base?: string
+          p_contenido: Json
+          p_flujo: string
+          p_motivo?: string
+          p_nombre?: string
+          p_proceso?: string
+        }
+        Returns: string
+      }
       guardar_seccion_documento: {
         Args: {
           p_bloques: Json
@@ -8389,7 +8606,12 @@ export type Database = {
         Args: { p_esc: string }
         Returns: undefined
       }
+      publicar_flujo_version: { Args: { p_id: string }; Returns: undefined }
       publicar_proceso: { Args: { p_id: string }; Returns: undefined }
+      validar_flujo: {
+        Args: { p_contenido: Json; p_estricto?: boolean }
+        Returns: string[]
+      }
       xx: { Args: { p: string }; Returns: string }
     }
     Enums: {
