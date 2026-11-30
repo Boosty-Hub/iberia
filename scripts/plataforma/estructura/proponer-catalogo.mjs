@@ -15,15 +15,21 @@
  * Y además: el cargo nuevo que el levantamiento pide crear (Coordinador de Comunicaciones) y los 30 cargos que ya no
  * existen pero tienen descripciones (`crear_cargo_historico`, activo = false), para colgarles su historia.
  *
+ * Las decisiones del dueño sobre los sinónimos dudosos (sinonimos-dudosos.csv, columnas `decision`, `fecha`,
+ * `cargo_clave` y `confirmar`; la primera, del 30-nov-2026) van a la `nota` del cargo con la frase que leen los cargadores
+ * (`fraseConfirmados` de comun.mjs): `confirmado` = mismo puesto (si el nombre es de un cargo histórico, además ese
+ * histórico queda «reemplazado por» este y su nombre pasa a nombres anteriores); `por_area` = no es sinónimo global
+ * (`NOMBRES_POR_AREA`: se quita de los sinónimos del cargo si estaba y la nota lo dice).
+ *
  * Lo que no es del catálogo (fusionar, crear plazas, corregir dependencias o dotación, confirmar si es plantilla propia)
  * va al informe como «por decidir»: lo decide Capital Humano.
  *
  * Idempotente: lo que ya está en el catálogo, o ya está propuesto en un lote abierto, no se vuelve a proponer.
  * Informe: plataforma/_trabajo/estructura/informes/catalogo-<destino>.md
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { CARPETA, csv, hoyCaracas, o, opciones, plano, proyecto, todo } from './comun.mjs'
+import { CARPETA, NOMBRES_POR_AREA, csv, fraseConfirmados, hoyCaracas, o, opciones, plano, proyecto, reglaDeArea, todo } from './comun.mjs'
 
 const { opc, produccion, revisar, tiene } = opciones()
 const { admin, sesion, nombre: destino } = proyecto(produccion)
@@ -45,7 +51,7 @@ const NIVEL_DE_PALABRA = [
 ]
 
 // ── Lo que hay ───────────────────────────────────────────────────────────────
-const cargos = await todo(admin, 'org', (s) => s.from('cargo').select('id, clave, nombre, nivel, familia, sinonimos, nombres_anteriores, activo'))
+const cargos = await todo(admin, 'org', (s) => s.from('cargo').select('id, clave, nombre, nivel, familia, sinonimos, nombres_anteriores, activo, nota, visto_hasta, reemplazado_por'))
 const porClave = new Map(cargos.map((c) => [c.clave, c]))
 const porId = new Map(cargos.map((c) => [c.id, c]))
 const porPlano = new Map(cargos.map((c) => [plano(c.nombre), c]))
@@ -59,7 +65,7 @@ const yaPropuesto = (funcion, args, parche) => pendientes.some((p) => p.funcion 
 
 const propuesto = csv('catalogo-propuesto.csv')
 const mapa = csv('mapa-descripciones.csv')
-const informe = { ajustes: [], nuevos: [], historicos: [], decidir: [], omitidos: [], sin_cargo: [] }
+const informe = { ajustes: [], nuevos: [], historicos: [], decidir: [], omitidos: [], sin_cargo: [], decisiones: [] }
 const acciones = []
 
 // Los cargos que ya no existen (las descripciones «sin cargo en catálogo»): nombre, familia, nivel, última evidencia.
@@ -150,6 +156,71 @@ for (const [, g] of historicos) {
   informe.historicos.push(`${nombre} — nivel ${nivel ?? '—'}, ${g.versiones} versión(es), visto hasta ${visto ?? '—'}`)
 }
 
+// ── Las decisiones del dueño sobre los sinónimos dudosos ─────────────────────
+const RUTA_DUDOSOS = path.join(CARPETA, 'sinonimos-dudosos.csv')
+const decisiones = existsSync(RUTA_DUDOSOS) ? csv('sinonimos-dudosos.csv').filter((r) => r.decision) : []
+const deDecision = new Map() // cargo_id → { frases, quitar, anteriores, reemplazado_por, fuentes }
+const de = (c) => { if (!deDecision.has(c.id)) deDecision.set(c.id, { c, frases: [], quitar: [], anteriores: [], reemplazado_por: null, fuentes: [] }); return deDecision.get(c.id) }
+for (const r of decisiones) {
+  const nombres = r.confirmar.split(';').map((x) => x.trim()).filter(Boolean)
+  for (const clave of r.cargo_clave.split(';').map((x) => x.trim()).filter(Boolean)) {
+    const c = porClave.get(clave)
+    if (!c) { informe.sin_cargo.push(`${clave} (decisión n.º ${r.n}): no está en ${destino}`); continue }
+    const x = de(c)
+    x.fuentes.push(`n.º ${r.n}`)
+    if (r.decision === 'por_area') {
+      for (const n of nombres) {
+        const regla = NOMBRES_POR_AREA.find((g) => plano(g.nombre) === plano(n))
+        const areas = regla ? regla.areas.map((a) => `${a.area} → ${a.cargo}`).join('; ') : 'por confirmar'
+        x.frases.push(`«${n}» no es sinónimo global (decisión del dueño, ${r.fecha}): se resuelve por el área del documento o del proceso (${areas}; en otra área, por confirmar).`)
+        if ((c.sinonimos ?? []).some((s) => plano(s) === plano(n))) x.quitar.push(n)
+      }
+      continue
+    }
+    if (r.decision !== 'confirmado') { informe.omitidos.push(`Decisión n.º ${r.n} «${r.decision}»: no se reconoce`); continue }
+    const confirmados = []
+    for (const n of nombres) {
+      const regla = reglaDeArea(n)
+      if (regla) {
+        const a = regla.regla.areas.find((y) => y.clave === c.clave)
+        x.frases.push(`«${n}» es este cargo (decisión del dueño, ${r.fecha}); por ser un nombre genérico, solo empata en ${a?.area ?? 'su área'} (regla por área).`)
+        continue
+      }
+      const h = cargos.find((y) => !y.activo && y.id !== c.id && plano(y.nombre) === plano(n))
+      if (h) {
+        // Un cargo histórico con ese nombre: es el mismo puesto con otro nombre → lo sucede este, y su nombre es anterior.
+        if (!(c.nombres_anteriores ?? []).some((y) => plano(y.nombre) === plano(n))) x.anteriores.push({ nombre: h.nombre, visto_hasta: h.visto_hasta, fuente: `Decisión del dueño (${r.fecha}): mismo puesto` })
+        if (h.reemplazado_por !== c.id) {
+          const xh = de(h)
+          xh.reemplazado_por = c.id
+          xh.fuentes.push(`n.º ${r.n}`)
+          xh.frases.push(`Mismo puesto que «${c.nombre}», que lo sucede (decisión del dueño, ${r.fecha}).`)
+        }
+      }
+      confirmados.push(n)
+    }
+    if (confirmados.length) x.frases.push(fraseConfirmados(r.fecha, confirmados))
+  }
+}
+for (const x of deDecision.values()) {
+  const { c } = x
+  const nuevas = [...new Set(x.frases)].filter((f) => !(c.nota ?? '').includes(f))
+  const parche = {}
+  if (nuevas.length) parche.nota = [c.nota, ...nuevas].filter(Boolean).join(' ')
+  if (x.quitar.length) parche.sinonimos_quitar = x.quitar
+  if (x.anteriores.length) parche.nombres_anteriores_agregar = x.anteriores
+  if (x.reemplazado_por && c.reemplazado_por !== x.reemplazado_por) parche.reemplazado_por = x.reemplazado_por
+  if (!Object.keys(parche).length) continue
+  const quePasa = [nuevas.length && `nota + ${nuevas.join(' ')}`, x.quitar.length && `sinónimos − ${x.quitar.join('; ')}`,
+    x.anteriores.length && `antes: ${x.anteriores.map((y) => y.nombre).join('; ')}`, parche.reemplazado_por && `reemplazado por ${porId.get(parche.reemplazado_por)?.nombre}`].filter(Boolean)
+  // Si el cargo ya tiene un ajuste en esta corrida, se suma a ese (un cambio por cargo).
+  const ya = acciones.find((a) => a.funcion === 'ajustar_cargo' && a.ref === c.id)
+  if (ya) { Object.assign(ya.parche, parche); ya.descripcion += ` · decisión del dueño (${x.fuentes.join(', ')})`; informe.decisiones.push(`${c.nombre}: ${quePasa.join(' · ')}`); continue }
+  if (yaPropuesto('ajustar_cargo', { p_id: c.id }, parche)) continue
+  acciones.push({ funcion: 'ajustar_cargo', args: { p_id: c.id }, parche, descripcion: `Cargo «${c.nombre}»: decisión del dueño sobre sinónimos dudosos (${x.fuentes.join(', ')})`, objeto: 'cargo', ref: c.id, decision: true })
+  informe.decisiones.push(`${c.nombre}: ${quePasa.join(' · ')}`)
+}
+
 // ── Informe y propuesta ─────────────────────────────────────────────────────
 const linea = (t, l) => [`## ${t} (${l.length})`, '', ...(l.length ? l.map((x) => `- ${x}`) : ['- (nada)']), ''].join('\n')
 mkdirSync(path.join(CARPETA, 'informes'), { recursive: true })
@@ -160,11 +231,12 @@ writeFileSync(archivo, [
   linea('Ajustes de cargos (nivel, sinónimos, nombre, nombres anteriores)', informe.ajustes),
   linea('Cargos nuevos', informe.nuevos),
   linea('Cargos históricos (activo = false)', informe.historicos),
+  linea('Decisiones del dueño (sinonimos-dudosos.csv)', informe.decisiones),
   linea('Por decidir con Capital Humano (no se propone: no es del catálogo o está por confirmar)', informe.decidir),
   linea('Nombres que no entraron como sinónimos', informe.omitidos),
   linea(`Cargos del CSV que no están en ${destino}`, informe.sin_cargo),
 ].join('\n'))
-console.log(`${destino}: ${informe.ajustes.length} ajustes, ${informe.nuevos.length} nuevos, ${informe.historicos.length} históricos; ${informe.decidir.length} por decidir. Informe: ${archivo}`)
+console.log(`${destino}: ${informe.ajustes.length} ajustes, ${informe.nuevos.length} nuevos, ${informe.historicos.length} históricos, ${informe.decisiones.length} por decisión del dueño; ${informe.decidir.length} por decidir. Informe: ${archivo}`)
 if (revisar || !acciones.length) process.exit(0)
 
 const autor = await sesion(como)
@@ -180,7 +252,7 @@ for (const [i, a] of acciones.entries()) {
 console.log(`Propuestos ${acciones.length} cambios en el borrador de ${como} (lote ${lote}).`)
 
 if (tiene('--enviar') || opc('--aprobar-como')) {
-  const sol = o(await autor.c.schema('org').rpc('enviar_cambios', { p_esc: lote, p_vigente_desde: hoyCaracas(), p_nota: 'Catálogo de cargos del levantamiento de estructura (29-nov-2026)' }))
+  const sol = o(await autor.c.schema('org').rpc('enviar_cambios', { p_esc: lote, p_vigente_desde: hoyCaracas(), p_nota: acciones.every((a) => a.decision) ? `Decisión del dueño sobre los sinónimos dudosos del catálogo (${[...new Set(decisiones.map((r) => r.fecha))].join(', ')})` : 'Catálogo de cargos del levantamiento de estructura (29-nov-2026)' }))
   console.log(`Enviado a aprobación (solicitud ${sol}).`)
   if (opc('--aprobar-como')) {
     const aprobador = await sesion(opc('--aprobar-como'))

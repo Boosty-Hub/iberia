@@ -13,6 +13,9 @@
  *   · el original, por la huella SHA-256 del archivo (`sgc.documento_archivo.huella`);
  *   · el ejecutor de cada carril, contra `org.cargo` (nombre, sinónimos y nombres anteriores aprobados): lo que empata
  *     queda «del catálogo»; lo que no, «por confirmar» con su texto original visible (sugerido si se parece a un cargo).
+ *     Un sinónimo que el dueño confirmó (la nota del cargo, `confirmadosDe`) nunca es «débil»; un nombre que no es
+ *     sinónimo global («Auxiliar de Oficina») se resuelve por el ÁREA del proceso (`cargoPorArea`, la misma regla de
+ *     cargar-cargo-proceso.mjs y separar-descripciones.mjs; decisión del dueño del 30-nov-2026).
  * Corrige los dos Visio mal enlazados (visio.md): «Procesamiento de Pago» → 3.1.2.1 y «Apertura y actualización de
  * clientes» → 2.9.12, solo si el destino existe; si no, se quedan donde estaban y se anota.
  *
@@ -23,7 +26,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { claveNombre, csv, o, opciones, plano, proyecto, todo } from '../estructura/comun.mjs'
+import { areasDeProceso, cargoPorArea, claveNombre, confirmadosDe, csv, o, opciones, plano, proyecto, todo } from '../estructura/comun.mjs'
 
 const { produccion, revisar } = opciones()
 const { admin, nombre: destino } = proyecto(produccion)
@@ -39,8 +42,8 @@ if (existe.error) throw new Error(`sgc.flujo_version no está en ${destino}: fal
 
 // ── Lo que hay en el destino ────────────────────────────────────────────────
 const [cargos, procesos, documentos, enlacesDoc, archivos, flujos, versiones, unidades, plazas] = await Promise.all([
-  todo(admin, 'org', (s) => s.from('cargo').select('id, nombre, sinonimos, nombres_anteriores, activo, reemplazado_por').order('id')),
-  todo(admin, 'sgc', (s) => s.from('proceso').select('ref, codigo_informe, codigo_sgc, nombre, nivel, padre_ref, orden, dueno_plaza_ref').is('escenario_id', null).eq('estado', 'vigente').order('nivel').order('orden')),
+  todo(admin, 'org', (s) => s.from('cargo').select('id, clave, nombre, sinonimos, nombres_anteriores, activo, reemplazado_por, nota').order('id')),
+  todo(admin, 'sgc', (s) => s.from('proceso').select('ref, codigo_informe, codigo_sgc, nombre, nivel, padre_ref, orden, dueno_plaza_ref, area_texto').is('escenario_id', null).eq('estado', 'vigente').order('nivel').order('orden')),
   todo(admin, 'sgc', (s) => s.from('documento').select('id, codigo, titulo, alias, estado, proceso_ref').order('id')),
   todo(admin, 'sgc', (s) => s.from('documento_proceso').select('documento_id, proceso_ref, rol').neq('estado', 'descartado').order('id')),
   todo(admin, 'sgc', (s) => s.from('documento_archivo').select('id, documento_id, huella, estado').order('id')),
@@ -68,6 +71,9 @@ for (const p of procesos) {
 
 // Cargos: por nombre, sinónimos y nombres anteriores (la misma clave de la Fase 0).
 const cargoPorId = new Map(cargos.map((c) => [c.id, c]))
+const cargoPorClaveCatalogo = new Map(cargos.map((c) => [c.clave, c]))
+// Los sinónimos que el dueño confirmó, por cargo (claves de `claveNombre`, leídas de la nota del cargo).
+const confirmados = new Map(cargos.map((c) => [c.id, confirmadosDe(c)]))
 const cargosPorClave = new Map()
 // Por qué empata cada clave con cada cargo: su nombre, un sinónimo o un nombre anterior (lo usa la regla de empate).
 const viaDe = new Map()
@@ -180,13 +186,14 @@ function resolverCarril(escrito) {
     }
     const todo_ = porClave(k0)
     if (todo_?.cargo && /sin denominaci/i.test(todo_.cargo.nombre)) return { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'sugerido', nota: `«${k0}» no dice cuál cargo: confirmar.` }
-    if (todo_?.cargo && todo_.historico) return { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'sugerido', nota: `«${k0}» es un cargo que ya no existe; hoy lo hace ${todo_.cargo.nombre}.` }
+    const confirmado = todo_?.cargo ? confirmados.get(todo_.cargo.id)?.has(claveNombre(k0.replace(/\(\d+\)$/, ''))) : false
+    if (todo_?.cargo && todo_.historico && !confirmado) return { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'sugerido', nota: `«${k0}» es un cargo que ya no existe; hoy lo hace ${todo_.cargo.nombre}.` }
     if (todo_?.cargo) {
       // La regla de empate (corregida el 29-nov-2026): por el nombre, o por un sinónimo/nombre anterior que se le parece,
       // es del catálogo; un sinónimo que no comparte ninguna palabra con el nombre («Representantes de Ventas» →
       // «Asesor Comercial Multicanal») es débil y queda por confirmar. Luego `enContexto` mira el proceso.
       const k = claveNombre(k0)
-      const via = viaDe.get(`${k}|${todo_.cargo.id}`) ?? 'equivalencia'
+      const via = confirmado ? 'confirmado' : viaDe.get(`${k}|${todo_.cargo.id}`) ?? 'equivalencia'
       // Las palabras del rango («analista», «jefe»…) no cuentan: «Analista de Recursos Humanos» y «Analista de Nómina» no se parecen.
       const delCargo = claveNombre(todo_.cargo.nombre).split(' ').filter((w) => !RANGOS.has(w))
       const comunes = [...new Set(k.split(' '))].filter((w) => w.length > 2 && !RANGOS.has(w) && delCargo.includes(w))
@@ -195,7 +202,8 @@ function resolverCarril(escrito) {
       const ws = k.split(' ')
       const siglas = [ws.filter((w) => w.length === 1).join(''), ...ws.filter((w) => w.length >= 2 && w.length <= 4)]
       const porSigla = iniciales.length >= 2 && siglas.some((s) => s.length >= 2 && iniciales.includes(s))
-      const debil = via !== 'nombre' && comunes.length === 0 && !porSigla
+      // Un sinónimo que el dueño confirmó como el mismo puesto no es débil (decisión del 30-nov-2026).
+      const debil = via !== 'nombre' && via !== 'confirmado' && comunes.length === 0 && !porSigla
       return { cargo_id: todo_.cargo.id, nombre: todo_.cargo.nombre, enlace: 'catalogo', nota: null, via, debil }
     }
     if (todo_?.ambiguo) return { cargo_id: todo_.ambiguo[0].id, nombre: todo_.ambiguo[0].nombre, enlace: 'sugerido', nota: `Puede ser ${todo_.ambiguo.map((c) => c.nombre).join(' o ')}.` }
@@ -222,6 +230,22 @@ function resolverCarril(escrito) {
   })()
   cacheCarril.set(k0, r)
   return r
+}
+
+/**
+ * Un nombre que no es sinónimo global («Auxiliar de Oficina»): el cargo sale del área del proceso (su `area_texto`, las
+ * unidades de su dueño) o, si eso no dice, del proceso del documento fuente. → null si el nombre no es de la regla.
+ */
+function resolverPorArea(escrito, proc, docFuenteId) {
+  const otro = docFuenteId ? procesoDeDoc.get(docFuenteId) : null
+  const pa = cargoPorArea(escrito, [...areasDeProceso(proc, plazaPorRef, unidadPorRef), ...(otro && otro !== proc.ref ? areasDeProceso(procPorRef.get(otro), plazaPorRef, unidadPorRef) : [])])
+  if (!pa) return null
+  if (pa.porConfirmar) return { nombre: escrito, enlace: 'sin_cargo', nota: pa.porConfirmar }
+  const c = activoDe(cargoPorClaveCatalogo.get(pa.clave))
+  if (!c) return { nombre: escrito, enlace: 'sin_cargo', nota: `Por el área (${pa.area}) sería «${pa.clave}», que no está activo en el catálogo.` }
+  if (pa.varios) return { cargo_id: c.id, nombre: c.nombre, enlace: 'sugerido', nota: `El original nombra a varios («${escrito}»); por el área (${pa.area}) se sugiere ${c.nombre}: confirmar.` }
+  return { cargo_id: c.id, nombre: c.nombre, enlace: 'catalogo', via: 'area', debil: false,
+           nota: `En el original: «${escrito}» (por el área: ${pa.area}; decisión del dueño, 30-nov-2026).` }
 }
 
 /**
@@ -326,6 +350,7 @@ const huella = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex
 const cifras = { procesos: 0, flujos: 0, nuevas: 0, iguales: 0, reemplazadas: 0, conTrabajo: 0, nodos: 0, carriles: 0, catalogo: 0, sugerido: 0, sin_cargo: 0, generico: 0, externo: 0, equipo: 0, docs: 0, docsEnlazados: 0, saltos: 0, saltosEnlazados: 0, estrictos: 0, empatados: 0, dudosos: 0, ia_procesos: 0, ia_recorridos: 0, ia_actividades: 0, ia_sin_ejecutor: 0, ia_sin_fuente: 0 }
 const porConfirmar = new Map()
 const dudosos = []
+const textos = [] // cada texto de carril del original con su enlace (antes de juntar los del mismo cargo)
 const plan = []
 
 for (const [ref, es] of porDestino) {
@@ -364,8 +389,9 @@ for (const [ref, es] of porDestino) {
       const carriles = []
       const mapa = new Map()
       for (const k of r.carriles) {
-        const x = enContexto(resolverCarril(k.escrito), k.escrito, e.proc)
+        const x = enContexto(resolverPorArea(k.escrito, e.proc, fuentes[0]?.documento_id) ?? resolverCarril(k.escrito), k.escrito, e.proc)
         // Dos textos del mismo cargo van en un carril, pero solo si los dos empataron firme; lo dudoso va por su texto.
+        textos.push({ proceso: e.proc.codigo, flujo: `${e.proc.ref}|${clave}`, escrito: k.escrito, enlace: x.enlace, cargo: x.cargo_id ? cargoPorId.get(x.cargo_id)?.nombre ?? null : null, via: x.via ?? null })
         const igual = x.enlace === 'catalogo' ? carriles.find((y) => y.enlace === 'catalogo' && y.cargo_id === x.cargo_id) : carriles.find((y) => y.enlace !== 'catalogo' && plano(y.escrito) === plano(k.escrito))
         if (igual) { mapa.set(k.clave, igual.clave); continue }
         const c = { clave: k.clave, cargo_id: x.cargo_id ?? null, rol_generico: x.rol_generico ?? null, externo: x.externo ?? null, escrito: k.escrito, nombre: x.nombre, enlace: x.enlace, nota: x.nota }
@@ -376,7 +402,7 @@ for (const [ref, es] of porDestino) {
         if (x.via) { cifras.empatados++; for (const d of x.dudas) cifras[`duda_${d}`] = (cifras[`duda_${d}`] ?? 0) + 1 }
         if (x.dudas?.length) dudosos.push({ proceso: e.proc.codigo, recorrido: r.nombre, escrito: k.escrito, cargo: x.nombre, dudas: x.dudas, dudoso: !!x.dudoso, nota: x.dudoso ? x.nota : null })
         if (x.dudoso) cifras.dudosos++
-        if (x.enlace === 'sugerido' || x.enlace === 'sin_cargo') porConfirmar.set(k.escrito, (porConfirmar.get(k.escrito) ?? 0) + 1)
+        if (x.enlace === 'sugerido' || x.enlace === 'sin_cargo') porConfirmar.set(k.escrito, { n: (porConfirmar.get(k.escrito)?.n ?? 0) + 1, x })
       }
       const nodos = r.nodos.map((n) => {
         const docs = (n.documentos ?? []).map((d) => resolverDoc(d, e.proc)).filter(Boolean)
@@ -424,7 +450,7 @@ const versionesDe = new Map()
 for (const v of versiones) versionesDe.set(v.flujo_id, [...(versionesDe.get(v.flujo_id) ?? []), v])
 
 // Qué cambia en los ejecutores contra la propuesta que ya estaba (por texto original del carril).
-const cambiosEnlace = { carriles: 0, deCatalogoAPorConfirmar: 0, otros: 0, flujos: 0, ejemplos: [] }
+const cambiosEnlace = { carriles: 0, deCatalogoAPorConfirmar: 0, dePorConfirmarACatalogo: 0, otros: 0, flujos: 0, ejemplos: [] }
 for (const p of plan) {
   const f = flujoDe.get(`${p.proc.ref}|${p.clave}`)
   const prev = f ? (versionesDe.get(f.id) ?? []).find((v) => v.estado === 'propuesta') : null
@@ -436,6 +462,7 @@ for (const p of plan) {
     if (!a || (a.enlace === c.enlace && (a.cargo_id ?? null) === (c.cargo_id ?? null))) continue
     cambiosEnlace.carriles++; aqui++
     if (a.enlace === 'catalogo' && c.enlace === 'sugerido') cambiosEnlace.deCatalogoAPorConfirmar++
+    else if (a.enlace !== 'catalogo' && c.enlace === 'catalogo') cambiosEnlace.dePorConfirmarACatalogo++
     else cambiosEnlace.otros++
     if (cambiosEnlace.ejemplos.length < 400) cambiosEnlace.ejemplos.push({ proceso: p.proc.codigo, recorrido: p.nombre, escrito: c.escrito, antes: `${a.enlace} ${a.nombre ?? ''}`.trim(), ahora: `${c.enlace} ${c.nombre ?? ''}`.trim() })
   }
@@ -475,8 +502,8 @@ for (const f of flujos) {
 }
 
 const informe = {
-  destino, revisar, fecha: new Date().toISOString(), cifras, apagados, avisos, cambios_enlace: cambiosEnlace, dudosos,
-  por_confirmar: [...porConfirmar].sort((a, b) => b[1] - a[1]).map(([t, n]) => ({ escrito: t, flujos: n, ...resolverCarril(t) })),
+  destino, revisar, fecha: new Date().toISOString(), cifras, apagados, avisos, cambios_enlace: cambiosEnlace, dudosos, textos,
+  por_confirmar: [...porConfirmar].sort((a, b) => b[1].n - a[1].n).map(([t, { n, x }]) => ({ escrito: t, flujos: n, cargo_id: x.cargo_id ?? null, nombre: x.nombre, enlace: x.enlace, nota: x.nota })),
   procesos: [...new Set(plan.map((p) => p.proc.codigo))].sort(),
 }
 writeFileSync(path.join(CARPETA, `informe-carga-${destino}.json`), JSON.stringify(informe, null, 1))
@@ -485,7 +512,7 @@ console.log(`Procesos: ${cifras.procesos} · recorridos: ${cifras.flujos} · nod
 console.log(`Versiones propuestas nuevas: ${cifras.nuevas} (reemplazan ${cifras.reemplazadas}) · iguales: ${cifras.iguales} · con trabajo de una persona (no se tocan): ${cifras.conTrabajo} · recorridos apagados: ${apagados}`)
 console.log(`Carriles: ${cifras.carriles} → del catálogo ${cifras.catalogo} · por confirmar ${cifras.sugerido + cifras.sin_cargo} (sugeridos ${cifras.sugerido}, sin cargo ${cifras.sin_cargo}) · genéricos ${cifras.generico} · externos ${cifras.externo} · equipos ${cifras.equipo}`)
 console.log(`Enlaces por empate: ${cifras.empatados} · dudosos que quedan por confirmar: ${cifras.dudosos} (sinónimo débil ${cifras.duda_sinonimo_debil ?? 0}, rol genérico ${cifras.duda_rol_generico ?? 0}, otra dirección ${cifras.duda_otra_direccion ?? 0}, sin evidencia en el proceso ${cifras.duda_sin_evidencia ?? 0})`)
-console.log(`Contra la propuesta anterior: ${cambiosEnlace.carriles} carriles cambian (${cambiosEnlace.deCatalogoAPorConfirmar} de «del catálogo» a «por confirmar», ${cambiosEnlace.otros} otros) en ${cambiosEnlace.flujos} recorridos`)
+console.log(`Contra la propuesta anterior: ${cambiosEnlace.carriles} carriles cambian (${cambiosEnlace.deCatalogoAPorConfirmar} de «del catálogo» a «por confirmar», ${cambiosEnlace.dePorConfirmarACatalogo} de «por confirmar» a «del catálogo», ${cambiosEnlace.otros} otros) en ${cambiosEnlace.flujos} recorridos`)
 console.log(`Armados por IA (procesos con flujo parcial): ${cifras.ia_procesos} procesos · ${cifras.ia_recorridos} recorridos · ${cifras.ia_actividades} actividades, ${cifras.ia_sin_ejecutor} con ejecutor por confirmar (${cifras.ia_sin_fuente} porque ninguna fuente lo dice; las demás, porque el cargo escrito no está en el catálogo o es dudoso)`)
 console.log(`Documentos citados: ${cifras.docs} (${cifras.docsEnlazados} enlazados al SGC) · saltos a otro proceso: ${cifras.saltos} (${cifras.saltosEnlazados} enlazados)`)
 console.log(`Listos para enviar sin tocar: ${cifras.estrictos} de ${plan.length} (los demás piden etiquetar salidas o poner ejecutor)`)

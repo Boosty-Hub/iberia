@@ -16,6 +16,10 @@
  *     se confirma antes de enlazar). Un nombre que da con dos cargos no se enlaza. Un cargo histórico (activo = false)
  *     no recibe vínculos;
  *   · genéricos («Gerente del Área», «Jefe Inmediato», «Operario designado»…): `rol_generico`, no un cargo;
+ *   · los nombres que no son sinónimo global («Auxiliar de Oficina», decisión del dueño del 30-nov-2026): por el ÁREA
+ *     (`cargoPorArea` de comun.mjs, la misma regla de los flujos y las descripciones): lo que dice el nombre entre
+ *     paréntesis, el área del proceso, las unidades de su dueño y, si nada de eso dice, el proceso del documento. En otra
+ *     área no se enlaza (queda en el informe como «por confirmar por área»);
  *   · documento: id → código (si es único, o si es el único con ese código enlazado al proceso). Una evidencia de un
  *     documento de perímetro o con datos sensibles no se carga (su cita no se expone a quien no ve el documento).
  * Un vínculo = proceso × cargo/genérico × rol (× plaza, solo para el dueño), con todas sus evidencias.
@@ -26,7 +30,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { CARPETA, claveNombre, csv, hoyCaracas, o, opciones, plano, proyecto, todo } from './comun.mjs'
+import { CARPETA, areasDeProceso, cargoPorArea, claveNombre, csv, hoyCaracas, o, opciones, pistaEnTexto, plano, proyecto, todo } from './comun.mjs'
 
 const { produccion, revisar } = opciones()
 const { admin, nombre: destino } = proyecto(produccion)
@@ -50,13 +54,14 @@ const GENERICOS = [
 const existe = await admin.schema('org').from('cargo_proceso').select('id', { count: 'exact', head: true })
 if (existe.error) throw new Error(`org.cargo_proceso no está en ${destino}: falta la migración 20261129120000_cargo_proceso (${existe.error.message})`)
 const hoy = hoyCaracas()
-const [cargos, plazas, procesos, documentos, enlacesDoc, existentes] = await Promise.all([
+const [cargos, plazas, procesos, documentos, enlacesDoc, existentes, unidades] = await Promise.all([
   todo(admin, 'org', (s) => s.from('cargo').select('id, clave, nombre, sinonimos, nombres_anteriores, activo')),
-  todo(admin, 'org', (s) => s.from('plaza').select('ref, cargo_id').is('escenario_id', null).filter('vigencia', 'cs', `[${hoy},${hoy}]`)),
-  todo(admin, 'sgc', (s) => s.from('proceso').select('ref, codigo_informe, codigo_sgc, nombre, nivel, padre_ref, dueno_plaza_ref').is('escenario_id', null).eq('estado', 'vigente')),
+  todo(admin, 'org', (s) => s.from('plaza').select('ref, cargo_id, unidad_ref').is('escenario_id', null).filter('vigencia', 'cs', `[${hoy},${hoy}]`)),
+  todo(admin, 'sgc', (s) => s.from('proceso').select('ref, codigo_informe, codigo_sgc, nombre, nivel, padre_ref, dueno_plaza_ref, area_texto').is('escenario_id', null).eq('estado', 'vigente')),
   todo(admin, 'sgc', (s) => s.from('documento').select('id, codigo, titulo, perimetro, datos_sensibles')),
-  todo(admin, 'sgc', (s) => s.from('documento_proceso').select('documento_id, proceso_ref').neq('estado', 'descartado')),
+  todo(admin, 'sgc', (s) => s.from('documento_proceso').select('documento_id, proceso_ref, rol').neq('estado', 'descartado')),
   todo(admin, 'org', (s) => s.from('cargo_proceso').select('id, proceso_ref, cargo_id, rol_generico, rol, plaza_ref, estado, vigencia, evidencias, confianza, documento_id, cita').is('escenario_id', null)),
+  todo(admin, 'org', (s) => s.from('unidad').select('ref, nombre, tipo, padre_ref').is('escenario_id', null).filter('vigencia', 'cs', `[${hoy},${hoy}]`)),
 ])
 
 const cargoPorId = new Map(cargos.map((c) => [c.id, c]))
@@ -82,6 +87,10 @@ const docsPorCodigo = new Map()
 for (const d of documentos) docsPorCodigo.set(d.codigo, [...(docsPorCodigo.get(d.codigo) ?? []), d])
 const docsDeProceso = new Map()
 for (const e of enlacesDoc) docsDeProceso.set(e.proceso_ref, new Set([...(docsDeProceso.get(e.proceso_ref) ?? []), e.documento_id]))
+// Para la regla por área: el proceso principal de cada documento, las plazas y las unidades vigentes.
+const procesoDeDoc = new Map(enlacesDoc.filter((e) => e.rol === 'principal').map((e) => [e.documento_id, e.proceso_ref]))
+const plazaPorRef = new Map(plazas.map((p) => [p.ref, p]))
+const unidadPorRef = new Map(unidades.map((u) => [u.ref, u]))
 
 const abierto = (v) => typeof v === 'string' && v.endsWith(',)')
 const clave = (x) => `${x.proceso_ref}|${x.cargo_id ?? `g:${x.rol_generico}`}|${x.rol}|${x.plaza_ref ?? ''}`
@@ -112,8 +121,19 @@ function resolverProceso(f) {
   return procesos.find((p) => plano(p.nombre) === plano(f.proceso_nombre)) ?? null
 }
 
-/** → { cargo } | { generico } | { historico } | { ambiguo } | { nada } */
-function resolverQuien(f) {
+/** → { cargo } | { generico } | { historico } | { ambiguo } | { porArea } | { nada } */
+function resolverQuien(f, proc = null, doc = null) {
+  // Un nombre que se resuelve por el área (no es sinónimo global): manda la regla, también sobre el cargo del CSV.
+  const pa = cargoPorArea(f.nombre || f.cargo_nombre, [
+    pistaEnTexto(f.nombre, f.cita), ...areasDeProceso(proc, plazaPorRef, unidadPorRef),
+    ...(doc && procesoDeDoc.get(doc.id) !== proc?.ref ? areasDeProceso(procPorRef.get(procesoDeDoc.get(doc.id)), plazaPorRef, unidadPorRef) : []),
+  ])
+  if (pa?.clave) {
+    const c = cargoPorClave.get(pa.clave)
+    if (c?.activo) return { cargo: c, porArea: pa }
+    return { porArea: `el cargo «${pa.clave}» de la regla por área no está activo en ${destino}` }
+  }
+  if (pa?.porConfirmar) return { porArea: pa.porConfirmar }
   const directo = cargoPorId.get(f.cargo_id) ?? cargoPorClave.get(f.cargo_clave)
   const porNombre = (n) => {
     const s = cargosPorNombre.get(claveNombre(n))
@@ -150,7 +170,7 @@ function resolverDocumento(f, proc) {
 }
 
 const vinculos = new Map()
-const avisos = { proceso: new Map(), docPerdido: new Set(), perimetro: new Set(), duenoGenerico: 0, filas: 0, evidencias: 0, menPerimetro: 0 }
+const avisos = { proceso: new Map(), docPerdido: new Set(), perimetro: new Set(), duenoGenerico: 0, filas: 0, evidencias: 0, menPerimetro: 0, porArea: new Map() }
 function sumar(v) {
   const k = clave(v)
   const x = vinculos.get(k) ?? { ...v, evidencias: [] }
@@ -167,15 +187,17 @@ for (const f of csv('procesos-cargos.csv')) {
   const rol = ROL[f.rol]
   const proc = resolverProceso(f)
   if (!proc) { avisos.proceso.set(f.proceso_codigo, f.proceso_nombre); continue }
-  const q = resolverQuien(f)
+  const dr = resolverDocumento(f, proc)
+  const q = resolverQuien(f, proc, dr.doc ?? null)
   if (q.nada) { anotar('sin catálogo', f.nombre, f); continue }
+  if (q.porArea && !q.cargo) { anotar('por confirmar por área', f.nombre, f); continue }
   if (q.ambiguo) { anotar(`ambiguo (${q.ambiguo.join(' / ')})`, f.nombre, f); continue }
   if (q.historico) { anotar(`cargo histórico (${q.historico.nombre})`, f.nombre, f); continue }
   if (q.generico && rol === 'dueno') { avisos.duenoGenerico++; anotar('genérico como dueño', f.nombre, f); continue }
-  const dr = resolverDocumento(f, proc)
   if (dr.perdido) { avisos.docPerdido.add(f.documento_codigo); continue }
   if (dr.doc && (dr.doc.perimetro !== 'general' || dr.doc.datos_sensibles)) { avisos.perimetro.add(dr.doc.codigo); avisos.menPerimetro++; continue }
   avisos.evidencias++
+  if (q.porArea) avisos.porArea.set(`${proc.codigo_informe ?? proc.codigo_sgc ?? proc.nombre} · ${f.nombre} → ${q.cargo.nombre}`, q.porArea.texto)
   sumar({
     proceso_ref: proc.ref, cargo_id: q.cargo?.id ?? null, rol_generico: q.generico ?? null, rol,
     plaza_ref: rol === 'dueno' && q.cargo ? plazaUnica(q.cargo.id) : null,
@@ -246,6 +268,8 @@ writeFileSync(md, [
   `Por rol: ${Object.entries(porRol).map(([r, n]) => `${r} ${n}`).join(' · ')}. Por confianza: ${Object.entries(porConf).map(([r, n]) => `${r} ${n}`).join(' · ')}.`,
   `Con cargo del catálogo: ${[...vinculos.values()].filter((v) => v.cargo_id).length}; con rol genérico: ${[...vinculos.values()].filter((v) => v.rol_generico).length}.`, '',
   seccion('Nombres que no se pudieron enlazar (por menciones)', sinResolver.map(fila)),
+  seccion('Enlazados por la regla de área (decisión del dueño, 30-nov-2026: proceso · nombre → cargo, y el área que decidió)', [...avisos.porArea].map(([k, t]) => `${k} (${t})`)),
+  seccion(`Vínculos nuevos de esta corrida${revisar ? ' (por insertar)' : ''}`, nuevos.map((v) => `${procPorRef.get(v.proceso_ref)?.codigo_informe ?? procPorRef.get(v.proceso_ref)?.codigo_sgc ?? '—'} ${procPorRef.get(v.proceso_ref)?.nombre} · ${cargoPorId.get(v.cargo_id)?.nombre ?? v.rol_generico} · ${v.rol} (${[...new Set(v.evidencias.map((e) => e.nombre).filter(Boolean))].join(' | ')})`)),
   seccion('Procesos del CSV que no están en el destino', [...avisos.proceso].map(([c, n]) => `${c} ${n}`)),
   seccion('Documentos del CSV que no se hallaron en el destino (su evidencia no entró)', [...avisos.docPerdido]),
   seccion(`Documentos de perímetro o con datos sensibles (${avisos.menPerimetro} menciones no entraron)`, [...avisos.perimetro]),

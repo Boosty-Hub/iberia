@@ -84,13 +84,102 @@ export const plano = (t) => (t ?? '').normalize('NFD').replace(/\p{M}/gu, '').to
 const ABREVIATURAS = { gte: 'gerente', gtes: 'gerente', ger: 'gerente', coord: 'coordinador', jef: 'jefe', sup: 'supervisor', aux: 'auxiliar',
   asist: 'asistente', dir: 'director', dpto: 'departamento', sr: '', sra: '', gerencia: 'gerente', jefatura: 'jefe', coordinacion: 'coordinador',
   direccion: 'director', supervision: 'supervisor', informatica: 'ti', rrhh: 'recursos humanos', ssl: 'seguridad salud laboral',
-  sst: 'seguridad salud trabajo', amp: 'almacen materia prima' }
+  sst: 'seguridad salud trabajo', amp: 'almacen materia prima', capt: 'captacion' }
 const VACIAS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'en', 'a', 'al', 'para', 'o'])
 const singular = (w) => (w.length > 4 && /[rlnd]es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)
 
 /** La clave para empatar un nombre de cargo: abreviaturas y siglas expandidas, sin palabras vacías, en singular. */
 export function claveNombre(t) {
   return plano(t).split(' ').flatMap((w) => (ABREVIATURAS[w] ?? w).split(' ')).filter((w) => w && !VACIAS.has(w)).map(singular).join(' ')
+}
+
+// ── Decisiones del dueño sobre el catálogo (30-nov-2026) ─────────────────────
+// Lo que decide el dueño queda en el catálogo, en la `nota` del cargo (por propuesta y aprobación, `proponer-catalogo.mjs`
+// con las columnas `decision` de sinonimos-dudosos.csv), con una frase que los cargadores leen:
+//   «Sinónimos confirmados por el dueño el 2026-11-30: «Analista de RRHH»; «…».»
+// Un sinónimo confirmado no es «débil» en la regla de empate de los flujos (`cargar-flujos.mjs`).
+export const FRASE_CONFIRMADOS = 'Sinónimos confirmados por el dueño el'
+const RE_CONFIRMADOS = /Sinónimos confirmados por el dueño el (\d{4}-\d{2}-\d{2}): ((?:«[^»]+»(?:; )?)+)/g
+
+/** Las claves (`claveNombre`) de los sinónimos que el dueño confirmó para este cargo, leídas de su nota. */
+export function confirmadosDe(cargo) {
+  const out = new Set()
+  for (const m of String(cargo?.nota ?? '').matchAll(RE_CONFIRMADOS)) for (const n of m[2].matchAll(/«([^»]+)»/g)) out.add(claveNombre(n[1]))
+  return out
+}
+/** La frase de la nota para unos nombres confirmados en una fecha. */
+export const fraseConfirmados = (fecha, nombres) => `${FRASE_CONFIRMADOS} ${fecha}: ${nombres.map((n) => `«${n}»`).join('; ')}.`
+
+/**
+ * Nombres que NO son sinónimo global: el mismo texto es de un cargo u otro según el ÁREA del documento o del proceso
+ * (decisión del dueño, 30-nov-2026). Lo usan los tres cargadores (cargo ↔ proceso, flujos y descripciones de cargo).
+ *   · «Auxiliar de Oficina»: hay dos plazas reales (Auxiliar de Contabilidad y Auxiliar del Servicio SST) y descripciones
+ *     con ese nombre en las carpetas de Contabilidad (II-41-40-023) y de SSL (II-21-40-023). En otra área, por confirmar.
+ *   · «Auxiliar» a secas: el dueño lo confirmó como Auxiliar de Recursos Humanos; una palabra sola es demasiado genérica
+ *     para empatar en todo el catálogo, así que vale solo en Capital Humano.
+ */
+export const NOMBRES_POR_AREA = [
+  { nombre: 'Auxiliar de Oficina', areas: [
+    { area: 'Finanzas / Contabilidad', clave: 'auxiliar-contabilidad', cargo: 'Auxiliar de Contabilidad', re: /contab|finanz|cuentas por pagar|\bcxp\b|tributar|impuesto|tesorer/ },
+    { area: 'Seguridad y Salud en el Trabajo', clave: 'auxiliar-sst', cargo: 'Auxiliar del Servicio de Seguridad y Salud en el Trabajo', re: /seguridad (y )?salud|salud ocupacional|salud laboral|\bsst\b|\bssl\b|inpsasel/ },
+  ] },
+  { nombre: 'Auxiliar', solo: true, areas: [
+    { area: 'Capital Humano', clave: 'auxiliar-recursos-humanos', cargo: 'Auxiliar de Recursos Humanos', re: /recursos humanos|\brrhh\b|capital humano|administracion de persona|nomina/ },
+  ] },
+]
+
+/**
+ * ¿Este nombre se resuelve por área? → null (no es de la regla) | { regla, varios, pista }.
+ * `varios`: el texto nombra además a otro («Auxiliar de Oficina o Custodio del Registro»); `pista`: lo que dice entre
+ * paréntesis («Auxiliar de Oficina (SSL)»), que es la primera señal del área.
+ */
+export function reglaDeArea(nombre) {
+  const t = String(nombre ?? '').trim()
+  const pista = [...t.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]).filter((x) => !/^\d+$/.test(x.trim())).join(' ')
+  const k = claveNombre(t.replace(/\([^)]*\)/g, ' '))
+  for (const regla of NOMBRES_POR_AREA) {
+    const kr = claveNombre(regla.nombre)
+    if (k === kr) return { regla, varios: false, pista }
+    if (!regla.solo && k.startsWith(`${kr} `)) return { regla, varios: true, pista }
+  }
+  return null
+}
+
+/** Lo que dice entre paréntesis justo después del nombre en un texto (la cita): «Auxiliar de Oficina (SSL) (01)» → «SSL». */
+export function pistaEnTexto(nombre, texto) {
+  const k = plano(nombre)
+  const t = String(texto ?? '')
+  const m = [...t.matchAll(/([^()]*)\(([^)]*)\)/g)].find((x) => plano(x[1]).endsWith(k) && !/^\d+$/.test(x[2].trim()))
+  return m ? m[2] : null
+}
+
+/**
+ * El cargo de un nombre por área. `areas`: los textos del área en orden (la pista del propio nombre, el área del proceso,
+ * las unidades de su dueño, el proceso del documento…); manda el primero que calza con UN área de la regla.
+ * → null (el nombre no es de la regla) | { clave, area, texto, varios } | { porConfirmar: motivo }
+ */
+export function cargoPorArea(nombre, areas) {
+  const r = reglaDeArea(nombre)
+  if (!r) return null
+  for (const texto of [r.pista, ...areas].filter(Boolean)) {
+    const p = plano(texto)
+    const hits = r.regla.areas.filter((a) => a.re.test(p))
+    if (hits.length === 1) return { clave: hits[0].clave, area: hits[0].area, texto, varios: r.varios }
+    if (hits.length > 1) return { porConfirmar: `«${nombre}» en un área que es de varios (${texto}): confirmar si es ${hits.map((h) => h.cargo).join(' o ')}.` }
+  }
+  return { porConfirmar: `«${r.regla.nombre}» no es sinónimo global (decisión del dueño, 30-nov-2026): se resuelve por el área (${r.regla.areas.map((a) => `${a.area} → ${a.cargo}`).join('; ')}) y aquí el área es otra: confirmar.` }
+}
+
+/**
+ * Los textos del área de un proceso, del más fuerte al más débil: su `area_texto` y las unidades de la plaza dueña
+ * (de abajo hacia arriba, sin la cúpula). `plazaPorRef` y `unidadPorRef`: las vigentes del destino.
+ */
+export function areasDeProceso(proc, plazaPorRef, unidadPorRef) {
+  if (!proc) return []
+  const out = [proc.area_texto]
+  let u = unidadPorRef.get(plazaPorRef.get(proc.dueno_plaza_ref)?.unidad_ref)
+  for (let i = 0; u && i < 6 && !['direccion_general', 'junta', 'comite'].includes(u.tipo); i++) { out.push(u.nombre); u = unidadPorRef.get(u.padre_ref) }
+  return out.filter((x) => x && x !== '—')
 }
 
 export const base = (r) => path.basename(String(r ?? '').replace(/\\/g, '/'))

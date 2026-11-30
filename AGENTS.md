@@ -1221,6 +1221,21 @@ Insumos y hallazgos en `plataforma/_trabajo/estructura/` (fuera de git; los info
   lote) → `cargar-cargo-proceso.mjs` (alta y media como sugeridos, más las propuestas de dueño; resuelve con el catálogo
   APROBADO) → `separar-descripciones.mjs` (necesita aprobados los cargos históricos). `probar-cargo-proceso.mjs`: 32 comprobaciones
   con sesiones reales.
+- **Las decisiones del dueño sobre el catálogo** (desde el 30-nov-2026, los 24 sinónimos dudosos): viven en
+  `sinonimos-dudosos.csv` (columnas `decision`, `fecha`, `decidio`, `cargo_clave`, `confirmar`) y `proponer-catalogo.mjs` las
+  propone como `ajustar_cargo` (lote aparte, otra cuenta aprueba). Quedan en la **`nota` del cargo**: `confirmado` escribe la frase
+  «Sinónimos confirmados por el dueño el AAAA-MM-DD: «…»; «…».» (`fraseConfirmados`/`confirmadosDe` de `comun.mjs`; ⚠️ si alguien
+  borra esa frase al editar la nota desde la ficha, el sinónimo vuelve a ser «débil» en los flujos); un nombre que es de un cargo
+  histórico deja ese histórico `reemplazado_por` el que queda y su nombre como anterior (Analista de Comunicaciones → Coordinador
+  de Comunicaciones). `por_area` = **no es sinónimo global**.
+- **Nombres que se resuelven por ÁREA** (`NOMBRES_POR_AREA` y `cargoPorArea` en `comun.mjs`, un solo lugar para
+  `cargar-cargo-proceso.mjs`, `cargar-flujos.mjs` y `separar-descripciones.mjs`): «Auxiliar de Oficina» → Auxiliar de Contabilidad
+  en Finanzas/Contabilidad (contab, finanz, cuentas por pagar, CxP, tributar, impuesto, tesorer), Auxiliar del Servicio SST en
+  Seguridad y Salud (SST, SSL, salud ocupacional/laboral, INPSASEL); en otra área, por confirmar. «Auxiliar» a secas → Auxiliar de
+  Recursos Humanos solo en Capital Humano (el dueño lo confirmó, pero una palabra sola no empata en todo el catálogo). El área sale,
+  en orden, de lo que el nombre dice entre paréntesis (también en la cita: «Auxiliar de Oficina (SSL)»), el `area_texto` del
+  proceso, las unidades de la plaza dueña y el proceso principal del documento; manda el primer texto que calza con UNA área. En
+  las descripciones, el área de la carpeta (`area_descrita`, título del contenedor). La regla manda sobre el cargo del mapa/CSV.
 
 ## Organización autogestionable (desde el 29 de noviembre de 2026)
 
@@ -1309,7 +1324,11 @@ Modelo e investigación en `plataforma/_trabajo/flujos/` (fuera de git: `modelo.
     ese cargo, `procesos-cargos.csv` de la Fase 0). Sinónimo débil o rol genérico bastan; otra dirección y sin evidencia, solo
     juntos (un montacarguista en un proceso de Seguridad está bien). Lo dudoso queda «por confirmar» (`sugerido`) con su texto
     original, la razón y el cargo como sugerencia, y no se junta en el carril del cargo. El informe (`informe-carga-<destino>.json`)
-    trae `dudosos` y `cambios_enlace` contra la propuesta anterior.
+    trae `dudosos`, `cambios_enlace` contra la propuesta anterior y `textos` (cada texto de carril con su enlace, antes de juntar).
+    Un sinónimo **confirmado por el dueño** (nota del cargo, ver «Organización y personas») no es débil (`via: 'confirmado'`), y un
+    nombre histórico confirmado empata firme; «otra dirección + sin evidencia» sigue aplicando. Un nombre por área («Auxiliar de
+    Oficina») pasa antes por `cargoPorArea`: del catálogo con la nota «En el original: …» si el área lo decide, sugerido si nombra
+    a varios («… o Custodio del Registro»), sin cargo con la razón si el área es otra.
 - **Los procesos con flujo parcial, armados por IA** (29-nov-2026): `plataforma/_trabajo/flujos/armar_parciales.py dossier` junta
   por proceso la caracterización, los cargos que nombran sus documentos y los recorridos **candidatos** ya armados (documentos
   principal y «también aplica», los del padre y recorridos de otro proceso con nombre parecido); la IA decide en

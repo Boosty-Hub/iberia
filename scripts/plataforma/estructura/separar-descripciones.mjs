@@ -9,6 +9,9 @@
  *     proponer-catalogo.mjs), obsoleto y solo con versiones históricas. Si el cargo histórico aún no está aprobado, esas
  *     versiones esperan y salen en el informe;
  *   · «plantilla del formato» (10) → se descartan: se quedan en su documento de formato, sin cargo.
+ * Un cargo descrito que no es sinónimo global («Auxiliar de Oficina», decisión del dueño del 30-nov-2026) va al cargo que
+ * dice el ÁREA de su carpeta (`cargoPorArea`, la misma regla de los vínculos y los flujos): Contabilidad → Auxiliar de
+ * Contabilidad, SSL → Auxiliar del Servicio SST; en otra área espera (sale en el informe), aunque el mapa traiga un cargo.
  *
  *   node --env-file=.env.local scripts/plataforma/estructura/separar-descripciones.mjs [--revisar] [--destino produccion --confirmo]
  *
@@ -22,7 +25,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { CARPETA, base, csv, hoyCaracas, o, opciones, plano, proyecto, todo } from './comun.mjs'
+import { CARPETA, base, cargoPorArea, csv, hoyCaracas, o, opciones, plano, proyecto, todo } from './comun.mjs'
 
 const { produccion, revisar } = opciones()
 const { admin, nombre: destino } = proyecto(produccion)
@@ -48,13 +51,19 @@ const docDeCargo = new Map(propios.map((d) => [d.cargo_id, d]))
 const idsPropios = new Set(propios.map((d) => d.id))
 
 // ── Ubicar cada versión del mapa ────────────────────────────────────────────
-const inf = { plantillas: 0, esperan: [], noHallada: [], yaMovidas: 0, porMover: 0, cargos: new Map() }
+const inf = { plantillas: 0, esperan: [], noHallada: [], yaMovidas: 0, porMover: 0, cargos: new Map(), porArea: [] }
 const mover = new Map() // cargo_id → [{ v, m, contenedor }]
 for (const m of mapa) {
   if (m.estado_mapeo.startsWith('plantilla')) { inf.plantillas++; continue }
-  const cargo = m.estado_mapeo === 'cargo del catálogo'
-    ? cargoPorClave.get(m.clave) ?? cargoPorId.get(m.cargo_id)
-    : historicoPor.get(plano(m.grupo_separacion.replace(/^sin-catalogo:/, '')))
+  // La regla por área manda sobre el mapa: el área de la carpeta decide el cargo.
+  const pa = cargoPorArea(m.cargo_descrito, [m.area_descrita, m.documento, m.carpeta])
+  if (pa?.porConfirmar) { inf.esperan.push(`${m.documento} v${m.numero_version} (${m.cargo_descrito}): ${pa.porConfirmar}`); continue }
+  const cargo = pa?.clave
+    ? cargoPorClave.get(pa.clave)
+    : m.estado_mapeo === 'cargo del catálogo'
+      ? cargoPorClave.get(m.clave) ?? cargoPorId.get(m.cargo_id)
+      : historicoPor.get(plano(m.grupo_separacion.replace(/^sin-catalogo:/, '')))
+  if (pa?.clave) inf.porArea.push(`${m.archivo} («${m.cargo_descrito}», ${pa.texto}) → ${cargo?.nombre ?? pa.clave}${m.clave && m.clave !== pa.clave ? ` (el mapa decía ${m.clave})` : ''}`)
   if (!cargo) { inf.esperan.push(`${m.documento} v${m.numero_version} (${m.cargo_descrito}): el cargo ${m.estado_mapeo === 'cargo del catálogo' ? `«${m.clave}» no está` : 'histórico aún no está aprobado'} en ${destino}`); continue }
   const propio = docDeCargo.get(cargo.id)
   if (propio && versiones.some((v) => v.documento_id === propio.id && base(v.archivo_ruta) === m.archivo)) { inf.yaMovidas++; continue }
@@ -77,6 +86,7 @@ const escribirInforme = (hechos) => {
     sec('Documentos de cargo', hechos),
     sec('Esperan (el cargo no está en el destino)', inf.esperan),
     sec('No se hallaron (o no están en un estado que se mueva)', inf.noHallada),
+    sec('Por la regla de área (decisión del dueño, 30-nov-2026)', inf.porArea),
     sec('Cargos con plaza vigente y sin ninguna descripción (las redacta Capital Humano)', sinDescripcion),
   ].join('\n'))
   return archivo
