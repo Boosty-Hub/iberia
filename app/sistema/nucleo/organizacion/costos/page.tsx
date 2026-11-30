@@ -13,7 +13,7 @@ import { Kpi } from '@/components/sistema/ui/kpi'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
 import { cn } from '@/lib/utils'
 
-export const metadata: Metadata = { title: 'Costos · Organización' }
+export const metadata: Metadata = { title: 'Costos · Organización y personas' }
 
 const BASE = '/sistema/nucleo/organizacion/costos'
 const VISTAS = [
@@ -66,7 +66,7 @@ export default async function CostosPage({ searchParams }: PageProps<'/sistema/n
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: 'Costos 🔒' }]}
         acciones={editar && vista === 'componentes' ? <NuevoComponente /> : undefined}
         descripcion={

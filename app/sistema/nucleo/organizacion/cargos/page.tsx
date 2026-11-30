@@ -8,7 +8,7 @@ import { NuevoCargo } from '@/components/sistema/organizacion/nuevo-cargo'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
 
-export const metadata: Metadata = { title: 'Cargos · Organización' }
+export const metadata: Metadata = { title: 'Cargos · Organización y personas' }
 
 /**
  * El catálogo de cargos (Anexo D §4: «directo, con auditoría»): familia,
@@ -49,7 +49,7 @@ export default async function CargosPage({ searchParams }: PageProps<'/sistema/n
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: 'Cargos' }]}
         acciones={puede(sesion, 'sistema:estructura', 'crear') ? <NuevoCargo familias={opcFamilias} /> : undefined}
         descripcion={`Cada cargo con su descripción por secciones (versionada y aprobada), sus plazas, quién las ocupa y lo que hace en los procesos: una fila abre su ficha. El organigrama queda amarrado a los procesos por esta vía: la caja es una plaza y la plaza tiene un cargo. ${editar ? 'Nombre, familia, nivel, sinónimos y estado se editan en la celda (propone). ' : ''}Lo sugerido por los documentos se confirma en «Por confirmar».`}

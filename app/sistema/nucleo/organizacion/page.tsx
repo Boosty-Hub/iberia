@@ -8,7 +8,7 @@ import { Aviso } from '@/components/ui'
 import { puede, puedeDisenar, requerirPermiso } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 
-export const metadata: Metadata = { title: 'Organigrama · Organización' }
+export const metadata: Metadata = { title: 'Organigrama · Organización y personas' }
 
 /**
  * El organigrama (NUC-ORG) como lienzo: se mueve, se despliega con un clic y
@@ -44,7 +44,7 @@ export default async function OrganizacionPage({ searchParams }: PageProps<'/sis
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: esc ? `Organigrama · escenario «${esc.nombre}»` : 'Organigrama' }]}
         cuentas={conciliacion.count ? { '/sistema/nucleo/conciliacion': conciliacion.count } : undefined}
         descripcion={

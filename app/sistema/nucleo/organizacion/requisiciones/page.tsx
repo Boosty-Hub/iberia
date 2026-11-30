@@ -11,7 +11,7 @@ import { KpiMetrica, precargarMetricas } from '@/lib/plataforma/metricas'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
 import { cn } from '@/lib/utils'
 
-export const metadata: Metadata = { title: 'Requisiciones · Organización' }
+export const metadata: Metadata = { title: 'Requisiciones · Organización y personas' }
 
 const RUTA = '/sistema/nucleo/organizacion/requisiciones'
 
@@ -42,7 +42,7 @@ export default async function RequisicionesPage({ searchParams }: PageProps<'/si
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: 'Requisiciones' }]}
         acciones={
           <>

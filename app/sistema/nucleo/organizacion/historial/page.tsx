@@ -7,7 +7,7 @@ import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
 import { CompararFechas } from '@/components/sistema/organizacion/comparar-fechas'
 
-export const metadata: Metadata = { title: 'Historial · Organización' }
+export const metadata: Metadata = { title: 'Historial · Organización y personas' }
 
 /**
  * Historial de la estructura. Arriba, «Comparar fechas» (la estructura de una fecha contra la de otra) y la dotación mes
@@ -23,7 +23,7 @@ export default async function HistorialPage({ searchParams }: PageProps<'/sistem
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: 'Historial' }]}
         descripcion={`Cómo se ha movido la estructura y quién cambió qué y cuándo: unidades, plazas, cargos, personas, el plan, las requisiciones y los escenarios. Nada se borra: un cambio cierra la versión anterior y abre otra.${puede(sesion, 'sistema:costos') ? ' Incluye lo del perímetro de nómina (🔒).' : ''}`}
       />

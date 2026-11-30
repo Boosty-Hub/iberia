@@ -13,7 +13,7 @@ import { BotonAccionIa } from '@/components/sistema/ia/gobierno'
 import { revisarPlazasIa } from '@/components/sistema/ia/acciones'
 import { KpiMetrica, precargarMetricas } from '@/lib/plataforma/metricas'
 
-export const metadata: Metadata = { title: 'Plazas · Organización' }
+export const metadata: Metadata = { title: 'Plazas · Organización y personas' }
 
 /**
  * Las plazas como tabla (NUC-ORG · Explorar): la fuente es `ui.plazas(al, esc)`,
@@ -57,7 +57,7 @@ export default async function PlazasPage({ searchParams }: PageProps<'/sistema/n
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: 'Plazas' }]}
         acciones={
           ia ? (

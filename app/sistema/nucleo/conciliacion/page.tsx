@@ -9,7 +9,7 @@ import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { Kpi } from '@/components/sistema/ui/kpi'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
 
-export const metadata: Metadata = { title: 'Conciliación · Organización' }
+export const metadata: Metadata = { title: 'Conciliación · Organización y personas' }
 
 const RUTA = '/sistema/nucleo/conciliacion'
 
@@ -35,7 +35,7 @@ export default async function ConciliacionPage({ searchParams }: PageProps<'/sis
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: 'Conciliación' }]}
         descripcion="Lo que la carga no pudo decidir sola y espera a Capital Humano o a Calidad. Una fila abre el punto: se resuelve diciendo qué se corrigió, o se descarta con su motivo."
       />

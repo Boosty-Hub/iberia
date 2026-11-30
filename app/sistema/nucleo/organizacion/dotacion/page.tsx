@@ -13,7 +13,7 @@ import { Kpi } from '@/components/sistema/ui/kpi'
 import { KpiMetrica, leerMetrica, precargarMetricas } from '@/lib/plataforma/metricas'
 import { TablaServidor } from '@/components/sistema/ui/tabla-servidor'
 
-export const metadata: Metadata = { title: 'Dotación · Organización' }
+export const metadata: Metadata = { title: 'Dotación · Organización y personas' }
 
 const BASE = '/sistema/nucleo/organizacion'
 
@@ -68,7 +68,7 @@ export default async function DotacionPage({ searchParams }: PageProps<'/sistema
       <CabeceraModulo
         sesion={sesion}
         codigo="NUC-ORG"
-        titulo="Organización"
+        titulo="Organización y personas"
         migas={[{ etiqueta: 'Dotación' }]}
         descripcion={`La dotación al ${fechaLarga(ctx.al)} contra el plan ${anio}: por dirección, y por unidad y cargo en la tabla. Sin costos (están en Costos 🔒).`}
       />
