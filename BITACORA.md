@@ -78,6 +78,10 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 - El 403 del Portal planta (sesión 68) no se repite: 200 y ninguna petición falla.
 - **Tutoriales de Organización y personas regrabados** (12 capítulos, con la voz de Sebastián, nuevo el de Plan por cargo) y
   subidos a producción. Los de Procesos (24/11) quedaron viejos tras el rediseño: en `PENDIENTES.md`.
+- **Dónde quedamos** (Gabriel cerró la sesión aquí): todo en `main` y en producción. Falta, en `PENDIENTES.md`: los videos de
+  Procesos, Formación y las vistas sin video; las dos decisiones de Gabriel (quién aprueba las descripciones de cargo; si el
+  autor descarta su borrador de escenario); los 84 procesos sin flujo; el correo a Capital Humano (borrador, sin enviar) y,
+  con su respuesta, el escenario 2026 y los 2 cargos nuevos del borrador de Gabriel; las 21 sugerencias del plan por cargo.
 
 ## 30 de noviembre · Sesión 69 — Organización y personas, el módulo único (fases 1 a 5)
 
