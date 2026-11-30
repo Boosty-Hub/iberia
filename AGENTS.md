@@ -1338,8 +1338,14 @@ Encargo del dueño: un solo módulo para la estructura y la gente. Maqueta aprob
   Portal planta, enlace y entradas, «No soy yo») · **Datos de Capital Humano 🔒** (la pestaña Padrón de antes: misma puerta,
   edición por propuesta y egreso) · **Historial** (versiones de `empleado_version` y la auditoría de sus plazas). Formación,
   Accesos y Datos de CH salen de `seccionesPadron` (`modulo:empleados` · editar); sin esa casilla no llegan.
-- **Usuarios deja de listar a la gente de Iberia**: las cuentas de Iberia con ficha salen en un recuadro que enlaza a cada
-  ficha; la lista es de las externas (Boosty, pruebas) y las de Iberia sin ficha (que se enlazan ahí). En la ficha, quien tiene
+- **Usuarios es una sola tabla de todas las cuentas** (desde el 30-nov-2026, Gabriel: la de Iberia con ficha salía aparte y no
+  se le podía cambiar el rol ahí). Pestañas por `?vista=` (Todas · Iberia con ficha · Iberia sin ficha · Externas ·
+  Desactivadas, con su cuenta) y búsqueda `?q=` sin tildes (nombre, correo, ficha). En cada fila: la ficha enlazada (abre la
+  ficha de la persona; «Quitar») o, en una de Iberia sin ficha, «Enlazar» con la que coincide por nombre; el rol, que se
+  guarda al elegirlo (`SelectorRol`); activar/desactivar y eliminar con segundo toque (`BotonEliminar`). «Crear usuario» abre
+  el formulario en un popup (`NuevoUsuario`, `app/sistema/administracion/usuarios/controles.tsx`); la ficha del padrón es
+  opcional al crear. `node --env-file=.env.local scripts/plataforma/probar-usuarios.mjs` (15, contra pruebas: popup, alta sin
+  ficha, pestaña, rol y borrado). También en la ficha de la persona, quien tiene
   `modulo:usuarios` ve y cambia el rol, la desactiva o le quita el enlace (`manejarCuenta`, acciones `cuenta.*`); los perfiles
   ajenos solo los lee el nivel administrador (RLS de `profiles`). La ficha de la persona la abre la estructura, el padrón o
   `modulo:usuarios`.

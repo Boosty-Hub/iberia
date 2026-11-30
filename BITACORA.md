@@ -64,6 +64,15 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 30 de noviembre · Sesión 71 — Usuarios en una sola tabla
+
+- **Pedido de Gabriel** (Telegram): una cuenta de Iberia con ficha (creada en Usuarios) salía en el recuadro «Personas de Iberia
+  con cuenta» y ahí no se le podía cambiar el rol (solo en la ficha de la persona, pestaña Accesos). Primero creyó que la ficha
+  del padrón era obligatoria al crear: no lo era (el campo ya ofrecía «Sin ficha»); ahora dice «(opcional)».
+- **Hecho**: Usuarios es una tabla con pestañas (Todas, Iberia con ficha, Iberia sin ficha, Externas, Desactivadas) y búsqueda;
+  el rol cambia en la fila; eliminar pide un segundo toque; «Crear usuario» abre un popup. `probar-usuarios.mjs` 15/15 contra
+  pruebas, capturas a 1440 y 390 px. El tutorial de Usuarios queda por regrabar (`PENDIENTES.md`).
+
 ## 30 de noviembre · Sesión 70 — Plan por cargo, nombre del módulo y respaldo confiable (en producción)
 
 - **Formación › Plan por cargo** (de la maqueta; migración `20261130120000`, `main` `ad1af20`, respaldo previo

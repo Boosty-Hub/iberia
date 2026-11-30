@@ -100,7 +100,7 @@ const RUTAS = [
   { ruta: '/sistema/programa/consumos', marcadores: ['Mes a mes, perfil por perfil', 'Quién dedicó las horas'] },
   { ruta: '/sistema/programa/calendario', marcadores: ['Calendario', 'Próximos 30 días'] },
   { ruta: '/sistema/administracion/roles', marcadores: ['Roles y permisos'] },
-  { ruta: '/sistema/administracion/usuarios', marcadores: ['Provisionar acceso', 'Cuentas'] },
+  { ruta: '/sistema/administracion/usuarios', marcadores: ['Crear usuario', 'Iberia con ficha'] },
   { ruta: '/informe', marcadores: ['arquitectura de IA', 'construcci'] },
 ]
 

@@ -126,10 +126,10 @@ export function CrearUsuario({
         {/* Sin ficha, una cuenta de Iberia entra al programa pero no al canal. */}
         <div className="sm:col-span-2">
           <label htmlFor="empleado_id" className="etiqueta">
-            Ficha del padrón
+            Ficha del padrón <span className="font-normal text-marca-400">(opcional)</span>
           </label>
           <select id="empleado_id" name="empleado_id" defaultValue="" className="campo">
-            <option value="">Sin ficha — no entra al canal (las cuentas de Boosty)</option>
+            <option value="">Sin ficha por ahora — se enlaza después; sin ella no entra al Portal planta</option>
             {fichas.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.rotulo}
