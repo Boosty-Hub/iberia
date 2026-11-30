@@ -104,6 +104,14 @@ viejos y los procesos con los cargos; todo autogestionable y con versiones; y el
   2.748 vínculos cargo↔proceso confirmados (los 151 de **dueño** quedan como sugerencia: confirmarlos cambia la plaza dueña);
   227 descripciones en 96 documentos de cargo; **381 flujos vigentes en 99 procesos** (5.390 actividades, 3.665 con cargo);
   escenario «Organigrama 2026 · por confirmar» en borrador a nombre de Gabriel. Verificado en pantalla (3.4.1).
+- **Dueños de proceso** (Gabriel, 30/11): los 204 procesos vigentes con dueño (sus decisiones sobre los de confianza baja;
+  1.1.1 = Gerente General), cargados como carga inicial sin firma, por su instrucción.
+- **Módulo único «Organización y personas» en producción el 30/11** (respaldo `produccion-2026-11-30T03-43-00`, migraciones
+  `20261130100000` y `110000`, `main` `821dff6`): menú del dominio, lista única de Personas con su ficha (Padrón y accesos y
+  Avance por persona redirigen), Portal planta en Administración, Seguridad y salud aparte, ficha de cargo con su
+  descripción viva y «Por confirmar», procesos por caja del organigrama, Plazas y dotación (tabla, árbol, plan), Resumen con
+  métricas y Escenarios y cambios juntos. Recorrido en producción con la cuenta de Gabriel: carga todo, sin errores.
+  ⚠️ El primer respaldo de esa tanda guardó `control.auditoria` incompleta (12.000 de 38.160): se repitió completo.
 - 🔴 **Se rompió y se reparó en pruebas**: la primera corrida de `probar-autogestion` dio de baja un cargo real de pruebas;
   ya no puede repetirlo. El enlace automático de ejecutores se equivocaba (rol genérico a un cargo): regla corregida.
 
