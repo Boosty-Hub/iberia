@@ -64,6 +64,19 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 1 de diciembre · Sesión 72 — el consumo del asistente de David y los turnos que morían a los 15 min
+
+- **Pedido de Gabriel** (Telegram): David A. Ferreira usó el asistente y «el consumo salía en 12 dólares o más» con un tope de 2,50.
+- **Lo que pasó** (consultado en producción, solo lectura): el 30/11 se le registraron 3,23 USD (15,60 en noviembre), pero dos
+  turnos de Opus (8:17 y 10:08, chat de revisión de código) murieron a los 14 min 30 s: el límite de 15 min de la función de fondo
+  de Netlify. 🔴 El corte de tramo (12 min) solo se revisaba entre vueltas y **nunca se había disparado en producción** (0 de 36);
+  el gasto se anotaba al cerrar, así que quedaron en US$ 0 (estimado real: 4–6 USD cada uno); David no recibió respuesta y la
+  pantalla siguió «Trabajando…» horas, hasta que otra persona lanzó un turno. Los topes se revisan solo al reservar (0,35 con Opus).
+- **Decidió Gabriel**: anotar el gasto tras cada vuelta; **no cortar respuestas por tope**; que el corte por tiempo sea invisible
+  (la respuesta llega completa aunque tarde 18 min); la pantalla avisa un turno sin señal. Cómo quedó: `AGENTS.md` (Gasto e
+  Investigación profunda). Probado en pruebas: corte forzado a segundos con un Excel (2 tramos, respuesta completa), `probar-chat`
+  y `probar-sin-senal`. Abierto para él: Opus solo por excepción para el rol Usuario y limpiar resultados viejos en chats largos.
+
 ## 30 de noviembre · Sesión 71 — Usuarios en una sola tabla
 
 - **Pedido de Gabriel** (Telegram): una cuenta de Iberia con ficha (creada en Usuarios) salía en el recuadro «Personas de Iberia
@@ -647,37 +660,12 @@ en `PENDIENTES.md`.
 
 ## 26 de septiembre · Sesiones 44 y 45 — dos voces, y el curso recorrido por Gabriel
 
-**Dos voces** (encargo de Gabriel): Paola y Sebastián, las dos venezolanas de Azure, a elegir en el
-índice del curso. La elección vale para la clase y para las devoluciones: un solo Ajito. Sebastián
-a −7% da el mismo ritmo (20:09 contra 20:02); los 70 audios costaron 0,31 USD.
-
-- **Azure no estaba sin clave: estaba en pausa.** La prueba gratuita había vencido y la cuenta se
-  iba a borrar el 15 de octubre. Gabriel la pasó a pago por uso y la clave de siempre volvió.
-- 🔴 En producción Ajito devolvía 401 y en local contestaba: el SDK tomaba del entorno de Netlify
-  una `ANTHROPIC_BASE_URL` que no es nuestra. La dirección va fija.
-
-**El curso recorrido por Gabriel** (lección 0 en adelante, 26 y 27 de septiembre). Lo que trajo:
-
-- 🔴 El audio de la lección 0 le decía a todo el mundo el nombre de una trabajadora de ejemplo. Ahora
-  lo muestra una tarjeta del padrón, y «No soy yo» abre dónde escribir quién es (aviso para Capital
-  Humano, no dato).
-- 🔴 El audio siguiente salía mientras Ajito seguía pensando. La lección espera la devolución, y
-  desde el 27, también a que se oiga la mitad; lo siguiente aparece al oír la mitad de cada audio,
-  con una manito en el play.
-- 🔴 **Ninguna respuesta hablada había recibido nunca su devolución**: la ruta tomaba el `.wav` por
-  una foto ilegible.
-- Ajito sabe la fecha y la hora, busca en internet donde se le pregunta libre (nunca en la 7), no
-  ofrece datos de adentro de Iberia y no habla de política.
-- La barra se arrastra, cada audio dice «3 de 8», los botones que avanzan laten, la nota de voz está
-  siempre a mano, el apodo y el ✓ de «ya oído» se guardan, la foto se manda sola.
-- **Ajito dibuja** con `gpt-image-2.5-flare`, que eligió Gabriel entre cuatro. Un filtro revisa el
-  pedido antes, y lo que no va recibe los textos que Gabriel aprobó. 🔴 Para el generador «Iberia»
-  era la aerolínea: ahora se le pasa el logo verdadero. El escudo se publica en el feed.
-- **Ajito deja de avisar quién lee** lo que le cuentan: se dice una vez, en la lección 0. Y la regla
-  de la lección 7 pasó a «la información sensible no se comparte si no hace falta». Audios
-  regrabados.
-- 🔴 Las verificaciones habían dejado 115 archivos huérfanos en el bucket. Barridos, y
-  `probar:supabase` avisa si vuelve a pasar.
+Compactada el 1/12; la versión larga: `git show 070fa5b:BITACORA.md`. Dos voces a elegir (Paola y Sebastián, un solo Ajito para
+clase y devoluciones); Azure estaba en pausa y Gabriel lo pasó a pago por uso; 🔴 en producción el SDK tomaba una
+`ANTHROPIC_BASE_URL` de Netlify (la dirección va fija). Del recorrido de Gabriel: el nombre de ejemplo del audio pasó a la
+tarjeta del padrón con «No soy yo»; la lección espera la devolución y la mitad de cada audio; 🔴 ninguna respuesta hablada
+recibía devolución (el `.wav` se tomaba por foto); Ajito dibuja con `gpt-image-2.5-flare` tras un filtro; se dice una sola vez
+quién lee; 115 archivos huérfanos barridos.
 
 ---
 

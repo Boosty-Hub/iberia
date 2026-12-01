@@ -128,32 +128,47 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
     if (primerTokenMs === null) primerTokenMs = Date.now() - inicio
   }
 
+  // Se acabó el tramo de la función de fondo: se guarda todo y sigue en otro (la persona no ve el corte).
+  const seguirEnOtroTramo = (): ResultadoMotor => {
+    const continuacion: EstadoAnthropic = {
+      mensajes,
+      contenedor,
+      uso,
+      modeloServido,
+      primerTokenMs,
+      textos,
+      bloques,
+      fuentes: [...fuentes],
+      generados: [...generados],
+      pasos: [...pasos.values()],
+      pensamiento,
+      vueltas: vuelta,
+      cierre,
+    }
+    return { texto: '', bloques: [], uso: usoVacio(), contenedorId: contenedor, modeloServido, primerTokenMs, estado: 'continuar', continuacion }
+  }
+
   try {
     for (; vuelta < maxVueltas; vuelta++) {
-      // Se acabó el tramo de la función de fondo: se guarda todo y sigue en otro.
-      if (ctx.limiteMs && Date.now() - inicio > ctx.limiteMs) {
-        const continuacion: EstadoAnthropic = {
-          mensajes,
-          contenedor,
-          uso,
-          modeloServido,
-          primerTokenMs,
-          textos,
-          bloques,
-          fuentes: [...fuentes],
-          generados: [...generados],
-          pasos: [...pasos.values()],
-          pensamiento,
-          vueltas: vuelta,
-          cierre,
-        }
-        return { texto: '', bloques: [], uso: usoVacio(), contenedorId: contenedor, modeloServido, primerTokenMs, estado: 'continuar', continuacion }
-      }
+      if (ctx.limiteMs && Date.now() - inicio > ctx.limiteMs) return seguirEnOtroTramo()
       // El tope de la investigación es duro: pasado, se cierra con lo que hay.
       if (ctx.topeUsd !== null && uso.costoUsd >= ctx.topeUsd) {
         textos.push('_(Se alcanzó el tope de gasto de esta investigación; el resultado llega hasta aquí.)_')
         break
       }
+      // La vuelta se corta si la persona detiene o si el tramo llega a su corte duro (`corteDuroMs`).
+      const corte = new AbortController()
+      let cortadoPorTiempo = false
+      const alDetener = () => corte.abort()
+      ctx.senal.addEventListener('abort', alDetener)
+      if (ctx.senal.aborted) corte.abort()
+      const reloj =
+        ctx.corteDuroMs !== null
+          ? setTimeout(() => {
+              cortadoPorTiempo = true
+              corte.abort()
+            }, Math.max(0, inicio + ctx.corteDuroMs - Date.now()))
+          : undefined
       const stream = cliente.beta.messages.stream(
         {
           model: ctx.modelo,
@@ -179,31 +194,63 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
           cache_control: { type: 'ephemeral' },
           messages: mensajes,
         },
-        { signal: ctx.senal }
+        { signal: corte.signal }
       )
 
+      // Lo que esta vuelta va mostrando en pantalla, por si hay que deshacerlo (corte por tiempo).
+      const emitido = { texto: 0, pensamiento: 0, pasos: [] as string[], salida: 0 }
+      let entradaVista: Pick<Uso, 'entrada' | 'cacheLee' | 'cacheEscribe'> | null = null
       stream.on('streamEvent', (ev) => {
-        if (ev.type === 'content_block_start') {
+        if (ev.type === 'message_start') {
+          const u = ev.message.usage
+          entradaVista = { entrada: u.input_tokens, cacheLee: u.cache_read_input_tokens ?? 0, cacheEscribe: u.cache_creation_input_tokens ?? 0 }
+        } else if (ev.type === 'content_block_start') {
           const b = ev.content_block as { type: string; id?: string; name?: string }
           if ((b.type === 'server_tool_use' || b.type === 'tool_use') && b.id) {
             const t = TITULO_HERRAMIENTA[b.name ?? ''] ?? { herramienta: 'otra' as const, titulo: 'Trabajando' }
             const paso = { tipo: 'paso' as const, id: b.id, herramienta: t.herramienta, titulo: t.titulo, estado: 'corriendo' as const }
             pasos.set(b.id, paso)
+            emitido.pasos.push(b.id)
             ctx.emitir({ t: 'paso', turno: ctx.turno, paso })
             marcarPrimero()
           }
         } else if (ev.type === 'content_block_delta') {
           if (ev.delta.type === 'text_delta') {
             marcarPrimero()
+            emitido.texto += ev.delta.text.length
+            emitido.salida += ev.delta.text.length
             ctx.emitir({ t: 'texto', turno: ctx.turno, d: ev.delta.text })
           } else if (ev.delta.type === 'thinking_delta') {
             marcarPrimero()
+            emitido.pensamiento += ev.delta.thinking.length
+            emitido.salida += ev.delta.thinking.length
             ctx.emitir({ t: 'pensamiento', turno: ctx.turno, d: ev.delta.thinking })
+          } else if (ev.delta.type === 'input_json_delta') {
+            emitido.salida += ev.delta.partial_json.length
           }
         }
       })
 
-      const final = await stream.finalMessage()
+      let final: Anthropic.Beta.BetaMessage
+      try {
+        final = await stream.finalMessage()
+      } catch (e) {
+        if (!cortadoPorTiempo || ctx.senal.aborted) throw e
+        // Corte por tiempo a mitad de la vuelta (1-dic-2026): Netlify mata la función a los 15 min y la
+        // vuelta que arrancó antes del tramo seguía corriendo. Se deshace lo que la vuelta mostró, se anota lo
+        // que ya se cobró (la entrada exacta de `message_start`; la salida, estimada por los caracteres) y la
+        // misma vuelta se repite en el tramo siguiente, con la caché caliente. La persona no ve el corte.
+        for (const id of emitido.pasos) pasos.delete(id)
+        ctx.emitir({ t: 'retroceder', turno: ctx.turno, texto: emitido.texto, pensamiento: emitido.pensamiento, pasos: emitido.pasos })
+        const vista = entradaVista as Pick<Uso, 'entrada' | 'cacheLee' | 'cacheEscribe'> | null
+        const parcial = { entrada: vista?.entrada ?? 0, cacheLee: vista?.cacheLee ?? 0, cacheEscribe: vista?.cacheEscribe ?? 0, salida: Math.ceil(emitido.salida / 3), busquedas: 0 }
+        uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), parcial) })
+        ctx.anotarUso?.(uso)
+        return seguirEnOtroTramo()
+      } finally {
+        clearTimeout(reloj)
+        ctx.senal.removeEventListener('abort', alDetener)
+      }
       modeloServido = final.model ?? modeloServido
       contenedor = final.container?.id ?? contenedor
       const u = final.usage

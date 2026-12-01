@@ -64,6 +64,10 @@ export type Politica = {
  * alta dejaba sin usar el último tramo de cada ventana. Se recalibra con el primer mes real. La usan el ejecutor y la
  * pantalla, que cierra el chat cuando ya no cabe un turno.
  */
+/** Un turno corriendo sin latido (va cada 30 s) por más de esto se da por muerto: la pantalla lo cierra (1-dic-2026). */
+export const SIN_SENAL_MS = 5 * 60_000
+export const TEXTO_SIN_SENAL = 'La respuesta se interrumpió porque el servidor dejó de responder. Puedes reintentarla.'
+
 export const RESERVA_POR_MODELO: Record<string, number> = {
   'claude-opus-5-5': 0.35,
   'claude-sonnet-5-5': 0.15,
@@ -156,6 +160,8 @@ export type EventoTurno =
   | { t: 'texto'; turno: string; d: string }
   | { t: 'pensamiento'; turno: string; d: string }
   | { t: 'paso'; turno: string; paso: Extract<Bloque, { tipo: 'paso' }> }
+  /** Corte por tiempo a mitad de una vuelta: se deshace lo que esa vuelta mostró (caracteres del final y pasos); la vuelta se repite. */
+  | { t: 'retroceder'; turno: string; texto: number; pensamiento: number; pasos: string[] }
   | { t: 'bloque'; turno: string; bloque: Bloque }
   | { t: 'fin'; turno: string; estado: EstadoTurno; mensaje: string | null; error?: string | null }
   /** Un mensaje nuevo de una persona en un chat compartido (los demás lo leen por su id). */

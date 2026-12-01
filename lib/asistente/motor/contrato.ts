@@ -67,6 +67,12 @@ export type ContextoMotor = {
   topeUsd: number | null
   /** Pasado este tiempo, el motor guarda su estado y pide otro tramo (función de fondo de 15 min). Null = sin límite. */
   limiteMs: number | null
+  /**
+   * Pasado este tiempo desde que arrancó el tramo, la vuelta en curso se corta aunque esté a mitad y el turno
+   * sigue en otro tramo (repite esa vuelta). `limiteMs` solo se revisa entre vueltas, y una vuelta larga
+   * llegaba viva a los 15 min de Netlify. Null = sin corte.
+   */
+  corteDuroMs: number | null
   /** Un archivo del chat por su id (el que trajo una herramienta a mitad del turno, para montarlo). */
   archivoPorId: (id: string) => Promise<ArchivoTurno | null>
   /** El estado que dejó el tramo anterior, para reanudar. */

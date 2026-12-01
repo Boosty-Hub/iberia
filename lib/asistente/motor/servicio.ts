@@ -82,7 +82,20 @@ export function tramoMs(): number {
   const fijo = Number(process.env.ASISTENTE_TRAMO_MS)
   if (fijo > 0) return fijo
   const modo = modoEjecutor()
-  return modo === 'netlify' ? 12 * 60_000 : modo === 'supabase' ? 4 * 60_000 : 0
+  // Netlify: 8 min entre vueltas (antes 12: una vuelta de varios minutos que arrancaba a los 11 llegaba viva a los 15
+  // y la función moría sin cerrar; pasó el 30-nov-2026). El corte duro de abajo cubre la vuelta que aun así se alarga.
+  return modo === 'netlify' ? 8 * 60_000 : modo === 'supabase' ? 4 * 60_000 : 0
+}
+
+/**
+ * Pasado esto desde que arrancó el tramo, la vuelta en curso se corta aunque esté a mitad y el turno sigue en otro
+ * tramo (0 = sin corte). Netlify mata la función de fondo a los 15 min; se deja minuto y medio para guardar y relanzar.
+ */
+export function corteDuroMs(): number {
+  const fijo = Number(process.env.ASISTENTE_CORTE_MS)
+  if (fijo > 0) return fijo
+  const modo = modoEjecutor()
+  return modo === 'netlify' ? 13.5 * 60_000 : modo === 'supabase' ? 6 * 60_000 : 0
 }
 
 /**

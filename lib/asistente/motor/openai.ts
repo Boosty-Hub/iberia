@@ -238,6 +238,7 @@ export async function ejecutarOpenAI(ctx: ContextoMotor, precioDe: (modelo: stri
                 puedeProgramar: false,
                 topeUsd: null,
                 limiteMs: null,
+                corteDuroMs: null,
                 reanudar: null,
                 // Lo que escribe el procesador no es la respuesta: no se transmite como texto.
                 emitir: (e) => {

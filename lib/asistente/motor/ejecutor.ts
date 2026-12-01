@@ -1,7 +1,7 @@
 import { toFile } from '@anthropic-ai/sdk'
 import { RESERVA_POR_MODELO, type Bloque, type ClaseArtefacto, type Esfuerzo, type Motor } from '../tipos'
 import type { Database } from '../../database.types'
-import { BETA_ARCHIVOS, crearAnthropic, crearServicio, enOtraInvocacion, lanzarRemoto, modoEjecutor, secretoAsistente, tramoMs, urlBase, type BaseServicio } from './servicio'
+import { BETA_ARCHIVOS, crearAnthropic, corteDuroMs, crearServicio, enOtraInvocacion, lanzarRemoto, secretoAsistente, tramoMs, urlBase, type BaseServicio } from './servicio'
 import { Emisor } from './emisor'
 import { instruccionesSistema } from './instrucciones'
 import { ejecutarAnthropic, mensajeDeError } from './anthropic'
@@ -21,9 +21,10 @@ const PRECIO_DEFECTO: Precio = { entrada: 4, salida: 20, cacheLee: 0.2, cacheEsc
 
 /** El tramo del ejecutor remoto: pasado esto, el turno guarda su estado y sigue en otra invocación. */
 const TRAMO_MS = tramoMs()
-// En Supabase cada invocación aguanta 400 s (no 15 min): más tramos, y ninguno sin límite.
-const MAX_TRAMOS = modoEjecutor() === 'supabase' ? 8 : 4
-const ULTIMO_SIN_LIMITE = modoEjecutor() !== 'supabase'
+const CORTE_DURO_MS = corteDuroMs()
+// Ningún tramo corre sin límite: en Netlify «sin límite» era morir a los 15 min sin cerrar (1-dic-2026).
+// 8 tramos de 8 a 13,5 min en Netlify (más de una hora); en Supabase cada invocación aguanta 400 s.
+const MAX_TRAMOS = 8
 
 export type OpcionesTurno = {
   token?: string | null
@@ -297,8 +298,9 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
       modo: investigacion ? 'investigacion' : 'normal',
       puedeProgramar: !turno.corrida_id && puedeMotor('herramientas') && !!(pol as { puede_programar?: boolean } | null)?.puede_programar,
       topeUsd: investigacion ? Number(config.tope_investigacion_usd) : null,
-      // Solo el motor de Anthropic se parte en tramos; en Netlify el último tramo corre sin límite.
-      limiteMs: turno.motor === 'anthropic' && TRAMO_MS > 0 && (turno.tramos < MAX_TRAMOS - 1 || !ULTIMO_SIN_LIMITE) ? TRAMO_MS : null,
+      // Solo el motor de Anthropic se parte en tramos.
+      limiteMs: turno.motor === 'anthropic' && TRAMO_MS > 0 ? TRAMO_MS : null,
+      corteDuroMs: turno.motor === 'anthropic' && CORTE_DURO_MS > 0 ? CORTE_DURO_MS : null,
       reanudar: reanuda ? turno.continuacion : null,
       anotarUso,
     }
@@ -319,8 +321,16 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
     }
 
     if (r.estado === 'continuar' && turno.tramos + 1 >= MAX_TRAMOS) {
-      // En Supabase ningún tramo corre sin límite: pasado el último, el turno se cierra con lo que haya.
-      r = { ...r, estado: 'fallido', error: `El turno pasó el tiempo máximo (${MAX_TRAMOS} tramos de ${Math.round(TRAMO_MS / 60_000)} min).` } as ResultadoMotor
+      // Pasado el último tramo, el turno se cierra con lo que haya: el texto y el gasto que traía la continuación
+      // (el resultado «continuar» viene con el uso en cero y pisaría lo anotado).
+      const c = (r.continuacion ?? {}) as { textos?: string[]; uso?: Uso }
+      r = {
+        ...r,
+        texto: (c.textos ?? []).join('\n\n'),
+        uso: c.uso ?? r.uso,
+        estado: 'fallido',
+        error: `El turno pasó el tiempo máximo (${MAX_TRAMOS} tramos).`,
+      } as ResultadoMotor
     }
     if (r.estado === 'continuar') {
       // Se acabó el tramo: el estado del motor queda en el turno y sigue en otra invocación.

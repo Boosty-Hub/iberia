@@ -40,7 +40,8 @@ un PR de afuera.
 | `MICROSOFT_CLAVE_PRIVADA`, `MICROSOFT_CERTIFICADO` | — (🔴 nunca en Netlify) | El certificado de la app de Microsoft 365 (fase 7) **va en Supabase Vault** (`subir-certificado-microsoft.mjs --destino produccion --confirmo`, cargado el 26-nov): AWS Lambda limita a 4 KB el total de variables de cada función y el certificado solo pesa ~3,4 KB. En `.env.local` quedan de respaldo para local |
 | `ASISTENTE_LOCAL_CLAVE` | producción · secreta, opcional | La clave del servidor de modelos de Iberia (fase 6), si la pide |
 | `ASISTENTE_MS_LOGIN_URL`, `ASISTENTE_GRAPH_URL` | — (🔴 nunca en Netlify) | Solo para la prueba de la fase 7 (el simulador local) |
-| `ASISTENTE_TRAMO_MS` | — (no se carga) | Solo para probar: el tramo tras el que un turno largo guarda su estado y sigue en otra invocación. En Netlify vale 12 min sin la variable |
+| `ASISTENTE_TRAMO_MS` | — (no se carga) | Solo para probar: el tramo tras el que un turno largo guarda su estado y sigue en otra invocación. En Netlify vale 8 min sin la variable |
+| `ASISTENTE_CORTE_MS` | — (no se carga) | Solo para probar: el corte duro que interrumpe la vuelta en curso y sigue en otro tramo. En Netlify vale 13,5 min sin la variable |
 | `ASISTENTE_CORREO_DESVIO` | — (🔴 nunca en Netlify) | Solo para el dev de pruebas: manda todo correo de las tareas a esa dirección (`delivered@resend.dev`, la casilla de prueba de Resend) |
 
 Usa además `ANTHROPIC_API_KEY_SALDO`, `OPENAI_API_KEY`, `RESEND_API_KEY` y `SUPABASE_SECRET_KEY`, que ya están.

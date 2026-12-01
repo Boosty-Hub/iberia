@@ -22,10 +22,12 @@ import {
   type ModeloCatalogo,
   type Politica,
   estadoCupo,
+  SIN_SENAL_MS,
+  TEXTO_SIN_SENAL,
   type EstadoCupo,
 } from '@/lib/asistente/tipos'
 import type { ArchivoVista, ChatLista, MensajeVista, TurnoVista } from '@/lib/asistente/datos'
-import { calificar, confirmarSubida, crearChat, detenerTurno, enviarMensaje, prepararSubida, reintentarTurno } from './acciones'
+import { calificar, cerrarTurnoSinSenal, confirmarSubida, crearChat, detenerTurno, enviarMensaje, prepararSubida, reintentarTurno } from './acciones'
 import { adjuntarDeBiblioteca, buscarEnBiblioteca, type ItemBiblioteca } from '@/components/sistema/archivos/acciones'
 import { buscarEnMicrosoft, estadoArchivosMicrosoft, traerDeMicrosoft, type EstadoM365 } from './acciones-m365'
 import type { ItemMicrosoft } from '@/lib/asistente/microsoft-archivos'
@@ -348,6 +350,14 @@ export function ChatAsistente(props: {
         if (e.t === 'texto') return { ...base, estado: 'corriendo', texto: base.texto + e.d }
         if (e.t === 'pensamiento') return { ...base, estado: 'corriendo', pensamiento: base.pensamiento + e.d }
         if (e.t === 'paso') return { ...base, estado: 'corriendo', pasos: [...base.pasos.filter((p) => p.id !== e.paso.id), e.paso] }
+        // Corte por tiempo a mitad de una vuelta: se quita lo que esa vuelta mostró; el motor la repite en el tramo siguiente.
+        if (e.t === 'retroceder')
+          return {
+            ...base,
+            texto: base.texto.slice(0, Math.max(0, base.texto.length - e.texto)),
+            pensamiento: base.pensamiento.slice(0, Math.max(0, base.pensamiento.length - e.pensamiento)),
+            pasos: base.pasos.filter((p) => !e.pasos.includes(p.id)),
+          }
         if (e.t === 'bloque') {
           // Como en Claude: el artefacto se abre solo en el panel apenas existe (o cambia de versión).
           const a = comoArtefacto(e.bloque)
@@ -397,8 +407,18 @@ export function ChatAsistente(props: {
     if (!turno || turno.id === 'pendiente') return
     const id = turno.id
     const t = setInterval(async () => {
-      const { data } = await supabase.schema('asistente').from('turno').select('estado, error').eq('id', id).maybeSingle()
-      if (!data || data.estado === 'en_cola' || data.estado === 'corriendo') return
+      const { data } = await supabase.schema('asistente').from('turno').select('estado, error, latido, tramos').eq('id', id).maybeSingle()
+      if (!data) return
+      if (data.estado === 'en_cola' || data.estado === 'corriendo') {
+        // Sin señal de vida (el latido va cada 30 s): la función murió. Se cierra y se ofrece reintentar, en vez de
+        // quedarse horas en «Trabajando…» (pasó el 30-nov-2026). Un turno en cola que aún no arrancó no late.
+        const vivo = data.estado === 'en_cola' && !data.tramos ? true : !data.latido || Date.now() - Date.parse(data.latido) < SIN_SENAL_MS
+        if (vivo) return
+        const r = await cerrarTurnoSinSenal(id)
+        if (!r.ok) return
+        void cerrarTurno(id, null, 'fallido', TEXTO_SIN_SENAL)
+        return
+      }
       const { data: m } = await supabase.schema('asistente').from('mensaje').select('id').eq('turno_id', id).eq('rol', 'asistente').maybeSingle()
       void cerrarTurno(id, m?.id ?? null, data.estado as EstadoTurno, data.error)
     }, 4000)

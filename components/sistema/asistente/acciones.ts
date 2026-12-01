@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requerirPermiso } from '@/lib/auth'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { catalogoModelos, lanzarTurno, miPolitica, tokenDeSesion } from '@/lib/asistente/servidor'
-import { MAX_BYTES_ARCHIVO, dentroDelMaximo, type Esfuerzo } from '@/lib/asistente/tipos'
+import { MAX_BYTES_ARCHIVO, SIN_SENAL_MS, TEXTO_SIN_SENAL, dentroDelMaximo, type Esfuerzo } from '@/lib/asistente/tipos'
 import { Emisor } from '@/lib/asistente/motor/emisor'
 import { ORIGEN_PROPIO, borrarCopiaAnthropic } from '@/lib/archivos/servidor'
 
@@ -206,6 +206,28 @@ export async function detenerTurno(turnoId: string): Promise<Resultado<object>> 
   const supabase = await createClient()
   const { error } = await supabase.schema('asistente').from('turno').update({ detener: true }).eq('id', turnoId).eq('solicitante', sesion.userId)
   return error ? { ok: false, error: 'No se pudo detener.' } : { ok: true }
+}
+
+/**
+ * Cierra un turno propio que se quedó sin señal de vida (la función de fondo murió): fallido, sin reserva y con
+ * su aviso. Lo pide la pantalla al ver el latido vencido; la base lo vuelve a comprobar, así que no cierra uno vivo.
+ * El gasto ya anotado por vuelta se queda (1-dic-2026).
+ */
+export async function cerrarTurnoSinSenal(turnoId: string): Promise<Resultado<object>> {
+  const sesion = await requerirPermiso('sistema:asistente')
+  if (!UUID.test(turnoId)) return { ok: false, error: 'Turno no válido.' }
+  const limite = new Date(Date.now() - SIN_SENAL_MS).toISOString()
+  const { data, error } = await createAdminClient()
+    .schema('asistente')
+    .from('turno')
+    .update({ estado: 'fallido', reserva_usd: 0, error: TEXTO_SIN_SENAL, terminado_en: new Date().toISOString() })
+    .eq('id', turnoId)
+    .eq('solicitante', sesion.userId)
+    .in('estado', ['corriendo', 'en_cola'])
+    .lt('latido', limite)
+    .select('id')
+  if (error) return { ok: false, error: 'No se pudo cerrar el turno.' }
+  return data?.length ? { ok: true } : { ok: false, error: 'El turno sigue vivo.' }
 }
 
 export async function calificar(mensajeId: string, valor: -1 | 1 | null, nota?: string): Promise<Resultado<object>> {

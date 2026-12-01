@@ -233,6 +233,7 @@ export async function ejecutarLocal(ctx: ContextoMotor, precioDe: (modelo: strin
                 puedeProgramar: false,
                 topeUsd: null,
                 limiteMs: null,
+                corteDuroMs: null,
                 reanudar: null,
                 emitir: (e) => {
                   if (e.t !== 'texto') ctx.emitir(e)

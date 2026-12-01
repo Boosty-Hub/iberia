@@ -1596,6 +1596,11 @@ migraciones `20261126100000_asistente` a `…190000_asistente_fase7`, una por fa
   US$ 10 por 1.000), **no** en `ia.actividad`: el tope diario de la IA de la plataforma (US$ 2) es de las capacidades de
   los módulos. El interruptor general de IA y la capacidad `NUC-ASI-IA-01` sí apagan el asistente. Título y categoría de
   cada turno los pone Haiku 5.5 (`motor/titulo.ts`); se guarda la categoría, nunca el contenido.
+  - **Se anota tras cada vuelta** (`ctx.anotarUso`, 1-dic-2026), no solo al cerrar: si la función muere, lo cobrado queda en el
+    turno y cuenta contra los topes. Los topes **no cortan una respuesta a mitad** (decisión de Gabriel): se revisan al reservar.
+  - **Un turno sin latido** (va cada 30 s) por más de `SIN_SENAL_MS` (5 min) lo cierra la pantalla con `cerrarTurnoSinSenal`
+    (la base vuelve a mirar el latido): fallido con su aviso y «Reintentar», en vez de quedarse horas en «Trabajando…».
+    `node --env-file=.env.local scripts/asistente/probar-sin-senal.mjs` (pruebas, sin gastar API).
 - **Fase 2 · datos de la plataforma** (migración `20261126140000_asistente_fase2`). El asistente **nunca ve más que la
   persona**: el ejecutor recibe el token de su sesión (`tokenDeSesion()`, renovado si le quedan menos de 20 min; viaja de
   servidor a servidor y no se guarda) y cada consulta va a la ruta interna `/api/asistente/fuente` (pública en
@@ -1666,9 +1671,15 @@ migraciones `20261126100000_asistente` a `…190000_asistente_fase7`, una por fa
     lo muestra en «Mis tableros» (`components/sistema/asistente/mis-tableros.tsx`) con «Datos al» y una vista previa a escala.
   - **Investigación profunda** (`turno.modo = 'investigacion'`, el botón «Investigación» de la caja): más vueltas (60), más
     búsquedas (20), instrucciones de plan, informe y fuentes, y su tope (`config.tope_investigacion_usd`, que también es lo que
-    reserva; al 80 % se le pide cerrar). **Un turno largo se parte en tramos**: pasado `TRAMO_MS` (12 min en Netlify), el motor de
-    Anthropic devuelve `continuar` con su estado, el ejecutor lo guarda en `turno.continuacion` y se relanza (otra invocación de la
-    función de fondo; en local, en la misma); el último de 4 tramos corre sin límite. OpenAI no se parte en tramos.
+    reserva; al 80 % se le pide cerrar). **Un turno largo se parte en tramos**, sin que la persona lo note (sigue viendo el avance
+    y la respuesta llega al final): pasado `tramoMs()` (8 min en Netlify) el motor de Anthropic, **entre vueltas**, devuelve
+    `continuar` con su estado, el ejecutor lo guarda en `turno.continuacion` y se relanza (otra invocación de la función de fondo;
+    en local, en la misma). Y pasado `corteDuroMs()` (13,5 min en Netlify) **corta la vuelta en curso aunque esté a mitad**: deshace
+    en pantalla lo que esa vuelta mostró (evento `retroceder`), anota lo cobrado (entrada de `message_start`, salida estimada) y
+    la repite en el tramo siguiente. Hasta 8 tramos y **ninguno sin límite** (pasado el último, fallido con el texto y el gasto que
+    traía). OpenAI no se parte en tramos. Para probarlo: `ASISTENTE_TRAMO_MS` y `ASISTENTE_CORTE_MS` en segundos al levantar el dev.
+    ⚠️ Hasta el 1-dic-2026 el corte solo se revisaba entre vueltas (a los 12 min) y el último tramo iba sin límite: una vuelta de
+    varios minutos llegaba viva a los 15 min de Netlify, la función moría sin cerrar y el turno quedaba sin respuesta y en US$ 0.
   - ⚠️ **Fechas en un componente de cliente**: `Intl` no escribe igual en Node que en el navegador y rompe la hidratación. Las de
     Tareas llegan escritas desde el servidor (`fechaCaracas`).
 - **Fase 6 · el motor local** (migración `20261126180000_asistente_fase6`). Un servidor de modelos de Iberia con **Chat
