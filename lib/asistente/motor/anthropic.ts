@@ -215,6 +215,7 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
         busquedas: u.server_tool_use?.web_search_requests ?? 0,
       }
       uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), parcial) })
+      ctx.anotarUso?.(uso)
 
       const resultadosHtml: Anthropic.Beta.BetaToolResultBlockParam[] = []
       // Lo que una herramienta trajo a mitad del turno (un Excel de OneDrive) se monta en el contenedor con los resultados.

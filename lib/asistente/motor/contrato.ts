@@ -71,6 +71,12 @@ export type ContextoMotor = {
   archivoPorId: (id: string) => Promise<ArchivoTurno | null>
   /** El estado que dejó el tramo anterior, para reanudar. */
   reanudar: unknown | null
+  /**
+   * El gasto acumulado del turno, después de cada vuelta (el motor lo llama con el total, no con la vuelta).
+   * Lo anota el ejecutor en el turno en el acto: si la función muere a mitad (el límite de 15 min de Netlify),
+   * lo que Anthropic ya cobró queda registrado y cuenta contra los topes (1-dic-2026).
+   */
+  anotarUso?: (uso: Uso) => void
 }
 
 export type Uso = { entrada: number; salida: number; cacheLee: number; cacheEscribe: number; busquedas: number; costoUsd: number }

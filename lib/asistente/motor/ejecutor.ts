@@ -12,7 +12,7 @@ import { prepararDatos } from './datos'
 import type { ApiMemoria } from './memoria'
 import { INSTRUCCIONES_INVESTIGACION } from './tareas'
 import { consolidarChat } from './consolidar'
-import type { ArchivoTurno, ArtefactoTurno, ContextoMotor, Precio, ResultadoMotor, TurnoHistorial } from './contrato'
+import type { ArchivoTurno, ArtefactoTurno, ContextoMotor, Precio, ResultadoMotor, TurnoHistorial, Uso } from './contrato'
 
 /** Lo que se reserva antes de correr (vive en `tipos.ts`: la pantalla la usa para cerrar el chat al llegar al tope). */
 const RESERVA = RESERVA_POR_MODELO
@@ -245,6 +245,25 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
     const desde = notaDesde ? `[El usuario pregunta desde la plataforma, en ${notaDesde.texto.slice(7)}. Si la pregunta es sobre eso, búscalo con tus herramientas de datos.]
 
 ` : ''
+    // El gasto se anota después de cada vuelta, en cola (una escritura a la vez, en orden): si la función
+    // muere a mitad —el límite de 15 min de Netlify—, lo cobrado queda en el turno y cuenta contra los topes.
+    // Antes solo se anotaba al cerrar, y un turno caído quedaba en US$ 0 (David, 30-nov-2026).
+    let anotaciones: Promise<unknown> = Promise.resolve()
+    const anotarUso = (u: Uso) => {
+      const fila = {
+        tokens_entrada: u.entrada,
+        tokens_salida: u.salida,
+        tokens_cache_lee: u.cacheLee,
+        tokens_cache_escribe: u.cacheEscribe,
+        busquedas: u.busquedas,
+        costo_usd: Math.round(u.costoUsd * 100000) / 100000,
+        latido: new Date().toISOString(),
+      }
+      anotaciones = anotaciones
+        .then(() => db.schema('asistente').from('turno').update(fila).eq('id', turnoId))
+        .catch((e) => console.error('[asistente] no se pudo anotar el gasto', turnoId, e))
+    }
+
     const vigente = !!chat.contenedor_id && !!chat.contenedor_usado_en && Date.now() - Date.parse(chat.contenedor_usado_en) < 25 * 86_400_000
     const ctx: ContextoMotor = {
       turno: turnoId,
@@ -281,6 +300,7 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
       // Solo el motor de Anthropic se parte en tramos; en Netlify el último tramo corre sin límite.
       limiteMs: turno.motor === 'anthropic' && TRAMO_MS > 0 && (turno.tramos < MAX_TRAMOS - 1 || !ULTIMO_SIN_LIMITE) ? TRAMO_MS : null,
       reanudar: reanuda ? turno.continuacion : null,
+      anotarUso,
     }
 
     const inicio = Date.now()
@@ -294,6 +314,8 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
       } else r = await ejecutarOpenAI(ctx, precioDe, turno.motor as Motor)
     } finally {
       clearInterval(vigia)
+      // Que ninguna anotación pendiente pise lo que se escribe al cerrar.
+      await anotaciones
     }
 
     if (r.estado === 'continuar' && turno.tramos + 1 >= MAX_TRAMOS) {

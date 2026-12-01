@@ -167,6 +167,7 @@ export async function ejecutarLocal(ctx: ContextoMotor, precioDe: (modelo: strin
         const cacheLee = r.uso.prompt_tokens_details?.cached_tokens ?? 0
         const parcial = { entrada: Math.max(0, (r.uso.prompt_tokens ?? 0) - cacheLee), salida: r.uso.completion_tokens ?? 0, cacheLee, cacheEscribe: 0, busquedas: 0 }
         uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(ctx.modelo), parcial) })
+        ctx.anotarUso?.(uso)
       }
       if (r.texto.trim()) textos.push(r.texto.trim())
       if (!r.llamadas.length) break
@@ -242,6 +243,7 @@ export async function ejecutarLocal(ctx: ContextoMotor, precioDe: (modelo: strin
             contenedor = sub.contenedorId ?? contenedor
             vigente = true
             uso = sumarUso(uso, { costoUsd: sub.uso.costoUsd })
+            ctx.anotarUso?.(uso)
             for (const b of sub.bloques) if (b.tipo === 'archivo' || b.tipo === 'artefacto') bloques.push(b)
             salida = sub.estado === 'listo' ? sub.texto || 'Listo.' : `No se pudo procesar: ${sub.error ?? 'error'}`
             error = sub.estado !== 'listo'

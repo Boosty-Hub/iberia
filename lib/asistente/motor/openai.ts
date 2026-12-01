@@ -158,6 +158,7 @@ export async function ejecutarOpenAI(ctx: ContextoMotor, precioDe: (modelo: stri
         busquedas: salida.filter((o) => o.type === 'web_search_call').length,
       }
       uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(ctx.modelo), parcial) })
+      ctx.anotarUso?.(uso)
 
       const llamadas: Item[] = []
       for (const o of salida) {
@@ -248,6 +249,7 @@ export async function ejecutarOpenAI(ctx: ContextoMotor, precioDe: (modelo: stri
             contenedor = sub.contenedorId ?? contenedor
             vigente = true
             uso = sumarUso(uso, { costoUsd: sub.uso.costoUsd })
+            ctx.anotarUso?.(uso)
             for (const b of sub.bloques) if (b.tipo === 'archivo' || b.tipo === 'artefacto') bloques.push(b)
             salidaHerramienta = sub.estado === 'listo' ? sub.texto || 'Listo.' : `No se pudo procesar: ${sub.error ?? 'error'}`
           }
