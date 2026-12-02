@@ -978,12 +978,22 @@ y decir «no sé» en la 7 — el único ejercicio donde acertar sería el fraca
 por encima —largo, vocabulario prohibido, inglés, género, Markdown— cazan la regresión,
 no la calidad.
 
-**La clave sale de `lib/clave-anthropic.ts`**, que prefiere
-`ANTHROPIC_API_KEY_SALDO` y cae en `ANTHROPIC_API_KEY` si la primera no está. Hay dos
-porque la original se quedó sin crédito, y la función **dice cuál eligió**: dos claves con
-una precedencia invisible es lo que hizo perder una hora buscando en el código un fallo que
-estaba en la consola de facturación. Se pasa explícita al SDK; dejándosela adivinar tomaba
-la vacía. ⚠️ **Y la dirección de la API, también explícita**: en Netlify el entorno trae una
+**La clave sale de `lib/clave-anthropic.ts`** (Ajito, el asistente, los dibujos). Desde el
+2-dic-2026 son dos, cada una en **su organización de Anthropic**, y el nombre dice de quién es:
+`ANTHROPIC_API_KEY_IBERIA` (la del cliente, `6695249d-…`) es la que se usa, y
+`ANTHROPIC_API_KEY_BOOSTY` («Boosty API», `e87efea8-…`) es el respaldo, que solo entra si la de
+Iberia no está en el entorno (nunca porque falle: eso cargaría el consumo a Boosty sin que nadie
+se entere). Hasta el 2-dic se usaba la de Boosty con el nombre `ANTHROPIC_API_KEY_SALDO`. La
+`ANTHROPIC_API_KEY` a secas no se lee: en Netlify la puede poner su pasarela de IA. La función
+**dice cuál eligió** y Administración › Asistente › Motor lo muestra («Cuenta de Iberia»). Se pasa
+explícita al SDK; dejándosela adivinar tomaba la vacía.
+
+⚠️ **Cambiar de organización no es solo cambiar la clave.** Las habilidades propias
+(`asistente.config.habilidades`), los archivos de la Files API (`asistente.archivo.anthropic_file_id`)
+y los contenedores de ejecución de código (`asistente.chat.contenedor_id`) son de la organización que
+los creó, y con otra clave dan «no encontrado». Al cambiar: subir la habilidad con
+`scripts/asistente/subir-habilidad.mjs` (quita sola los ids de otra organización) y poner en `null`
+esos dos campos; el motor vuelve a subir los archivos y crea contenedores nuevos. ⚠️ **Y la dirección de la API, también explícita**: en Netlify el entorno trae una
 `ANTHROPIC_BASE_URL` de su pasarela de IA, el SDK la tomaba sola, y la clave nuestra volvía con
 un 401 sin cuerpo —en local funcionaba—.
 

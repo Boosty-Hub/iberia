@@ -60,7 +60,8 @@ export function FormMotor({
 }: {
   config: ConfigVista
   modelos: { id: string; nombre: string; proveedor: string; encendido: boolean }[]
-  claves: { anthropic: boolean; openai: boolean }
+  /** `anthropic`: de qué cuenta es la clave en uso («Cuenta de Iberia», «Boosty API (respaldo)»), o null si falta. */
+  claves: { anthropic: string | null; openai: boolean }
   editable: boolean
 }) {
   const [c, setC] = useState(config)
@@ -78,7 +79,7 @@ export function FormMotor({
               <input type="radio" name="motor" disabled={!editable || (m === 'local' && !config.local_url)} checked={c.motor === m} onChange={() => setC({ ...c, motor: m })} />
               <span className="flex-1 font-medium text-marca-900">{m === 'anthropic' ? 'Anthropic (Claude)' : m === 'openai' ? 'OpenAI' : 'Local'}</span>
               <span className="text-[12px] text-marca-500">
-                {m === 'local' ? (config.local_url ? 'Servidor de Iberia' : 'Configura su servidor abajo') : (m === 'anthropic' ? claves.anthropic : claves.openai) ? 'Clave configurada' : '⚠ Falta la clave'}
+                {m === 'local' ? (config.local_url ? 'Servidor de Iberia' : 'Configura su servidor abajo') : m === 'anthropic' ? (claves.anthropic ?? '⚠ Falta la clave') : claves.openai ? 'Clave configurada' : '⚠ Falta la clave'}
               </span>
             </label>
           ))}

@@ -45,7 +45,7 @@ const DESDE = '20261120' // las migraciones de la plataforma (Etapa 1 y rediseñ
 const VARIABLES_NETLIFY = [
   ['TASAS_SECRETO', 'secreta', 'la pide /api/tasas/capturar en la cabecera x-tasas-secreto (sin ella, 401)'],
   ['SUPABASE_SECRET_KEY', 'secreta (ya está)', 'la usa /api/tasas/capturar para escribir la tasa'],
-  ['ANTHROPIC_API_KEY_SALDO', 'secreta (ya está)', 'la IA de la plataforma (R4) usa la misma clave que Ajito: lib/clave-anthropic.ts'],
+  ['ANTHROPIC_API_KEY_IBERIA', 'secreta (ya está)', 'la IA de la plataforma usa la clave de la cuenta de Iberia; ANTHROPIC_API_KEY_BOOSTY queda de respaldo: lib/clave-anthropic.ts'],
   ['NEXT_PUBLIC_SUPABASE_URL / _PUBLISHABLE_KEY / NEXT_PUBLIC_SITE_URL', 'ya están', 'sin cambio: se incrustan al compilar'],
 ]
 

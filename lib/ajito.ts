@@ -403,8 +403,8 @@ export type Devolucion =
 
 export async function devolver(contexto: Contexto): Promise<Devolucion> {
   // La clave se pasa explícita, no se deja al SDK. Sin esto tomaría
-  // `ANTHROPIC_API_KEY` del entorno —que es la que se quedó sin crédito— y el
-  // fallo llegaría como «sin-saldo» aunque en `.env.local` haya una que sirve.
+  // `ANTHROPIC_API_KEY` del entorno —en Netlify la puede poner su pasarela de IA— y
+  // no la de la cuenta de Iberia (`lib/clave-anthropic.ts`).
   const { clave } = claveAnthropic()
   if (!clave) return { ok: false, motivo: 'sin-configurar' }
 

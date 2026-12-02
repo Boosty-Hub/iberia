@@ -47,12 +47,12 @@ if (!URL_SUPA || !CLAVE_PUB || !SECRETO) {
   process.exit(1)
 }
 /** El mismo orden que `lib/clave-anthropic.ts`. Manda la que tiene saldo. */
-const CLAVE_ANTHROPIC = ['ANTHROPIC_API_KEY_SALDO', 'ANTHROPIC_API_KEY'].find((n) =>
+const CLAVE_ANTHROPIC = ['ANTHROPIC_API_KEY_IBERIA', 'ANTHROPIC_API_KEY_BOOSTY'].find((n) =>
   process.env[n]?.trim()
 )
 if (!CLAVE_ANTHROPIC) {
   console.error('\n✖ No hay clave de Anthropic en .env.local.')
-  console.error('   Se busca ANTHROPIC_API_KEY_SALDO y, si no está, ANTHROPIC_API_KEY.\n')
+  console.error('   Se busca ANTHROPIC_API_KEY_IBERIA y, si no está, ANTHROPIC_API_KEY_BOOSTY (respaldo).\n')
   process.exit(1)
 }
 console.log(`\nClave de Anthropic: ${CLAVE_ANTHROPIC}`)
@@ -228,7 +228,7 @@ const CASOS = [
  * arregla en la consola de facturación y otro manda a alguien a leer código.
  */
 const QUE_HACER = {
-  'sin-configurar': 'falta ANTHROPIC_API_KEY en .env.local',
+  'sin-configurar': 'falta ANTHROPIC_API_KEY_IBERIA (o ANTHROPIC_API_KEY_BOOSTY de respaldo) en .env.local',
   'sin-saldo': 'la clave sirve, pero la cuenta no tiene crédito · consola de Anthropic → Plans & Billing',
   'sin-permiso': 'la clave no vale, caducó, o no alcanza para este modelo',
   ocupado: 'el servicio está saturado o no hay red · se reintenta y ya',

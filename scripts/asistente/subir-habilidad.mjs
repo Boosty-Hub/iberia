@@ -19,7 +19,7 @@ const destino = argv.includes('--destino') ? argv[argv.indexOf('--destino') + 1]
 if (destino === 'produccion' && !argv.includes('--confirmo')) throw new Error('A producción, solo con --confirmo')
 const nombre = basename(carpeta)
 
-const cliente = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY_SALDO || process.env.ANTHROPIC_API_KEY, baseURL: 'https://api.anthropic.com' })
+const cliente = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY_IBERIA || process.env.ANTHROPIC_API_KEY_BOOSTY, baseURL: 'https://api.anthropic.com' })
 const BETAS = ['skills-2025-10-02']
 
 const archivos = await Promise.all(
@@ -27,7 +27,10 @@ const archivos = await Promise.all(
 )
 
 let id = null
+// Las habilidades son de la organización de Anthropic de la clave: un id de otra organización da «no encontrado».
+const propias = new Set()
 for await (const s of cliente.beta.skills.list({ source: 'custom', betas: BETAS })) {
+  propias.add(s.id)
   if (s.display_title === `Iberia · ${nombre}`) id = s.id
 }
 if (id) {
@@ -44,7 +47,10 @@ const secreto = destino === 'produccion' ? process.env.SUPABASE_SECRET_KEY : pro
 const db = createClient(url, secreto, { auth: { persistSession: false } })
 const { data: config, error } = await db.schema('asistente').from('config').select('habilidades').eq('id', true).single()
 if (error) throw error
-const lista = [...new Set([...(config.habilidades ?? []), id])]
+// Se quitan los ids que no son de esta organización (p. ej. los de Boosty tras pasar a la cuenta de Iberia, 2-dic-2026).
+const quitadas = (config.habilidades ?? []).filter((x) => !propias.has(x) && x !== id)
+const lista = [...new Set([...(config.habilidades ?? []).filter((x) => propias.has(x)), id])]
+if (quitadas.length) console.log(`quitadas de asistente.config por ser de otra organización: ${quitadas.join(', ')}`)
 const { error: e2 } = await db.schema('asistente').from('config').update({ habilidades: lista }).eq('id', true)
 if (e2) throw e2
 console.log(`anotada en asistente.config (${destino}): ${lista.join(', ')}`)

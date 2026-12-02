@@ -64,6 +64,19 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 2 de diciembre · Sesión 73 — la IA pasa a la cuenta de Anthropic de Iberia
+
+- **Pregunta de Gabriel**: qué cuenta de Anthropic se estaba usando. **Era la de Boosty**: la clave de producción
+  (`ANTHROPIC_API_KEY_SALDO`, desde el 31/8) es de la organización `e87efea8-…`, la misma de Boosty Desk y Jarvis; la de
+  Iberia (`6695249d-…`) se había quedado sin crédito en agosto.
+- **Decidió Gabriel**: usar la de Iberia, que ya tiene crédito, y dejar la de Boosty de respaldo con su nombre. Quedaron
+  `ANTHROPIC_API_KEY_IBERIA` y `ANTHROPIC_API_KEY_BOOSTY` (en `.env.local` y en Netlify; cómo funciona, en `AGENTS.md`). Motor
+  muestra «Cuenta de Iberia». El respaldo no entra solo si la de Iberia falla, para no cargarle consumo a Boosty sin aviso.
+- 🔴 **Cambiar de organización rompía el asistente**: la habilidad `formato-iberia`, los archivos de la Files API y los
+  contenedores son de la organización que los creó. Se subió la habilidad a la de Iberia (`skill_01MqJBkRR5Wp7ZnoEh3XMHXr`) y
+  se limpiaron `anthropic_file_id` y `contenedor_id` (respaldo de los valores en el scratchpad de la sesión). Probado en
+  pruebas: `probar-chat --solo excel` bien, y los archivos quedaron en la Files API de Iberia.
+
 ## 1 de diciembre · Sesión 72 — el consumo del asistente de David y los turnos que morían a los 15 min
 
 - **Pedido de Gabriel** (Telegram): David A. Ferreira usó el asistente y «el consumo salía en 12 dólares o más» con un tope de 2,50.

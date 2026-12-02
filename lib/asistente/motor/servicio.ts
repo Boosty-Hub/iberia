@@ -24,7 +24,7 @@ export function crearServicio() {
 /** El cliente de Anthropic, con la dirección explícita (Netlify trae una `ANTHROPIC_BASE_URL` ajena). */
 export function crearAnthropic(): Anthropic {
   const { clave } = claveAnthropic()
-  if (!clave) throw new Error('No hay clave de Anthropic configurada (ANTHROPIC_API_KEY_SALDO).')
+  if (!clave) throw new Error('No hay clave de Anthropic configurada (ANTHROPIC_API_KEY_IBERIA, o ANTHROPIC_API_KEY_BOOSTY de respaldo).')
   return new Anthropic({ apiKey: clave, baseURL: 'https://api.anthropic.com', maxRetries: 2, timeout: 14 * 60_000 })
 }
 

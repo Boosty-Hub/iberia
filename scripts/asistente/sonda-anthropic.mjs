@@ -18,7 +18,7 @@ const modelo = opcion('--modelo', 'claude-opus-5-5')
 const esfuerzo = opcion('--esfuerzo', 'medium')
 if (!archivo) throw new Error('Falta el archivo .xlsx')
 
-const clave = process.env.ANTHROPIC_API_KEY_SALDO || process.env.ANTHROPIC_API_KEY
+const clave = process.env.ANTHROPIC_API_KEY_IBERIA || process.env.ANTHROPIC_API_KEY_BOOSTY
 const cliente = new Anthropic({ apiKey: clave, baseURL: 'https://api.anthropic.com' })
 
 const t0 = Date.now()

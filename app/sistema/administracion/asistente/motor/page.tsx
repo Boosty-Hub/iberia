@@ -27,7 +27,7 @@ export default async function MotorPage() {
     supabase.schema('asistente').from('capacidad_motor').select('capacidad, disponible, solo_hibrido, motivo, orden').eq('motor', 'local').order('orden'),
   ])
   const t = tareas as { activas: number; pausadas: number; tableros: number; corridas_mes: number; fallidas_mes: number; pausado: boolean } | null
-  const claves = { anthropic: !!claveAnthropic().clave, openai: !!process.env.OPENAI_API_KEY?.trim() }
+  const claves = { anthropic: claveAnthropic().cuenta, openai: !!process.env.OPENAI_API_KEY?.trim() }
 
   return (
     <>

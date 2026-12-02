@@ -26,7 +26,8 @@ un PR de afuera.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | todos | La clave pública |
 | `NEXT_PUBLIC_SITE_URL` | todos | `https://iberiavenezuela.netlify.app`. **No es cosmética**: con ella se arman los enlaces personales y el del curso en los recordatorios. *(Los redirects de `/entrar` no dependen de ella: van al origen de la petición.)* |
 | `SUPABASE_SECRET_KEY` | producción · secreta | Bypasea RLS; solo provisiona usuarios y acuña sesiones desde `/entrar/[token]` |
-| `ANTHROPIC_API_KEY_SALDO` | producción · secreta | Las devoluciones de Ajito. `lib/clave-anthropic.ts` la prefiere; la otra, `ANTHROPIC_API_KEY`, no se subió |
+| `ANTHROPIC_API_KEY_IBERIA` | producción · secreta | La IA de la plataforma (Ajito, el asistente), con la cuenta de Anthropic de Iberia. Desde el 2-dic-2026 |
+| `ANTHROPIC_API_KEY_BOOSTY` | producción · secreta | «Boosty API»: respaldo, de la organización de Boosty. Solo entra si falta la de Iberia (`lib/clave-anthropic.ts`). Hasta el 2-dic se llamaba `ANTHROPIC_API_KEY_SALDO` y era la que se usaba |
 | `AZURE_SPEECH_REGION` | todos | `westus3` |
 | `OPENAI_API_KEY` | producción · secreta | Los dibujos de Ajito en la lección 4 (`gpt-image-2.5-flare`) y los ejemplos que dibuja `generar:ejemplos`. De la cuenta de OpenAI de Iberia, con la organización verificada —sin eso los modelos de imagen no responden—. Subida el 27 de septiembre. Sin ella, los dos ejercicios de dibujo no dibujan y sale el botón de reintentar |
 | `AZURE_SPEECH_KEY` | producción · secreta | La voz de Ajito, las devoluciones habladas y la transcripción de las notas de voz. Subida el 26 de septiembre, cuando la suscripción de Azure pasó a pago por uso: devolvía 401 porque la prueba gratuita había vencido, no por la clave. Quedó visible en una captura: regenerarla es opcional, y si se hace, va en `.env.local` y en Netlify y se vuelve a desplegar |
@@ -44,7 +45,7 @@ un PR de afuera.
 | `ASISTENTE_CORTE_MS` | — (no se carga) | Solo para probar: el corte duro que interrumpe la vuelta en curso y sigue en otro tramo. En Netlify vale 13,5 min sin la variable |
 | `ASISTENTE_CORREO_DESVIO` | — (🔴 nunca en Netlify) | Solo para el dev de pruebas: manda todo correo de las tareas a esa dirección (`delivered@resend.dev`, la casilla de prueba de Resend) |
 
-Usa además `ANTHROPIC_API_KEY_SALDO`, `OPENAI_API_KEY`, `RESEND_API_KEY` y `SUPABASE_SECRET_KEY`, que ya están.
+Usa además `ANTHROPIC_API_KEY_IBERIA` (o `ANTHROPIC_API_KEY_BOOSTY` de respaldo), `OPENAI_API_KEY`, `RESEND_API_KEY` y `SUPABASE_SECRET_KEY`, que ya están.
 **El reloj de las tareas programadas (fase 5)** no es una variable: es un trabajo de pg_cron que se monta una vez con
 `node --env-file=.env.local scripts/asistente/montar-programador.mjs --destino produccion --confirmo` (guarda
 `ASISTENTE_SECRETO` en Vault y llama cada minuto a `/api/asistente/programador`; tiene que ser **el mismo** secreto que el de
@@ -136,7 +137,8 @@ Se corren desde una máquina con las claves, no desde el servidor.
 Ninguna impide usar el panel y el informe; las dos impiden **abrir el curso**:
 
 - ~~Saldo en la cuenta de Anthropic~~ ✅ **Resuelto el 31 de agosto** con
-  `ANTHROPIC_API_KEY_SALDO`: Ajito contesta.
+  `ANTHROPIC_API_KEY_SALDO`: Ajito contesta. Desde el 2-dic-2026 se usa la cuenta de Iberia
+  (`ANTHROPIC_API_KEY_IBERIA`), ya con crédito, y la de Boosty quedó de respaldo.
 - 🔴 **Una clave de Azure que funcione.** Ver la tabla de variables.
 - **La cuenta de WhatsApp Business y su plantilla aprobada.** Sin ella los enlaces y los
   recordatorios se copian del panel y se mandan a mano, que funciona pero no escala a
