@@ -76,6 +76,10 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   contenedores son de la organización que los creó. Se subió la habilidad a la de Iberia (`skill_01MqJBkRR5Wp7ZnoEh3XMHXr`) y
   se limpiaron `anthropic_file_id` y `contenedor_id` (respaldo de los valores en el scratchpad de la sesión). Probado en
   pruebas: `probar-chat --solo excel` bien, y los archivos quedaron en la Files API de Iberia.
+- **Repaso completo** (pedido de Gabriel): recorrido en producción 22/22 (copia del recorrido con sesión acuñada) y las 15
+  suites del asistente en pruebas, todas bien salvo dos pruebas viejas: `probar-f4` busca «Compartido conmigo» en la ruta que
+  dejó Mis archivos, y `probar-ventanas` espera que el servidor rechace, cuando desde el 26/11 la caja se cierra antes
+  (`probar-cupo` lo cubre). ⚠️ La cuenta de Iberia tenía US$ 20 de saldo y el asistente gasta ~US$ 24 por semana.
 
 ## 1 de diciembre · Sesión 72 — el consumo del asistente de David y los turnos que morían a los 15 min
 
