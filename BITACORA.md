@@ -82,7 +82,7 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   quedó bien con el ajuste de las instrucciones.
 - 🔴 **Encontrado**: el motor de hoy terminó dos veces en «Sin respuesta» al pedir un Word (una herramienta que no conoce se
   quedaba sin respuesta); Anthropic no monta más de 16 archivos; y la primera medición, con una sola cuenta de prueba, se
-  contaminó por la memoria y `buscar_en_mis_chats`. **Sin publicar: espera el OK de Gabriel.**
+  contaminó por la memoria y `buscar_en_mis_chats`. **Publicado en `main` el 3-dic con el OK de Gabriel.**
 
 ## 2 de diciembre · Sesión 73 — la IA pasa a la cuenta de Anthropic de Iberia
 
