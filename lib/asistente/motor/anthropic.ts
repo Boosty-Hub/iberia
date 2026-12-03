@@ -12,6 +12,8 @@ type Contenido = Anthropic.Beta.BetaContentBlockParam
 
 const HABILIDADES = ['xlsx', 'docx', 'pptx', 'pdf'].map((skill_id) => ({ type: 'anthropic' as const, skill_id, version: 'latest' }))
 const MAX_VUELTAS = 16
+/** Lo más que la API monta en el contenedor en una petición. */
+const MAX_MONTAJES = 16
 const MAX_VUELTAS_INVESTIGACION = 60
 
 type Paso = Extract<Bloque, { tipo: 'paso' }>
@@ -55,7 +57,19 @@ const TITULO_HERRAMIENTA: Record<string, { herramienta: Extract<Bloque, { tipo: 
   proponer_tarea: { herramienta: 'otra', titulo: 'Proponiendo una tarea programada' },
 }
 
-/** El historial como texto: sin bloques de pensamiento de turnos anteriores (se pueden quitar todos sin romper nada). */
+/**
+ * La caché de 1 hora (PEN-15515, 2-dic-2026): la gente escribe cada 5 a 20 minutos y la de 5 minutos vencía entre
+ * mensaje y mensaje. Va solo en lo que no cambia de un mensaje al siguiente —el `system` y el final del historial—;
+ * el resto del turno (el contexto que crece con cada vuelta) sigue en la de 5 minutos: escribir todo a 1 hora costaba
+ * más de lo que ahorraba (medido sobre producción). Lo de 1 hora va siempre antes que lo de 5 minutos, como pide la API.
+ */
+const CACHE_LARGA = { type: 'ephemeral' as const, ttl: '1h' as const }
+
+/**
+ * El historial como texto: sin bloques de pensamiento de turnos anteriores (se pueden quitar todos sin romper nada).
+ * Cada mensaje se escribe siempre igual (un solo bloque de texto), para que el historial de este turno sea, byte a
+ * byte, el comienzo del historial del siguiente: así se lee de la caché en vez de volver a escribirse.
+ */
 export function historialAnthropic(ctx: ContextoMotor): Msg[] {
   const msgs: Msg[] = []
   for (const h of ctx.historial) {
@@ -63,19 +77,37 @@ export function historialAnthropic(ctx: ContextoMotor): Msg[] {
     if (h.adjuntos.length) texto += `\n\n[Adjuntó: ${h.adjuntos.join(', ')}]`
     if (h.generados.length) texto += `\n\n[Archivos generados: ${h.generados.join(', ')}]`
     if (!texto.trim()) continue
-    msgs.push({ role: h.rol === 'usuario' ? 'user' : 'assistant', content: texto })
+    const rol = h.rol === 'usuario' ? 'user' : 'assistant'
+    // Dos mensajes seguidos del mismo rol (un turno que falló sin respuesta) se juntan: la API los juntaría igual.
+    const previo = msgs.at(-1)
+    if (previo && previo.role === rol) (previo.content as Anthropic.Beta.BetaTextBlockParam[])[0].text += `\n\n${texto}`
+    else msgs.push({ role: rol, content: [{ type: 'text', text: texto }] })
   }
   // La API pide que el primero sea del usuario.
   while (msgs.length && msgs[0].role !== 'user') msgs.shift()
   return msgs
 }
 
+/** Marca el final del historial con la caché de 1 hora: el turno siguiente lo encuentra y solo paga lo nuevo. */
+function marcarFinDelHistorial(historial: Msg[]): Msg[] {
+  const ultimo = historial.at(-1)
+  if (!ultimo || !Array.isArray(ultimo.content)) return historial
+  const bloques = ultimo.content as Anthropic.Beta.BetaTextBlockParam[]
+  bloques[bloques.length - 1] = { ...bloques[bloques.length - 1], cache_control: CACHE_LARGA }
+  return historial
+}
+
 /** El mensaje de este turno: el contexto, los adjuntos montados en el contenedor (y a la vista si son imagen o PDF chico) y el texto. */
 async function mensajeActual(ctx: ContextoMotor): Promise<Contenido[]> {
   const partes: Contenido[] = []
-  const montar = new Map([...ctx.archivosFijos, ...ctx.adjuntos].map((a) => [a.id, a]))
-  // Contenedor nuevo: se vuelven a montar los archivos que el chat ya tenía.
-  if (!ctx.contenedorVigente) for (const a of ctx.archivosDelChat) montar.set(a.id, a)
+  // Primero los adjuntos de este mensaje, después los del proyecto y, con un contenedor nuevo, los que el chat ya
+  // tenía (los más recientes primero). La API no monta más de MAX_MONTAJES por petición: «Cannot add more than 16
+  // files to a session at once» tumbaba el turno entero (PEN-15515: el chat de María tiene 26 archivos y, al vencer su
+  // contenedor, cada mensaje habría fallado). Lo que no cabe se le dice al modelo, que puede pedir que lo adjunten.
+  const montar = new Map([...ctx.adjuntos, ...ctx.archivosFijos].map((a) => [a.id, a]))
+  if (!ctx.contenedorVigente) for (const a of [...ctx.archivosDelChat].reverse()) if (!montar.has(a.id)) montar.set(a.id, a)
+  const fuera = [...montar.values()].slice(MAX_MONTAJES)
+  for (const a of fuera) montar.delete(a.id)
   for (const a of montar.values()) {
     const fileId = await ctx.asegurarEnAnthropic(a)
     partes.push({ type: 'container_upload', file_id: fileId })
@@ -87,7 +119,8 @@ async function mensajeActual(ctx: ContextoMotor): Promise<Contenido[]> {
   }
   const lista =
     (ctx.adjuntos.length ? `\n[Adjuntos de este mensaje, ya en tu entorno de código: ${ctx.adjuntos.map((a) => a.nombre).join(', ')}]` : '') +
-    (ctx.archivosFijos.length ? `\n[Archivos de referencia del proyecto, en tu entorno de código: ${ctx.archivosFijos.map((a) => a.nombre).join(', ')}]` : '')
+    (ctx.archivosFijos.length ? `\n[Archivos de referencia del proyecto, en tu entorno de código: ${ctx.archivosFijos.map((a) => a.nombre).join(', ')}]` : '') +
+    (fuera.length ? `\n[No se montaron en tu entorno (límite de ${MAX_MONTAJES} por mensaje): ${fuera.map((a) => a.nombre).join(', ')}. Si los necesitas, pídele al usuario que los adjunte de nuevo.]` : '')
   partes.push({ type: 'text', text: `${contextoDelTurno()}${lista}${listaDeArtefactos(ctx.artefactos)}${contextoMemoria(ctx.memoria)}${ctx.recuerdo ?? ''}\n\n${ctx.texto}` })
   return partes
 }
@@ -107,7 +140,7 @@ function archivosDe(bloque: unknown, ids: Set<string>) {
 export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: string) => Precio): Promise<ResultadoMotor> {
   const cliente = crearAnthropic()
   const previo = (ctx.reanudar ?? null) as EstadoAnthropic | null
-  const mensajes: Msg[] = previo ? previo.mensajes : [...historialAnthropic(ctx), { role: 'user', content: await mensajeActual(ctx) }]
+  const mensajes: Msg[] = previo ? previo.mensajes : [...marcarFinDelHistorial(historialAnthropic(ctx)), { role: 'user', content: await mensajeActual(ctx) }]
   let contenedor = previo ? previo.contenedor : ctx.contenedorVigente ? ctx.contenedorId : null
   let uso: Uso = previo?.uso ?? usoVacio()
   let modeloServido = previo?.modeloServido ?? ctx.modelo
@@ -181,7 +214,7 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
             ...(contenedor ? { id: contenedor } : {}),
             skills: [...HABILIDADES, ...ctx.habilidades.map((skill_id) => ({ type: 'custom' as const, skill_id, version: 'latest' }))],
           },
-          system: [{ type: 'text', text: ctx.sistema, cache_control: { type: 'ephemeral' } }],
+          system: [{ type: 'text', text: ctx.sistema, cache_control: CACHE_LARGA }],
           tools: [
             { type: 'code_execution_20260521', name: 'code_execution' },
             { type: 'web_search_20250305', name: 'web_search', max_uses: investigacion ? 20 : 5 },
@@ -199,11 +232,11 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
 
       // Lo que esta vuelta va mostrando en pantalla, por si hay que deshacerlo (corte por tiempo).
       const emitido = { texto: 0, pensamiento: 0, pasos: [] as string[], salida: 0 }
-      let entradaVista: Pick<Uso, 'entrada' | 'cacheLee' | 'cacheEscribe'> | null = null
+      let entradaVista: (Pick<Uso, 'entrada' | 'cacheLee' | 'cacheEscribe'> & { cacheEscribe1h: number }) | null = null
       stream.on('streamEvent', (ev) => {
         if (ev.type === 'message_start') {
           const u = ev.message.usage
-          entradaVista = { entrada: u.input_tokens, cacheLee: u.cache_read_input_tokens ?? 0, cacheEscribe: u.cache_creation_input_tokens ?? 0 }
+          entradaVista = { entrada: u.input_tokens, cacheLee: u.cache_read_input_tokens ?? 0, cacheEscribe: u.cache_creation_input_tokens ?? 0, cacheEscribe1h: u.cache_creation?.ephemeral_1h_input_tokens ?? 0 }
         } else if (ev.type === 'content_block_start') {
           const b = ev.content_block as { type: string; id?: string; name?: string }
           if ((b.type === 'server_tool_use' || b.type === 'tool_use') && b.id) {
@@ -242,9 +275,10 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
         // misma vuelta se repite en el tramo siguiente, con la caché caliente. La persona no ve el corte.
         for (const id of emitido.pasos) pasos.delete(id)
         ctx.emitir({ t: 'retroceder', turno: ctx.turno, texto: emitido.texto, pensamiento: emitido.pensamiento, pasos: emitido.pasos })
-        const vista = entradaVista as Pick<Uso, 'entrada' | 'cacheLee' | 'cacheEscribe'> | null
+        const vista = entradaVista as (Pick<Uso, 'entrada' | 'cacheLee' | 'cacheEscribe'> & { cacheEscribe1h: number }) | null
         const parcial = { entrada: vista?.entrada ?? 0, cacheLee: vista?.cacheLee ?? 0, cacheEscribe: vista?.cacheEscribe ?? 0, salida: Math.ceil(emitido.salida / 3), busquedas: 0 }
-        uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), parcial) })
+        const unaHora = vista?.cacheEscribe1h ?? 0
+        uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), { ...parcial, cacheEscribe1h: unaHora }) })
         ctx.anotarUso?.(uso)
         return seguirEnOtroTramo()
       } finally {
@@ -261,7 +295,8 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
         cacheEscribe: u.cache_creation_input_tokens ?? 0,
         busquedas: u.server_tool_use?.web_search_requests ?? 0,
       }
-      uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), parcial) })
+      const unaHora = u.cache_creation?.ephemeral_1h_input_tokens ?? 0
+      uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), { ...parcial, cacheEscribe1h: unaHora }) })
       ctx.anotarUso?.(uso)
 
       const resultadosHtml: Anthropic.Beta.BetaToolResultBlockParam[] = []
@@ -345,6 +380,20 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
             ctx.emitir({ t: 'paso', turno: ctx.turno, paso })
           }
           resultadosHtml.push({ type: 'tool_result', tool_use_id: b.id, content: r.texto, ...(r.error ? { is_error: true } : {}) })
+        } else if (b.type === 'tool_use') {
+          // Una herramienta que no existe o que no está encendida para esta persona (2-dic-2026, PEN-15515): sin
+          // respuesta, el turno terminaba en «Sin respuesta» con lo cobrado. Se le dice al modelo y sigue con las suyas.
+          const paso = pasos.get(b.id)
+          if (paso) {
+            paso.estado = 'error'
+            ctx.emitir({ t: 'paso', turno: ctx.turno, paso })
+          }
+          resultadosHtml.push({
+            type: 'tool_result',
+            tool_use_id: b.id,
+            content: `La herramienta «${b.name}» no está disponible. Sigue con las que tienes: las habilidades y los archivos se leen con la ejecución de código.`,
+            is_error: true,
+          })
         }
       }
 

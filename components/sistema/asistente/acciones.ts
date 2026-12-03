@@ -47,7 +47,9 @@ export async function enviarMensaje(entrada: {
   if (!texto && !entrada.adjuntos.length) return { ok: false, error: 'Escribe algo o adjunta un archivo.' }
   if (texto.length > 100_000) return { ok: false, error: 'El mensaje es demasiado largo. Adjúntalo como archivo.' }
   if (entrada.chatId && !UUID.test(entrada.chatId)) return { ok: false, error: 'Chat no válido.' }
-  if (entrada.adjuntos.length > 20 || entrada.adjuntos.some((a) => !UUID.test(a))) return { ok: false, error: 'Adjuntos no válidos.' }
+  // Anthropic no monta más de 16 archivos por petición (PEN-15515): con 17 o más, el turno fallaba entero.
+  if (entrada.adjuntos.length > 16) return { ok: false, error: 'Puedes adjuntar hasta 16 archivos por mensaje. Mándalos en dos mensajes o comprímelos en un .zip.' }
+  if (entrada.adjuntos.some((a) => !UUID.test(a))) return { ok: false, error: 'Adjuntos no válidos.' }
 
   const [pol, modelos] = await Promise.all([miPolitica(), catalogoModelos()])
   if (!pol?.habilitado) return { ok: false, error: 'No tienes el asistente de IA habilitado.' }

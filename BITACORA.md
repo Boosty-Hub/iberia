@@ -64,6 +64,26 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 2 de diciembre · Sesión 74 — la ventana de 5 horas que se acababa rápido (PEN-15515)
+
+- **Pedido de Gabriel** (ticket de David A. Ferreira): la ventana se acaba rápido aun con Sonnet 5.5. Que dure más, más espacio
+  para quien trabaja con Excel, caché todo el día, y qué rinde más: archivos montados, Mis archivos o Microsoft 365.
+- **Lo que pasó el 2/12** (leído por `leer_para_soporte` con el ticket): cinco chats, US$ 10,03; los turnos con archivos, ~70 %.
+  La caché de 5 min vencía en cada pausa, el historial cambiaba de forma entre turnos (la caché no pegaba ni seguido), el código
+  imprimía tablas que se releían en cada vuelta y el corte del historial largo se movía en cada turno. **No existe una caché de
+  todo el día**: Anthropic da 5 min o 1 h.
+- **Hecho** (rama `asistente/costos-pen15515`; cómo funciona, en `AGENTS.md`, «Lo que hace durar la ventana»): caché de 1 h,
+  historial estable, escalón de 10, instrucciones de archivos, tope de 16 montajes, herramienta desconocida. Ya en producción,
+  sin código: el perfil Analista (US$ 10 al día, 120 al mes, 2 ventanas) a las dos personas que más trabajan con Excel.
+- **Medido** repitiendo el día en pruebas (mismos archivos, mensajes, modelos y pausas; una cuenta de prueba por chat):
+  producción US$ 10,03 · motor de hoy 8,83 · optimizado **7,48, −15 % contra el de hoy**. Las preguntas cortas después de una
+  pausa cuestan la mitad o menos; los turnos pesados de Excel varían mucho de una corrida a otra. Calidad, revisada turno a
+  turno: equivalente a producción; lo que en la primera corrida salió peor (posponer el Excel, un artefacto en vez del Word)
+  quedó bien con el ajuste de las instrucciones.
+- 🔴 **Encontrado**: el motor de hoy terminó dos veces en «Sin respuesta» al pedir un Word (una herramienta que no conoce se
+  quedaba sin respuesta); Anthropic no monta más de 16 archivos; y la primera medición, con una sola cuenta de prueba, se
+  contaminó por la memoria y `buscar_en_mis_chats`. **Sin publicar: espera el OK de Gabriel.**
+
 ## 2 de diciembre · Sesión 73 — la IA pasa a la cuenta de Anthropic de Iberia
 
 - **Pregunta de Gabriel**: qué cuenta de Anthropic se estaba usando. **Era la de Boosty**: la clave de producción
@@ -427,37 +447,15 @@ Organización y autoridad y de Procesos; y publicar todo. Cómo funciona cada co
 
 ---
 
-## 24 de noviembre · Sesión 59 — el Portal planta
+## 23 y 24 de noviembre · Sesiones 58 y 59 — el PDF de cada sección y el Portal planta
 
-**Pedido de Gabriel** (Telegram, cinco puntos): el portal móvil se llama «Portal planta» y es casilla de Roles; quien
-lo tiene entra directo ahí y el administrador tiene botones para pasar de uno a otro; revisar cómo se crean y llenan los
-grupos; gestionarlos desde el admin con todo lo creado a la vista; casilla para permitir comentarios; prender y apagar
-las secciones del portal; y Tareas como sección principal, con crear y calendario.
+Compactadas el 2/12; la versión larga: `git show 64eb16f:BITACORA.md`. Las dos, en producción el 24/11 con la sesión 60.
 
-- **Lo que se encontró**: cualquiera creaba grupos; en un cerrado no había cómo meter gente; 🔴 la política dejaba a
-  cualquiera meterse a un grupo cerrado con su id; quien salía de un grupo seguía leyendo su conversación; los
-  comentarios no tenían pantalla.
-- **Lo que decidió Gabriel**: el administrador entra al admin y pasa con un botón; casilla «Crear grupos»; el admin lee
-  los mensajes de los grupos (los directos no); secciones prendibles. Cómo quedó: `AGENTS.md`, «Portal planta».
-- **Rama `portal-planta`**, probada solo contra pruebas: migración aplicada allí, reglas de la base probadas con la cuenta
-  de una operaria (7 + 4 casos, todos bien) y `probar-portal-planta.mjs` 13/13. Capturas a 1440 y en teléfono.
-- **Dónde quedamos**: en producción el 24/11, con la sesión 60.
-
----
-
-## 23 de noviembre · Sesión 58 — el PDF de cada sección del informe
-
-**Pedido de Gabriel** (Telegram): un botón arriba para descargar en PDF la arquitectura de IA, la plataforma, la seguridad
-y la IA dentro del sistema. Eligió **un PDF por sección**, cada una por separado.
-
-- **«Descargar PDF»** junto al título de la 10, 11, 12 y 13 (`CON_PDF` en `app/informe/[slug]/page.tsx`). Cómo funciona:
-  `AGENTS.md`, «El PDF de una sección». Se arma en el navegador (Netlify no trae Chromium), con `jspdf` 4.2.1 y
-  `html-to-image` 1.11.13: A4, cortes entre bloques, tablas largas partidas por filas con su cabecera y pie con la página.
-- Probado en local contra producción con `scripts/mirar-pdf-informe.mjs` y revisado hoja por hoja: 13, 8, 11 y 10 hojas,
-  3 a 6 MB, unos 3 s cada una. 🔴 Lo que salió mal en la primera vuelta: los dibujos SVG salían con las cajas en negro
-  (`html-to-image` no lleva el relleno de las clases de Tailwind) y el espejo de la 10 salía cortado con su barra de
-  desplazamiento (el iframe era angosto). Los dos, corregidos.
-- **Límite aceptado**: el texto del PDF es imagen; no se selecciona ni se busca. En producción el 24/11, con la sesión 60.
+- **«Descargar PDF»** en la 10, 11, 12 y 13 del informe, uno por sección, armado en el navegador (`AGENTS.md`); límite
+  aceptado: el texto sale como imagen. 🔴 Los SVG salían con las cajas en negro y el espejo de la 10, cortado: corregidos.
+- **Portal planta** (el canal se llama así y es casilla de Roles; el administrador pasa con un botón; casilla «Crear grupos»;
+  el admin lee los grupos, no los directos; secciones prendibles; Tareas con calendario). 🔴 La política dejaba meterse a
+  cualquiera en un grupo cerrado con su id y quien salía seguía leyendo: cerrado. `probar-portal-planta.mjs` 13/13.
 
 ---
 

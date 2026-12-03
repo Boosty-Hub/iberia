@@ -117,7 +117,12 @@ export function sumarUso(a: Uso, b: Partial<Uso>): Uso {
 
 export type Precio = { entrada: number; salida: number; cacheLee: number; cacheEscribe: number }
 
-/** USD de una llamada: tokens por el precio de lista + búsquedas a US$ 10 por 1.000. */
-export function costoDe(p: Precio, u: Pick<Uso, 'entrada' | 'salida' | 'cacheLee' | 'cacheEscribe' | 'busquedas'>): number {
-  return (u.entrada * p.entrada + u.salida * p.salida + u.cacheLee * p.cacheLee + u.cacheEscribe * p.cacheEscribe) / 1_000_000 + u.busquedas * 0.01
+/**
+ * USD de una llamada: tokens por el precio de lista + búsquedas a US$ 10 por 1.000. `cacheEscribe1h` es la parte de
+ * `cacheEscribe` que se escribió con la caché de 1 hora (PEN-15515): esa cuesta 2× la entrada, no el precio de 5 minutos.
+ */
+export function costoDe(p: Precio, u: Pick<Uso, 'entrada' | 'salida' | 'cacheLee' | 'cacheEscribe' | 'busquedas'> & { cacheEscribe1h?: number }): number {
+  const unaHora = Math.min(u.cacheEscribe1h ?? 0, u.cacheEscribe)
+  const escribe = (u.cacheEscribe - unaHora) * p.cacheEscribe + unaHora * p.entrada * 2
+  return (u.entrada * p.entrada + u.salida * p.salida + u.cacheLee * p.cacheLee + escribe) / 1_000_000 + u.busquedas * 0.01
 }

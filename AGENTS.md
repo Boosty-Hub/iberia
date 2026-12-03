@@ -1755,6 +1755,29 @@ migraciones `20261126100000_asistente` a `…190000_asistente_fase7`, una por fa
   se escribe con `horaCaracas()` (sin `Intl`). La reserva por turno salió de lo medido (`RESERVA`, Opus 0,35) y la
   investigación tiene que caber en una ventana (lo valida el panel). ⚠️ **En PRUEBAS el tope diario es US$ 50** (las suites
   gastan mucho en un día); producción, el de fábrica. `probar-ventanas.mjs` (11).
+- **Lo que hace durar la ventana** (2-dic-2026, PEN-15515; medido repitiendo en pruebas un día real, ver `BITACORA.md`):
+  - **Caché de 1 hora en el `system` y al final del historial** (`CACHE_LARGA` en `motor/anthropic.ts`); el `cache_control`
+    automático de arriba sigue en 5 min y va detrás (Anthropic exige las de 1 h antes que las de 5 min; máximo 4 marcas). La
+    escritura de 1 h cuesta 2× la entrada y se cobra aparte (`usage.cache_creation.ephemeral_1h_input_tokens` → `cacheEscribe1h`
+    en `costoDe`). 🔴 **El historial tiene que viajar idéntico de un turno al siguiente** para que la caché pegue: cada mensaje
+    va como un bloque de texto, los seguidos del mismo rol se juntan, y lo que cambia en cada turno (contexto, fecha, archivos,
+    memoria) va solo en el mensaje actual. No existe una caché «de todo el día»: solo 5 min y 1 h.
+  - **El historial largo se corre de a 10 mensajes** (`escalon` en `ejecutor.ts`): con más de 24 y resumen, el inicio de la
+    ventana se movía en cada turno y la caché nunca pegaba.
+  - 🔴 **Anthropic no monta más de 16 archivos a la vez en el contenedor** («Cannot add more than 16 files to a session at
+    once»): `MAX_MONTAJES` monta primero los adjuntos del mensaje y los del proyecto, y el modelo sabe cuáles quedaron fuera.
+    La caja deja adjuntar hasta 16 por mensaje.
+  - **Las instrucciones de «Archivos»** piden imprimir poco (todo lo impreso se relee en cada vuelta), trabajar en pocas
+    ejecuciones y dejar en `_trabajo/` el perfil del archivo y los datos limpios en `.parquet` para reusarlos (el contenedor
+    sigue vivo entre mensajes). Los turnos que procesan archivos son ~70 % del gasto. Si solo se analiza, no abre las
+    habilidades de Excel/Word/PowerPoint/PDF; si el usuario pide el archivo, lo entrega en ese mismo mensaje (sin esa frase,
+    en la medición posponía el entregable o lo daba como artefacto en vez de Word).
+  - 🔴 **Una herramienta que el motor no conoce recibe un `tool_result` de error** y el modelo sigue: antes el turno terminaba
+    en «_(Sin respuesta.)_» con lo cobrado (le pasó dos veces al pedir un Word en la medición).
+  - **Perfil Analista** (Excel pesado): tope diario US$ 10, mensual US$ 120, 2 ventanas, por persona en `politica_usuario`.
+  - Para medir un cambio contra la realidad: repetir en pruebas un día de producción con los mismos archivos, mensajes y pausas
+    (una cuenta de prueba por chat y con la memoria vacía: con una sola, `buscar_en_mis_chats` y la memoria filtraban lo de una
+    corrida a la otra).
 - **«Preguntar a la IA» es el asistente** (26-nov-2026, migración `…230000_preguntar_es_el_asistente`): la cabecera de cada
   módulo, la pestaña IA de una ficha y Ctrl K mandan el evento `preguntar-ia` con `{pregunta, contexto}` y `PanelAsistente`
   (en el layout de `/sistema`) abre el chat al costado (`ChatAsistente compacto`: sin lista de chats ni cambiar la URL, con

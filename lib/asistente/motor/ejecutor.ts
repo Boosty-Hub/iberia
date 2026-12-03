@@ -209,7 +209,10 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
     if (chat.resumen && historial.length > 24) {
       const previos = mensajes.filter((m) => m.creado_en < propio.creado_en)
       const despues = chat.resumen_hasta ? previos.findIndex((m) => m.creado_en > chat.resumen_hasta!) : previos.length
-      const desde = Math.min(despues < 0 ? previos.length : despues, Math.max(0, previos.length - 20))
+      // El comienzo de la ventana avanza de a 10 mensajes, no de a uno (PEN-15515): si se corre en cada mensaje, el
+      // historial cambia desde el principio y la caché no sirve nunca en un chat largo. Quedan entre 20 y 29 mensajes.
+      const escalon = Math.floor(Math.max(0, previos.length - 20) / 10) * 10
+      const desde = Math.min(despues < 0 ? previos.length : despues, escalon)
       historialTurno = historial.slice(desde)
       recuerdo += `\n[Resumen de lo conversado antes en este chat (lo que sigue son los últimos mensajes completos): ${chat.resumen}]`
     }
