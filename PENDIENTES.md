@@ -35,7 +35,8 @@ entregable 2. El resto no se ha vuelto a revisar desde el 9, y lo que salió el 
 ## 🟠 El mapa de JD Edwards y el espejo (desde el 3 de diciembre de 2026)
 
 ✅ **Mapa armado y módulo Administración › Mapa de JD Edwards** (rama `jde/mapa-base`, en GitHub desde el 3-dic, sin pasar a `main`), leyendo el catálogo del AS400 en solo
-lectura. Cómo funciona, en `AGENTS.md` («El mapa de JD Edwards»). Lo que dice el mapa de la base de Iberia (permisos,
+lectura. Cómo funciona, en `AGENTS.md` («El mapa de JD Edwards»). Desde el 3-dic también las orquestaciones del Orchestrator
+(pestaña Orquestaciones: cómo entra y sale cada dato entre la app de ventas y JD), leídas sin ejecutar ninguna. Lo que dice el mapa de la base de Iberia (permisos,
 diario, tablas sin descripción) está en el propio módulo, no aquí: el repositorio es público.
 
 | Qué | De quién | Estado |
@@ -46,6 +47,9 @@ diario, tablas sin descripción) está en el propio módulo, no aquí: el reposi
 | Qué hacen los disparadores que ya existen sobre tablas de JD (los lista el módulo), antes de sumar otra lectura | Iberia (Tecnología) | Pendiente |
 | Llevar el mapa a Supabase para que el módulo se vea en línea (hoy solo en la máquina con `JDE_MAPA_DIR`) | Gabriel decide | Pendiente |
 | Confirmar las dependencias «por clave» de las tablas que va a leer el espejo, y describir las propias de Iberia sin descripción | Equipo Boosty con Iberia | Pendiente |
+| 🔴 **Un usuario de servicio propio para el Orchestrator (AIS)**, con solo los permisos de las orquestaciones que use la plataforma, HTTPS en el AIS y cambiar la clave del usuario que se usó para leerlo | Iberia (Tecnología) vía Gabriel | 🔴 Pedir |
+| Confirmar en el Orchestrator Studio las columnas «probables» de las pantallas propias (Mapa de JD Edwards › Orquestaciones) | Equipo Boosty con Iberia | Pendiente |
+| Un entorno de pruebas de JD para ensayar orquestaciones nuevas antes de producción | Iberia (Tecnología) vía Gabriel | Pendiente |
 | Rebasar `jde-visor` (commit `34d2cc4`) sobre `main` y subirla; `jde/mapa-base` ya está en GitHub (3-dic) | Equipo Boosty | Pendiente |
 
 ---

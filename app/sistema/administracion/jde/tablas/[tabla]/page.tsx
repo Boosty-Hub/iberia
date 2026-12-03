@@ -4,8 +4,9 @@ import { Insignia } from '@/components/ui'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { EnlaceTabla, InsigniaClase, Procedencia, RUTA_JDE, SinMapa } from '@/components/sistema/jde/piezas'
 import { GrafoJde, LeyendaGrafo, type AristaGrafo, type NodoGrafo } from '@/components/sistema/jde/grafo'
+import { InsigniaDireccion, InsigniaUso, hrefOrq } from '@/components/sistema/jde/orquestaciones'
 import { requerirPermiso } from '@/lib/auth'
-import { CLASES, TIPOS_RELACION, filas, leerMapa, resolverTabla, tamano, tipoEspejo, type RelacionJde, type TablaJde } from '@/lib/jde-mapa'
+import { CLASES, TIPOS_RELACION, filas, leerMapa, nombreOrq, resolverTabla, tamano, tipoEspejo, type RelacionJde, type TablaJde } from '@/lib/jde-mapa'
 
 export async function generateMetadata({ params }: PageProps<'/sistema/administracion/jde/tablas/[tabla]'>): Promise<Metadata> {
   const { tabla } = await params
@@ -45,6 +46,7 @@ export default async function TablaJdePage({ params }: PageProps<'/sistema/admin
   const pk = new Set(t.pk.map((p) => p.c))
   const nombreCol = new Map((detalle?.columnas ?? []).map((c) => [c[0], c[2]]))
   const base = t.base ? resolverTabla(porId, `${t.esquema}.${t.base}`) : null
+  const orquestaciones = (mapa.orquestaciones?.lista ?? []).flatMap((o) => o.toca.filter((u) => u.tabla === t.id).map((u) => ({ o, u })))
 
   // El dibujo: la tabla al centro, lo que usa a la derecha y lo que la usa a la izquierda (las más seguras primero)
   const orden = (r: RelacionJde) => TIPOS_RELACION[r.tipo].orden + (r.confianza === 'alta' ? 0 : 10)
@@ -123,6 +125,26 @@ export default async function TablaJdePage({ params }: PageProps<'/sistema/admin
           )}
         </div>
       </div>
+
+      {orquestaciones.length > 0 && (
+        <section className="tarjeta mb-4 p-5" aria-labelledby="t-orq">
+          <h2 id="t-orq" className="text-base font-semibold text-marca-900">
+            Orquestaciones que la usan
+          </h2>
+          <p className="mt-0.5 text-xs text-marca-500">Por aquí entra o sale de JD hacia la app de ventas.</p>
+          <ul className="mt-3 space-y-1.5 text-sm">
+            {orquestaciones.map(({ o, u }) => (
+              <li key={o.nombre + u.uso} className="flex flex-wrap items-center gap-2">
+                <InsigniaUso u={u} />
+                <Link href={hrefOrq(o)} className="font-medium text-marca-900 underline-offset-2 hover:underline">
+                  {nombreOrq(o.nombre)}
+                </Link>
+                <InsigniaDireccion d={o.direccion} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="tarjeta mb-4 p-5" aria-labelledby="t-dep">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">

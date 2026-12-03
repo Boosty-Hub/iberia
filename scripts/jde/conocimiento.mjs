@@ -296,3 +296,31 @@ export const GENERICOS = new Set([
   'TYTN', 'DRIN', 'PNID', 'USER', 'PID', 'JOBN', 'UPMJ', 'UPMT', 'TDAY', 'TORG', 'ENTJ', 'LNGP', 'SY', 'RT', 'KY', 'DL01', 'DL02',
   'URCD', 'URDT', 'URAT', 'URAB', 'URRF', 'MKEY', 'APPL', 'VERS', 'ACTN', 'ICU', 'ICUT',
 ])
+
+/**
+ * Aplicaciones estándar de JD que suelen usar las orquestaciones (form requests) y en qué tablas graban.
+ * Conocimiento del producto (`controles`: qué columna llena cada control de la pantalla); las propias (P55…–P59…) se
+ * deducen por su número en `armar-orquestaciones.mjs`.
+ */
+export const APLICACIONES = {
+  P4210: {
+    d: 'Entrada de órdenes de venta',
+    escribe: ['F4201', 'F4211'],
+    // W4210A (detalle de la orden): ID de control → tabla.ítem. Las pantallas estándar de JD los mantienen entre versiones.
+    controles: {
+      W4210A: { 800: 'F4201.AN8', 802: 'F4201.SHAN', 697: 'F4201.VR01', 89: 'F4211.LITM', 53: 'F4211.UORG', 52: 'F4211.UOM', 28: 'F4201.DOCO', 30: 'F4201.DCTO', 518: 'F4201.KCOO' },
+      W4210E: { 13: 'F4211.DCTO', '1[46]': 'F4211.DCTO', '1[257]': 'F4211.DRQJ' },
+    },
+  },
+  P42101: { d: 'Entrada de órdenes de venta (nueva)', escribe: ['F4201', 'F4211'] },
+  P03B102: { d: 'Entrada de recibos estándar', escribe: ['F03B13', 'F03B14'] },
+  P03B11: { d: 'Facturas estándar (cuentas por cobrar)', escribe: ['F03B11'] },
+  P0411: { d: 'Comprobantes de cuentas por pagar', escribe: ['F0411'] },
+  P4310: { d: 'Entrada de órdenes de compra', escribe: ['F4301', 'F4311'] },
+  P4312: { d: 'Recepciones de órdenes de compra', escribe: ['F43121'] },
+  P01012: { d: 'Libro de direcciones', escribe: ['F0101'] },
+  P03013: { d: 'Maestro de clientes', escribe: ['F03012'] },
+  P4101: { d: 'Maestro de artículos', escribe: ['F4101'] },
+  P4112: { d: 'Emisiones de inventario', escribe: ['F4111'] },
+  P4113: { d: 'Transferencias de inventario', escribe: ['F4111'] },
+}

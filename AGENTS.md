@@ -1931,6 +1931,7 @@ nunca se escribe en el AS400**.
   ```
   node --env-file=.env.local scripts/jde/extraer-catalogo.mjs   # catálogo → JDE_MAPA_DIR/../JDE_DB2_mapa/AAAA-MM-DD/*.jsonl
   node --env-file=.env.local scripts/jde/armar-mapa.mjs         # la última extracción → JDE_MAPA_DIR/mapa.json
+  node --env-file=.env.local scripts/jde/extraer-orquestaciones.mjs   # (opcional) las definiciones del Orchestrator
   ```
   `extraer-catalogo.mjs` pide además `JT400_JAR` y `JJS`, y se niega a escribir dentro del repositorio. Esquemas por defecto
   `PRODDTA,PRODCTL` (`JDE_ESQUEMAS`), diccionario `DD920` (`JDE_DICCIONARIO`). Lee de QSYS2 tablas, estadísticas, columnas,
@@ -1955,6 +1956,25 @@ nunca se escribe en el AS400**.
   descripción, módulo y, al final, campos; cada palabra se prueba también sin su terminación (plurales, «producto» →
   «product») y con su equivalente en inglés para las etiquetas de XSALE (`EN_INGLES`). Ordena por dónde coincidió. Al
   buscar, Tablas mira todas las tablas, no solo las que tienen datos.
+- **Orquestaciones** (`/sistema/administracion/jde/orquestaciones` y `/orquestaciones/[nombre]`): cómo entra y sale cada dato
+  entre la app de ventas y JD por el **Orchestrator** (servidor AIS). Base para rediseñar esa conexión en el front de
+  vendedores.
+  - 🔴 **Solo se leen las definiciones, nunca se ejecuta una orquestación.** `scripts/jde/extraer-orquestaciones.mjs` abre
+    sesión en el AIS y solo llama a lo que deja pasar `PERMITIDAS`: `/jderest/studio/udo/getList/ORCH` y
+    `/jderest/studio/udo/getSingle/{ORCH|SREQ|RULE|XREF|WLST}/<objeto>`. Nunca `/jderest/v3/orchestrator/<nombre>` (eso la
+    ejecuta) ni `save`, `saveas`, `reserve`, `unreserve`, `delete` o `requestpublish` del Studio. Cierra la sesión al
+    terminar. Credenciales en `.env.local` (`JDE_AIS_URL`, `JDE_AIS_USUARIO`, `JDE_AIS_CLAVE`); escribe en
+    `JDE_MAPA_DIR/AAAA-MM-DD/orquestaciones/`, fuera del repositorio.
+  - `armar-mapa.mjs` las cruza con las tablas (`scripts/jde/armar-orquestaciones.mjs`) y deja `orquestaciones` en
+    `mapa.json`. Cada orquestación es `entra` (graba en JD), `sale` (lista que baja la app) o `consulta`, con sus
+    entradas (el JSON que recibe), sus pasos en orden (con las ramas de las reglas) y las tablas que lee o escribe.
+  - **Qué tan seguras son las columnas**: en las lecturas (data requests) son exactas, JD las nombra (`F4211.OORN`). En las
+    pantallas (form requests) el control no dice su columna: para las estándar va en `APLICACIONES` de
+    `conocimiento.mjs` (aplicación → tablas que graba y control → `tabla.ítem`); para las propias se deduce la tabla por el
+    número (P5… → F5…) y la columna se propone por el nombre del control, marcada **probable** hasta confirmarla en el
+    Studio. En los conectores de base de datos salen del SQL del script (sin comentarios).
+  - La ficha de cada tabla dice qué orquestaciones la usan. La página de cada orquestación sigue cada campo que manda la app
+    hasta su columna de JD.
 - **Permiso**: la casilla `sistema:jde-mapa` (solo «ver»). El módulo es de interfaz (`MODULO_MAPA_JDE` en
   `lib/plataforma/dominios.ts`, no está en `control.modulo`): sin la casilla solo lo ve el administrador.
 - ⚠️ Algunas tablas del sistema de JD (el catálogo de objetos `OL920.F9860`) pueden no estar al alcance del usuario de

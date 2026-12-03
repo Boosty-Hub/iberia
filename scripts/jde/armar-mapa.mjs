@@ -17,6 +17,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { ALIAS, GENERICOS, RELACIONES, SENSIBLES, SISTEMAS, TABLAS } from './conocimiento.mjs'
+import { armarOrquestaciones } from './armar-orquestaciones.mjs'
 
 const arg = (n, d) => {
   const i = process.argv.indexOf(`--${n}`)
@@ -429,9 +430,13 @@ const seguridad = {
   catalogo_objetos: leer('acceso_catalogo').some((r) => r.OBJECT_AUTHORITY === '*EXCLUDE') ? 'sin_acceso' : 'con_acceso',
 }
 
+// Las orquestaciones del Orchestrator (si hay una extracción de extraer-orquestaciones.mjs)
+const orquestaciones = armarOrquestaciones({ base, resolver, detalle, nombreEn })
+
 const mapa = {
   version: 1,
   seguridad,
+  orquestaciones,
   armado: new Date().toISOString(),
   extraccion: { carpeta: path.basename(entrada), inicio: resumen.inicio, fin: resumen.fin, esquemas: resumen.esquemas, diccionario: resumen.diccionario, consultas: resumen.consultas },
   modulos: Object.values(modulos).sort((a, b) => b.filas - a.filas),
@@ -445,4 +450,5 @@ writeFileSync(destino, JSON.stringify(mapa))
 const porTipo = finales.reduce((o, r) => ((o[r.tipo] = (o[r.tipo] ?? 0) + 1), o), {})
 console.log(`✓ ${tablas.length} tablas (${tablas.filter((x) => (x.filas ?? 0) > 0).length} con datos), ${Object.keys(detalle).length} con esquema completo`)
 console.log(`✓ ${finales.length} dependencias:`, porTipo)
+if (orquestaciones) console.log(`✓ ${orquestaciones.lista.length} orquestaciones (${orquestaciones.lista.filter((o) => o.direccion === 'entra').length} graban en JD)`)
 console.log(`✓ ${destino} (${(statSync(destino).size / 1048576).toFixed(1)} MB)`)

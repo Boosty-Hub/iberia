@@ -472,6 +472,7 @@ export const PESTANAS: Record<string, Pestana[]> = {
     { etiqueta: 'Resumen', href: '/sistema/administracion/jde', recurso: 'sistema:jde-mapa' },
     { etiqueta: 'Tablas', href: '/sistema/administracion/jde/tablas', recurso: 'sistema:jde-mapa' },
     { etiqueta: 'Dependencias', href: '/sistema/administracion/jde/dependencias', recurso: 'sistema:jde-mapa' },
+    { etiqueta: 'Orquestaciones', href: '/sistema/administracion/jde/orquestaciones', recurso: 'sistema:jde-mapa' },
     { etiqueta: 'Para el espejo', href: '/sistema/administracion/jde/espejo', recurso: 'sistema:jde-mapa' },
   ],
   // R4 · IA visible

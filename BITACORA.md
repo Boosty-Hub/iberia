@@ -64,6 +64,21 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 3 de diciembre · Sesión 76 — las orquestaciones de JD, para rediseñar la app de ventas
+
+- **Pedido** (Martha Fuentes): confirmar que se puede entrar al Orchestrator de JD, «sin modificar nada», y una pestaña más
+  del mapa que muestre las orquestaciones: cómo entra y sale cada dato entre la app de ventas y JD, con qué tablas y
+  columnas, para rediseñar después esa conexión en el front de vendedores.
+- **Hecho** (rama `jde/mapa-base`; cómo funciona, en `AGENTS.md`, «El mapa de JD Edwards» › Orquestaciones): se entró al
+  AIS y se leyeron solo las definiciones del Studio (ninguna orquestación se ejecutó, nada se guardó ni reservó); la
+  sesión se cerró. `armar-orquestaciones.mjs` las cruza con las tablas y columnas. Pestaña Orquestaciones con la lista
+  (lo que graba, las listas que baja la app y las consultas), el dibujo y una página por orquestación que sigue cada campo
+  hasta su columna; la ficha de cada tabla dice qué orquestaciones la usan. Tipos y lint limpios.
+- ⚠️ **Por confirmar**: las columnas de las pantallas propias de Iberia salen «probables» (cruzadas por el nombre del
+  control); hay que confirmarlas en el Studio. Las pantallas no se recorrieron con sesión.
+- **Hallazgos de seguridad** del acceso al Orchestrator: se le dijeron a Martha en la sesión y no se escriben aquí (el
+  repositorio es público); lo que hay que pedir, en `PENDIENTES.md`.
+
 ## 3 de diciembre · Sesión 75 — el mapa de JD Edwards, en solo lectura
 
 - **Pedido** (Martha Fuentes): mapear la base de JD Edwards para diseñar el espejo, «solo lectura, nunca modificar», ver las

@@ -78,7 +78,81 @@ export type MapaJde = {
   detalle: Record<string, { columnas: ColumnaJde[]; indices: { n: string; u: boolean; c: string[] }[]; vista: string | null }>
   relaciones: RelacionJde[]
   udc: Record<string, string | null>
+  /** Las orquestaciones del Orchestrator de JD, si se leyeron (`scripts/jde/extraer-orquestaciones.mjs`). */
+  orquestaciones?: { extraccion: { carpeta: string; inicio: string; servidor: string; entorno: string; errores: number }; lista: OrquestacionJde[] } | null
 }
+
+// ── Orquestaciones ──────────────────────────────────────────────────────────────────────────────────────────
+/** entra: graba en JD · sale: alimenta a la app de ventas · consulta: informes y consultas puntuales */
+export type DireccionOrq = 'entra' | 'sale' | 'consulta'
+export type UsoTabla = { tabla: string; uso: 'lee' | 'escribe'; seguro: boolean; via?: 'conocida' | 'deducida' | 'sql'; pasos?: string[] }
+/** Una columna de JD tal como la nombra una orquestación (`F4211.LITM`) ya resuelta a la tabla y columna física. */
+export type ColumnaOrq = { tabla: string | null; tablaNombre: string; item: string; col: string | null; nombre: string | null; variable?: string | null }
+export type CampoPantalla = {
+  variable: string
+  control: string
+  titulo: string | null
+  grilla: boolean
+  filtro?: boolean
+  columna: { tabla: string; col: string; item: string; nombre: string; seguro: boolean } | null
+}
+type PasoBase = {
+  nombre: string
+  omw: string | null
+  rama: 'si' | 'no' | null
+  nivel: number
+  entradas: { de: string | null; a: string; defecto: string | null }[]
+  salidas: string[]
+  leido: boolean
+  toca?: UsoTabla[]
+}
+export type PasoOrq =
+  | (PasoBase & { tipo: 'lectura'; objetivo: string; objetivoTipo: string; agregado: boolean; columnas: ColumnaOrq[]; filtros: (ColumnaOrq & { operador: string; valor: string })[] })
+  | (PasoBase & {
+      tipo: 'pantalla'
+      app: string
+      appNombre: string | null
+      graba: boolean
+      formularios: {
+        app: string
+        formulario: string
+        version: string | null
+        titulo: string | null
+        campos: CampoPantalla[]
+        acciones: string[]
+        devuelve: { control: string; variable: string; titulo: string; columna: string | null }[]
+      }[]
+    })
+  | (PasoBase & { tipo: 'conector'; conexion: string; sql: { operacion: string; tabla: string | null; tablaNombre: string }[]; columnasQueCambia: string[]; script: string; sqlDirecto: boolean })
+  | (PasoBase & { tipo: 'script'; script: string | null })
+  | (PasoBase & { tipo: 'regla'; condicion: string })
+export type OrquestacionJde = {
+  nombre: string
+  omw: string
+  categoria: string | null
+  descripcion: string | null
+  actualizada: string | null
+  producto: string | null
+  direccion: DireccionOrq
+  entradas: { nombre: string; tipo: string; campos: { nombre: string; tipo: string }[] | null }[]
+  salidaScript: string | null
+  pasos: PasoOrq[]
+  toca: UsoTabla[]
+  sqlDirecto: boolean
+}
+
+export const DIRECCIONES: Record<DireccionOrq, { etiqueta: string; explica: string }> = {
+  entra: { etiqueta: 'Entra a JD', explica: 'La app de ventas le manda datos y la orquestación los graba en JD (pedidos, cobranzas, devoluciones).' },
+  sale: { etiqueta: 'Sale de JD', explica: 'La app de ventas la llama para bajar sus listas: lee una tabla de JD y devuelve las filas.' },
+  consulta: { etiqueta: 'Consulta', explica: 'Consultas e informes puntuales: leen JD y calculan algo, sin grabar.' },
+}
+
+/** Nombre legible de una orquestación: `ORCH_ListCustomerPrice` → «List Customer Price». */
+export const nombreOrq = (n: string) =>
+  n
+    .replace(/^ORCH_/, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
 
 let cache: { ruta: string; mtime: number; mapa: MapaJde; porId: Map<string, TablaJde> } | null = null
 
