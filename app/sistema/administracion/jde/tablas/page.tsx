@@ -4,13 +4,12 @@ import { Insignia } from '@/components/ui'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { EnlaceTabla, InsigniaClase, Procedencia, RUTA_JDE, SinMapa } from '@/components/sistema/jde/piezas'
 import { requerirPermiso } from '@/lib/auth'
-import { CLASES, filas, leerMapa, tamano, type ClaseTabla, type TablaJde } from '@/lib/jde-mapa'
-import { plano } from '@/lib/plataforma/formato'
+import { CLASES, buscarTablas, filas, leerMapa, tamano, type ClaseTabla, type TablaJde } from '@/lib/jde-mapa'
 
 export const metadata: Metadata = { title: 'Tablas · Mapa de JD Edwards' }
 
 const POR_PAGINA = 100
-const ORDENES = { filas: 'Más filas', nombre: 'Nombre', relaciones: 'Más dependencias', cambio: 'Cambio más reciente' } as const
+const ORDENES = { relevancia: 'Relevancia', filas: 'Más filas', nombre: 'Nombre', relaciones: 'Más dependencias', cambio: 'Cambio más reciente' } as const
 
 /** Todas las tablas de la base, con filtros por texto, módulo, clase y si tienen datos. Todo por URL (se comparte). */
 export default async function TablasJdePage({ searchParams }: PageProps<'/sistema/administracion/jde/tablas'>) {
@@ -19,8 +18,11 @@ export default async function TablasJdePage({ searchParams }: PageProps<'/sistem
   const q = v('q').trim()
   const sistema = v('sistema')
   const clase = v('clase') as ClaseTabla | ''
-  const datos = v('datos') || 'con'
-  const orden = (v('orden') || 'filas') as keyof typeof ORDENES
+  // Al buscar, se busca en todas (una vista o una tabla sin conteo también se busca por su nombre) y por relevancia
+  const datosDefecto = q ? 'todas' : 'con'
+  const ordenDefecto = q ? 'relevancia' : 'filas'
+  const datos = v('datos') || datosDefecto
+  const orden = (v('orden') || ordenDefecto) as keyof typeof ORDENES
   const pagina = Math.max(1, Number(v('p')) || 1)
   const cargado = leerMapa()
   const cabecera = <CabeceraModulo sesion={sesion} codigo="ADM-JDE" migas={[{ etiqueta: 'Tablas' }]} />
@@ -33,20 +35,20 @@ export default async function TablasJdePage({ searchParams }: PageProps<'/sistem
     )
   const { mapa } = cargado
 
-  const buscado = plano(q)
-  const lista = mapa.tablas
+  const hallados = q ? buscarTablas(mapa, q) : null
+  const porQue = new Map(hallados?.map((h) => [h.t.id, h.donde]))
+  const lista = (hallados ? hallados.map((h) => h.t) : mapa.tablas)
     .filter((t) => (datos === 'con' ? (t.filas ?? 0) > 0 || t.tipo === 'V' : datos === 'sin' ? !(t.filas ?? 0) && t.tipo !== 'V' : true))
     .filter((t) => !sistema || (t.sistema ?? 'otros') === sistema)
     .filter((t) => !clase || t.clase === clase)
-    .filter((t) => !buscado || plano(`${t.nombre} ${t.descripcion ?? ''} ${(t.pista ?? []).join(' ')} ${t.xsale ?? ''}`).includes(buscado))
-    .sort(ordenar(orden))
+    .sort(orden === 'relevancia' ? () => 0 : ordenar(orden))
   const total = lista.length
   const pag = lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
   const paginas = Math.ceil(total / POR_PAGINA)
   const href = (cambios: Record<string, string>) => {
     const p = new URLSearchParams({ ...(q && { q }), ...(sistema && { sistema }), ...(clase && { clase }), datos, orden, ...cambios })
-    if (p.get('datos') === 'con') p.delete('datos')
-    if (p.get('orden') === 'filas') p.delete('orden')
+    if (p.get('datos') === datosDefecto) p.delete('datos')
+    if (p.get('orden') === ordenDefecto) p.delete('orden')
     if (p.get('p') === '1') p.delete('p')
     return `${RUTA_JDE}/tablas?${p}`
   }
@@ -58,7 +60,7 @@ export default async function TablasJdePage({ searchParams }: PageProps<'/sistem
       <form method="get" className="tarjeta mb-4 flex flex-wrap items-end gap-3 p-4" role="search">
         <label className="flex min-w-0 flex-[3] basis-56 flex-col gap-1 text-xs text-marca-600">
           Buscar
-          <input name="q" defaultValue={q} className="campo h-9" placeholder="F4211, pedido, factura, cliente…" />
+          <input name="q" defaultValue={q} className="campo h-9" placeholder="F4211, ListProduct, precio producto, SDAN8…" />
         </label>
         <label className="flex min-w-0 flex-[2] basis-44 flex-col gap-1 text-xs text-marca-600">
           Módulo
@@ -86,24 +88,29 @@ export default async function TablasJdePage({ searchParams }: PageProps<'/sistem
         </label>
         <label className="flex min-w-0 flex-1 basis-32 flex-col gap-1 text-xs text-marca-600">
           Datos
-          <select name="datos" defaultValue={datos} className="campo h-9">
-            <option value="con">Con datos</option>
+          {/* Vacío = automático: con datos al listar, todas al buscar (así una búsqueda nueva no arrastra el filtro) */}
+          <select name="datos" defaultValue={v('datos')} className="campo h-9">
+            <option value="">Automático ({q ? 'todas' : 'con datos'})</option>
+            <option value="con">Solo con datos</option>
             <option value="sin">Vacías</option>
             <option value="todas">Todas</option>
           </select>
         </label>
         <label className="flex min-w-0 flex-1 basis-36 flex-col gap-1 text-xs text-marca-600">
           Orden
-          <select name="orden" defaultValue={orden} className="campo h-9">
-            {Object.entries(ORDENES).map(([k, e]) => (
-              <option key={k} value={k}>
-                {e}
-              </option>
-            ))}
+          <select name="orden" defaultValue={v('orden')} className="campo h-9">
+            <option value="">Automático ({q ? 'relevancia' : 'más filas'})</option>
+            {Object.entries(ORDENES)
+              .filter(([k]) => k !== 'relevancia')
+              .map(([k, e]) => (
+                <option key={k} value={k}>
+                  {e}
+                </option>
+              ))}
           </select>
         </label>
         <button className="btn-primario h-9">Filtrar</button>
-        {(q || sistema || clase || datos !== 'con') && (
+        {(q || sistema || clase || v('datos') || v('orden')) && (
           <Link href={`${RUTA_JDE}/tablas`} className="btn-neutro h-9">
             Limpiar
           </Link>
@@ -141,6 +148,7 @@ export default async function TablasJdePage({ searchParams }: PageProps<'/sistem
               <tr key={t.id} className="align-top hover:bg-marca-50/40">
                 <td className="max-w-[380px] px-4 py-2.5">
                   <EnlaceTabla t={t} conDescripcion />
+                  {porQue.get(t.id)?.startsWith('campo') && <span className="mt-0.5 block text-[11px] text-marca-500">Coincide en el {porQue.get(t.id)}</span>}
                   <span className="mt-1 flex flex-wrap gap-1">
                     {t.clave && <Insignia tono="acento">Central</Insignia>}
                     {t.xsale && <Insignia tono="verde">XSALE · {t.xsale}</Insignia>}
@@ -164,7 +172,7 @@ export default async function TablasJdePage({ searchParams }: PageProps<'/sistem
             {!pag.length && (
               <tr>
                 <td colSpan={7} className="px-4 py-10 text-center text-sm text-marca-500">
-                  Ninguna tabla con esos filtros.
+                  {q ? `Ninguna tabla coincide con «${q}»${sistema || clase || v('datos') ? ' con esos filtros' : ''}.` : 'Ninguna tabla con esos filtros.'}
                 </td>
               </tr>
             )}

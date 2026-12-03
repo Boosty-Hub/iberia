@@ -1949,6 +1949,12 @@ nunca se escribe en el AS400**.
   la ficha de cada tabla (`/tablas/PRODDTA.F4211`: esquema, índices, dependencias con dibujo —React Flow + dagre— y la
   propuesta de tabla en Postgres con `tipoEspejo()`) · Dependencias (dibujo por módulo, las tablas de las que más se depende) ·
   Para el espejo (cómo leer cada tabla: por diario, por fecha de cambio UPMJ o recarga completa, y qué pedir a Tecnología).
+- **La búsqueda** es una sola, `buscarTablas()` de `lib/jde-mapa.ts`: la usan Tablas (`?q=`) y el buscador con sugerencias
+  (`BuscadorTablas`, en Dependencias), que pide `/sistema/administracion/jde/buscar?q=`. Busca sin tildes ni signos por
+  nombre, etiqueta de XSALE (separa «ListProductUnit» y la compara junta: «listproducto» y «list product» la encuentran),
+  descripción, módulo y, al final, campos; cada palabra se prueba también sin su terminación (plurales, «producto» →
+  «product») y con su equivalente en inglés para las etiquetas de XSALE (`EN_INGLES`). Ordena por dónde coincidió. Al
+  buscar, Tablas mira todas las tablas, no solo las que tienen datos.
 - **Permiso**: la casilla `sistema:jde-mapa` (solo «ver»). El módulo es de interfaz (`MODULO_MAPA_JDE` en
   `lib/plataforma/dominios.ts`, no está en `control.modulo`): sin la casilla solo lo ve el administrador.
 - ⚠️ Algunas tablas del sistema de JD (el catálogo de objetos `OL920.F9860`) pueden no estar al alcance del usuario de

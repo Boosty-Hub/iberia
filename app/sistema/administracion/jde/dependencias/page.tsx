@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { EnlaceTabla, Procedencia, RUTA_JDE, SinMapa } from '@/components/sistema/jde/piezas'
+import { BuscadorTablas } from '@/components/sistema/jde/buscador'
 import { GrafoJde, LeyendaGrafo, type AristaGrafo, type NodoGrafo } from '@/components/sistema/jde/grafo'
 import { requerirPermiso } from '@/lib/auth'
 import { CLASES, TIPOS_RELACION, filas, leerMapa, type TablaJde, type TipoRelacion } from '@/lib/jde-mapa'
@@ -80,6 +81,16 @@ export default async function DependenciasJdePage({ searchParams }: PageProps<'/
   return (
     <>
       {cabecera}
+      <section className="tarjeta relative z-20 mb-4 p-4" aria-labelledby="t-buscar">
+        <h2 id="t-buscar" className="mb-2 text-sm font-semibold text-marca-900">
+          Ir a una tabla
+        </h2>
+        <BuscadorTablas />
+        <p className="mt-2 text-xs text-marca-500">
+          Por nombre (F4211), por la etiqueta de XSALE (ListProduct, «list producto»), por lo que guarda (precio, cliente) o por un campo
+          (SDAN8). Al elegirla se abre su ficha con sus dependencias.
+        </p>
+      </section>
       <form method="get" className="tarjeta mb-4 flex flex-wrap items-end gap-4 p-4">
         <label className="flex min-w-0 flex-[2] basis-56 flex-col gap-1 text-xs text-marca-600">
           Módulo

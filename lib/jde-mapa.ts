@@ -159,3 +159,111 @@ export function tipoEspejo(c: ColumnaJde): { tipo: string; nota: string | null }
   if (/BLOB|BINARY|LOB/.test(base)) return { tipo: 'bytea', nota: null }
   return { tipo: 'text', nota: null }
 }
+
+/* ───────────────────────── Búsqueda ───────────────────────── */
+
+export type Hallazgo = { t: TablaJde; puntos: number; donde: string | null }
+
+type Entrada = { t: TablaJde; principal: string; compacta: string; xsale: string; secundario: string; columnas: [string, string][] }
+
+/** Minúsculas, sin tildes y sin signos: «ListProduct» y «list-product» se buscan igual. */
+function normal(s: string | null | undefined): string {
+  return (s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9ñ]+/g, ' ')
+    .trim()
+}
+/** «ListProductUnit» → «list product unit». */
+const separarCamel = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+const compactar = (s: string) => s.replace(/ /g, '')
+
+/**
+ * Variantes de una palabra para que el español encuentre los nombres en inglés de XSALE y los plurales:
+ * «producto» → «product», «clientes» → «client», «precios» → «preci».
+ */
+function variantes(p: string): string[] {
+  const v = new Set([p])
+  if (p.length >= 5) for (const fin of ['es', 'os', 'as', 'o', 'a', 's', 'e']) if (p.endsWith(fin) && p.length - fin.length >= 4) v.add(p.slice(0, -fin.length))
+  for (const x of [...v]) for (const en of EN_INGLES[x] ?? []) v.add(en)
+  return [...v]
+}
+
+/** Las palabras de las etiquetas de XSALE (ListProductPrice, ListCustomer…), en español: «precio producto» las encuentra. */
+const EN_INGLES: Record<string, string[]> = Object.fromEntries(
+  (
+    [
+      ['producto', 'product'], ['precio', 'price'], ['cliente', 'customer'], ['unidad', 'unit'], ['impuesto', 'tax'],
+      ['tributacion', 'taxation'], ['catalogo', 'catalog'], ['ruta', 'route'], ['descuento', 'discount'], ['cobranza', 'collection'],
+      ['cobro', 'collection'], ['territorio', 'territory'], ['condicion', 'condition'], ['cuenta', 'account'], ['metodo', 'method'],
+      ['tipo', 'type'], ['vendedor', 'vendedores', 'login'], ['tasa', 'exchange', 'rate'], ['cambio', 'exchange'], ['clase', 'class'],
+      ['emisor', 'issuer'], ['planificacion', 'planning'], ['detalle', 'detail'], ['lista', 'list'],
+    ] as string[][]
+  ).flatMap(([es, ...en]) => [[es, en], ...variantes0(es).map((x) => [x, en])]),
+)
+function variantes0(p: string): string[] {
+  return ['es', 'os', 'as', 'o', 'a', 's', 'e'].filter((f) => p.endsWith(f) && p.length - f.length >= 4).map((f) => p.slice(0, -f.length))
+}
+
+const indices = new WeakMap<MapaJde, Entrada[]>()
+function indice(mapa: MapaJde): Entrada[] {
+  const hecho = indices.get(mapa)
+  if (hecho) return hecho
+  const modulo = new Map(mapa.modulos.map((m) => [m.codigo, `${m.nombre} ${m.nombre_jd ?? ''}`]))
+  const entradas = mapa.tablas.map((t) => {
+    const xsale = t.xsale ? normal(`${t.xsale} ${separarCamel(t.xsale)} xsale`) : ''
+    const principal = normal(`${t.id} ${t.nombre} ${t.base ?? ''} ${t.descripcion ?? ''} ${modulo.get(t.sistema ?? 'otros') ?? ''}`)
+    const columnas = (mapa.detalle[t.id]?.columnas ?? []).map((c) => [c[0], c[2]] as [string, string])
+    return {
+      t,
+      principal,
+      compacta: compactar(`${normal(t.nombre)} ${xsale}`),
+      xsale,
+      secundario: normal(`${(t.pista ?? []).join(' ')} ${columnas.map(([c, n]) => `${c} ${n}`).join(' ')}`),
+      columnas,
+    }
+  })
+  indices.set(mapa, entradas)
+  return entradas
+}
+
+/**
+ * Busca tablas por nombre (F4211), por la etiqueta de XSALE (ListProduct, «list producto», «listproducto»), por
+ * descripción, por módulo y, al final, por sus campos. Cada palabra tiene que aparecer en algún lado; sale primero
+ * lo que coincide en el nombre o en XSALE. `donde` dice por qué salió cuando no es obvio.
+ */
+export function buscarTablas(mapa: MapaJde, consulta: string): Hallazgo[] {
+  const q = normal(consulta)
+  if (!q) return []
+  const palabras = q.split(' ').map(variantes)
+  const juntas = variantes(compactar(q))
+  const esta = (texto: string, vs: string[]) => vs.some((v) => texto.includes(v))
+  const res: Hallazgo[] = []
+  for (const e of indice(mapa)) {
+    const nombre = e.t.nombre.toLowerCase()
+    let puntos = 0
+    let donde: string | null = null
+    if (juntas.some((v) => nombre === v || compactar(normal(e.t.xsale)) === v)) puntos = 100
+    else if (juntas.some((v) => nombre.startsWith(v))) puntos = 85
+    else if (e.xsale && juntas.some((v) => e.compacta.includes(v))) puntos = 75
+    else if (palabras.every((vs) => esta(e.principal, vs) || esta(e.xsale, vs))) puntos = 50
+    else if (palabras.every((vs) => esta(e.principal, vs) || esta(e.xsale, vs) || esta(e.secundario, vs))) {
+      puntos = 20
+      const col = e.columnas.find(([c, n]) => palabras.some((vs) => esta(normal(`${c} ${n}`), vs)))
+      donde = col ? `campo ${col[0]}${col[1] ? ` (${col[1]})` : ''}` : 'sus campos'
+    }
+    if (!puntos) continue
+    if (e.t.xsale && (puntos >= 75 || palabras.some((vs) => esta(e.xsale, vs)))) donde = `XSALE · ${e.t.xsale}`
+    res.push({ t: e.t, puntos, donde })
+  }
+  const peso = (t: TablaJde) => (t.clave ? 3 : 0) + (['estandar', 'propia', 'vista'].includes(t.clase) ? 2 : ['interfaz', 'extension'].includes(t.clase) ? 1 : 0)
+  return res.sort(
+    (a, b) =>
+      b.puntos - a.puntos ||
+      peso(b.t) - peso(a.t) ||
+      Number(b.t.tipo === 'V' || (b.t.filas ?? 0) > 0) - Number(a.t.tipo === 'V' || (a.t.filas ?? 0) > 0) ||
+      (b.t.filas ?? 0) - (a.t.filas ?? 0) ||
+      a.t.nombre.localeCompare(b.t.nombre),
+  )
+}
