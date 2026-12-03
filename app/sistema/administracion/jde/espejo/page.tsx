@@ -33,7 +33,7 @@ const ESTRATEGIAS: Record<Estrategia, { etiqueta: string; explica: string; tono:
  */
 export default async function EspejoJdePage() {
   const sesion = await requerirPermiso('sistema:jde-mapa')
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   const cabecera = (
     <CabeceraModulo
       sesion={sesion}

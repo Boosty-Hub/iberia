@@ -18,7 +18,7 @@ export const metadata: Metadata = {
  */
 export default async function OrquestacionesJdePage() {
   const sesion = await requerirPermiso('sistema:jde-mapa')
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   const cabecera = (
     <CabeceraModulo
       sesion={sesion}

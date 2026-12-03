@@ -1,14 +1,18 @@
 import 'server-only'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { createAdminClient } from '@/lib/supabase/server'
 
 /**
  * El mapa de la base de JD Edwards (Administración › Mapa de JD Edwards).
  *
  * Sale de leer el CATÁLOGO del AS400 en solo lectura (`scripts/jde/extraer-catalogo.mjs`) y armarlo
  * (`scripts/jde/armar-mapa.mjs`). Vive en `JDE_MAPA_DIR/mapa.json`, **fuera del repositorio**, porque el
- * repositorio es público y el mapa describe la base de Iberia. Sin esa variable (en Netlify, por ahora), la pantalla
- * dice cómo cargarlo. Ningún camino de aquí se conecta al AS400: la página solo lee el archivo.
+ * repositorio es público y el mapa describe la base de Iberia. En el portal (Netlify) se lee del bucket privado
+ * `jde-mapa` de Supabase (`mapa.json.gz`, lo sube `scripts/jde/subir-mapa.mjs`): sin políticas, solo lo alcanza el
+ * servidor con la clave secreta, y cada página pide antes la casilla `sistema:jde-mapa`. Ningún camino de aquí se
+ * conecta al AS400.
  */
 
 export type ClaseTabla = 'estandar' | 'propia' | 'interfaz' | 'extension' | 'copia' | 'respaldo' | 'trabajo' | 'tecnica' | 'vista'
@@ -157,19 +161,52 @@ export const nombreOrq = (n: string) =>
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/_/g, ' ')
 
-let cache: { ruta: string; mtime: number; mapa: MapaJde; porId: Map<string, TablaJde> } | null = null
+type MapaCargado = { mapa: MapaJde; porId: Map<string, TablaJde> }
+let cache: (MapaCargado & { ruta: string; mtime: number; visto: number }) | null = null
 
-/** El mapa, o `null` si no está cargado en esta máquina. Se relee solo si el archivo cambió. */
-export function leerMapa(): { mapa: MapaJde; porId: Map<string, TablaJde> } | null {
-  const dir = process.env.JDE_MAPA_DIR
-  if (!dir) return null
-  const ruta = path.join(dir, 'mapa.json')
-  if (!existsSync(ruta)) return null
-  const mtime = statSync(ruta).mtimeMs
-  if (cache?.ruta === ruta && cache.mtime === mtime) return cache
-  const mapa = JSON.parse(readFileSync(ruta, 'utf8')) as MapaJde
-  cache = { ruta, mtime, mapa, porId: new Map(mapa.tablas.map((t) => [t.id, t])) }
+/** El bucket privado donde vive el mapa en el portal, y el archivo. */
+export const BUCKET_MAPA = 'jde-mapa'
+export const ARCHIVO_MAPA = 'mapa.json.gz'
+/** Cada cuánto el servidor vuelve a mirar si se subió un mapa nuevo. */
+const REVISAR_CADA = 10 * 60_000
+
+const cargar = (ruta: string, mtime: number, mapa: MapaJde) => {
+  cache = { ruta, mtime, visto: Date.now(), mapa, porId: new Map(mapa.tablas.map((t) => [t.id, t])) }
   return cache
+}
+
+/**
+ * El mapa, o `null` si no está cargado. En la máquina de quien lo extrae, de `JDE_MAPA_DIR` (se relee si el archivo
+ * cambió); en el portal, del bucket (se revisa cada 10 minutos si cambió). Queda en memoria entre visitas.
+ */
+export async function leerMapa(): Promise<MapaCargado | null> {
+  const dir = process.env.JDE_MAPA_DIR
+  if (dir) {
+    const ruta = path.join(dir, 'mapa.json')
+    if (!existsSync(ruta)) return null
+    const mtime = statSync(ruta).mtimeMs
+    if (cache?.ruta === ruta && cache.mtime === mtime) return cache
+    return cargar(ruta, mtime, JSON.parse(readFileSync(ruta, 'utf8')) as MapaJde)
+  }
+  if (cache?.ruta === BUCKET_MAPA && Date.now() - cache.visto < REVISAR_CADA) return cache
+  try {
+    const bucket = createAdminClient().storage.from(BUCKET_MAPA)
+    const { data: lista } = await bucket.list('', { search: ARCHIVO_MAPA })
+    const info = lista?.find((o) => o.name === ARCHIVO_MAPA)
+    if (!info) return null
+    const mtime = Date.parse(info.updated_at ?? info.created_at ?? '') || 0
+    if (cache?.ruta === BUCKET_MAPA && cache.mtime === mtime) {
+      cache.visto = Date.now()
+      return cache
+    }
+    const { data, error } = await bucket.download(ARCHIVO_MAPA)
+    if (error || !data) throw error ?? new Error('vacío')
+    const texto = gunzipSync(Buffer.from(await data.arrayBuffer())).toString('utf8')
+    return cargar(BUCKET_MAPA, mtime, JSON.parse(texto) as MapaJde)
+  } catch (e) {
+    console.error('[jde-mapa] no se pudo leer el mapa del bucket:', e)
+    return cache?.ruta === BUCKET_MAPA ? cache : null
+  }
 }
 
 export const CLASES: Record<ClaseTabla, { etiqueta: string; explica: string }> = {

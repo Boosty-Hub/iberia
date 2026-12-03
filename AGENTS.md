@@ -1925,8 +1925,16 @@ nunca se escribe en el AS400**.
 - 🔴 **El mapa vive fuera del repositorio** (`JDE_MAPA_DIR`, en la máquina de quien lo extrae): el repositorio es público y el
   mapa describe la base de Iberia. En el código solo va conocimiento genérico de JD (`scripts/jde/conocimiento.mjs`: nombres
   de los sistemas, tablas estándar y relaciones clásicas del producto). **Nada de cifras, nombres de tablas propias ni
-  hallazgos de Iberia en el código ni en estos documentos.** Sin `JDE_MAPA_DIR` (Netlify) las pantallas dicen cómo cargarlo
-  (`SinMapa`). Llevarlo a Supabase es otra fase y pide el OK de Gabriel.
+  hallazgos de Iberia en el código ni en estos documentos.**
+- **En el portal** (desde el 3-dic-2026) el mapa se lee del bucket privado `jde-mapa` de Supabase (`mapa.json.gz`,
+  migración `20261203130000_jde_mapa.sql`). El bucket no tiene políticas: solo lo alcanza el servidor con la clave secreta
+  (`leerMapa()`, que ahora es `async`), y cada página pide antes `sistema:jde-mapa`. Con `JDE_MAPA_DIR` (la máquina de quien
+  extrae) se lee el archivo local; sin él, el bucket, que se revisa cada 10 minutos por si hay un mapa nuevo. Se sube después
+  de armarlo:
+  ```
+  node --env-file=.env.local scripts/jde/subir-mapa.mjs --destino produccion --confirmo   # pruebas por defecto
+  ```
+  Sin mapa en ningún lado, las pantallas dicen cómo cargarlo (`SinMapa`).
 - **Cómo se arma** (Java 8 con `jjs` —Nashorn— y el controlador JTOpen; no hace falta compilar):
   ```
   node --env-file=.env.local scripts/jde/extraer-catalogo.mjs   # catálogo → JDE_MAPA_DIR/../JDE_DB2_mapa/AAAA-MM-DD/*.jsonl

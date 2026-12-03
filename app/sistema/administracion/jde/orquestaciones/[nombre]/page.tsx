@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function OrquestacionJdePage({ params }: Props) {
   const [sesion, { nombre }] = await Promise.all([requerirPermiso('sistema:jde-mapa'), params])
   const migas = [{ etiqueta: 'Orquestaciones', href: RUTA_ORQ }]
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   if (!cargado)
     return (
       <>

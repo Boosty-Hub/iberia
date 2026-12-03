@@ -6,7 +6,7 @@ import { EnlaceTabla, InsigniaClase, Procedencia, RUTA_JDE, SinMapa } from '@/co
 import { GrafoJde, LeyendaGrafo, type AristaGrafo, type NodoGrafo } from '@/components/sistema/jde/grafo'
 import { InsigniaDireccion, InsigniaUso, hrefOrq } from '@/components/sistema/jde/orquestaciones'
 import { requerirPermiso } from '@/lib/auth'
-import { CLASES, TIPOS_RELACION, filas, leerMapa, nombreOrq, resolverTabla, tamano, tipoEspejo, type RelacionJde, type TablaJde } from '@/lib/jde-mapa'
+import { CLASES, TIPOS_RELACION, filas, leerMapa, nombreOrq, resolverTabla, tamano, tipoEspejo, type ColumnaJde, type RelacionJde, type TablaJde } from '@/lib/jde-mapa'
 
 export async function generateMetadata({ params }: PageProps<'/sistema/administracion/jde/tablas/[tabla]'>): Promise<Metadata> {
   const { tabla } = await params
@@ -19,7 +19,7 @@ const VECINOS = 18
 /** La ficha de una tabla de JD: qué guarda, su esquema campo por campo, sus índices y de qué depende. */
 export default async function TablaJdePage({ params }: PageProps<'/sistema/administracion/jde/tablas/[tabla]'>) {
   const [sesion, { tabla }] = await Promise.all([requerirPermiso('sistema:jde-mapa'), params])
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   if (!cargado)
     return (
       <>
@@ -380,7 +380,7 @@ function ListaRelaciones({
 }
 
 /** El CREATE TABLE de la propuesta para el espejo. */
-function ddl(t: TablaJde, columnas: NonNullable<ReturnType<typeof leerMapa>>['mapa']['detalle'][string]['columnas']): string {
+function ddl(t: TablaJde, columnas: ColumnaJde[]): string {
   const pk = t.pk.length ? `  primary key (${t.pk.map((p) => p.c.toLowerCase()).join(', ')})` : ''
   const lineas = columnas.map((c, i) => {
     const { tipo, nota } = tipoEspejo(c)

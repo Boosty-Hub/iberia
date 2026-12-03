@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   const sesion = await obtenerSesion()
   if (!sesion) return NextResponse.json({ error: 'Sesión requerida' }, { status: 401 })
   if (!puede(sesion, 'sistema:jde-mapa')) return NextResponse.json({ error: 'Sin acceso al mapa de JD Edwards' }, { status: 403 })
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   if (!cargado) return NextResponse.json({ total: 0, tablas: [] })
   const q = (req.nextUrl.searchParams.get('q') ?? '').slice(0, 80)
   const hallados = buscarTablas(cargado.mapa, q)
