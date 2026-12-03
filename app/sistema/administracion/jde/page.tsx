@@ -13,7 +13,7 @@ const AREAS = ['Comercial', 'Comercial y abastecimiento', 'Abastecimiento', 'Pla
 
 export default async function MapaJdePage() {
   const sesion = await requerirPermiso('sistema:jde-mapa')
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   const cabecera = (
     <CabeceraModulo
       sesion={sesion}

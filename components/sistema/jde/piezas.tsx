@@ -50,12 +50,13 @@ export function SinMapa() {
     <div className="tarjeta p-6">
       <h2 className="text-base font-semibold text-marca-900">El mapa no está cargado aquí</h2>
       <p className="mt-1.5 max-w-2xl text-sm text-marca-600">
-        El mapa describe la base de Iberia, así que no viaja en el repositorio (es público): vive en la carpeta que dice <code>JDE_MAPA_DIR</code>. Se arma
-        desde un equipo de la red de Iberia que alcance el AS400, en dos pasos, los dos de solo lectura:
+        El mapa describe la base de Iberia, así que no viaja en el repositorio: se arma desde un equipo de la red de Iberia que
+        alcance el AS400 (en solo lectura) y se sube al bucket privado <code>jde-mapa</code>, de donde lo lee el portal:
       </p>
       <pre className="mt-3 overflow-x-auto rounded-xl bg-marca-50 p-3 text-xs text-marca-800">
         {`node --env-file=.env.local scripts/jde/extraer-catalogo.mjs   # lee el catálogo del AS400 (solo SELECT)
-node --env-file=.env.local scripts/jde/armar-mapa.mjs          # arma mapa.json con módulos, esquemas y dependencias`}
+node --env-file=.env.local scripts/jde/armar-mapa.mjs          # arma mapa.json con módulos, esquemas y dependencias
+node --env-file=.env.local scripts/jde/subir-mapa.mjs --destino produccion --confirmo   # lo sube al portal`}
       </pre>
     </div>
   )

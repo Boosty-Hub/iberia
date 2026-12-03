@@ -78,6 +78,10 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   guarda y el usuario de Db2 no alcanza el catálogo de objetos de JD): `extraer-descripciones.mjs` trae del F9860, por el AIS
   y en solo lectura, el nombre oficial de cada tabla. Las tablas con datos sin descripción pasaron de cientos a 14. Las que
   baja la app de ventas se explican por su lista y sus campos; la ficha dice además qué orquestaciones la leen o graban.
+- **Después, en el portal**: el PR #1 se publicó en `main`, pero el módulo decía «El mapa no está cargado aquí»: el mapa vivía
+  solo en la máquina de quien lo extrae. Pedido de Martha: que se vea todo en el portal. Ahora vive en el bucket privado
+  `jde-mapa` (sin políticas: solo el servidor lo lee) y `subir-mapa.mjs` lo actualiza; verificado que sin sesión no se
+  puede bajar.
 - ⚠️ **Por confirmar**: las columnas de las pantallas propias de Iberia salen «probables» (cruzadas por el nombre del
   control); hay que confirmarlas en el Studio. Las pantallas no se recorrieron con sesión.
 - **Hallazgos de seguridad** del acceso al Orchestrator: se le dijeron a Martha en la sesión y no se escriben aquí (el

@@ -45,7 +45,7 @@ diario, tablas sin descripción) está en el propio módulo, no aquí: el reposi
 | Permiso para leer el diario (journal) y sus receptores, y cuántos días de receptores se guardan | Iberia (Tecnología) vía Gabriel | Pendiente |
 | Lectura del catálogo de objetos de JD (`OL920.F9860`) para el usuario de Db2 | Iberia (Tecnología) vía Gabriel | ✅ Ya no hace falta para el mapa: la descripción se lee por el AIS (`extraer-descripciones.mjs`, 3-dic) |
 | Qué hacen los disparadores que ya existen sobre tablas de JD (los lista el módulo), antes de sumar otra lectura | Iberia (Tecnología) | Pendiente |
-| Llevar el mapa a Supabase para que el módulo se vea en línea (hoy solo en la máquina con `JDE_MAPA_DIR`) | Gabriel decide | Pendiente |
+| Llevar el mapa a Supabase para que el módulo se vea en línea | Martha (3-dic) | ✅ Bucket privado `jde-mapa`; se actualiza con `subir-mapa.mjs` cada vez que se vuelva a extraer |
 | Confirmar las dependencias «por clave» de las tablas que va a leer el espejo, y describir las propias de Iberia sin descripción | Equipo Boosty con Iberia | Pendiente |
 | 🔴 **Un usuario de servicio propio para el Orchestrator (AIS)**, con solo los permisos de las orquestaciones que use la plataforma, HTTPS en el AIS y cambiar la clave del usuario que se usó para leerlo | Iberia (Tecnología) vía Gabriel | 🔴 Pedir |
 | Confirmar en el Orchestrator Studio las columnas «probables» de las pantallas propias (Mapa de JD Edwards › Orquestaciones) | Equipo Boosty con Iberia | Pendiente |

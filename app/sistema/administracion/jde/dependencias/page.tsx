@@ -16,7 +16,7 @@ const MAX_NODOS = 70
 /** Cómo se conectan las tablas de un módulo entre sí y con el resto, y cuáles son las tablas de las que más se depende. */
 export default async function DependenciasJdePage({ searchParams }: PageProps<'/sistema/administracion/jde/dependencias'>) {
   const [sesion, sp] = await Promise.all([requerirPermiso('sistema:jde-mapa'), searchParams])
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   const cabecera = (
     <CabeceraModulo
       sesion={sesion}

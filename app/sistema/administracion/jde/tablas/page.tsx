@@ -24,7 +24,7 @@ export default async function TablasJdePage({ searchParams }: PageProps<'/sistem
   const datos = v('datos') || datosDefecto
   const orden = (v('orden') || ordenDefecto) as keyof typeof ORDENES
   const pagina = Math.max(1, Number(v('p')) || 1)
-  const cargado = leerMapa()
+  const cargado = await leerMapa()
   const cabecera = <CabeceraModulo sesion={sesion} codigo="ADM-JDE" migas={[{ etiqueta: 'Tablas' }]} />
   if (!cargado)
     return (
