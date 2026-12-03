@@ -193,6 +193,10 @@ for (const r of leer('vistas_dependencias')) {
 }
 
 // ── Armar cada tabla ───────────────────────────────────────────────────────────────────────────────────────
+// El nombre oficial de cada objeto en JD (F9860, leído por el AIS con extraer-descripciones.mjs): la única
+// descripción que tienen las tablas propias
+const oficial = new Map(leer('objetos_jd').map((r) => [r.OBNM, r.MD]))
+
 const tablas = []
 const detalle = {} // id → columnas e índices (solo de las que tienen datos o son vistas)
 for (const r of crudas) {
@@ -207,8 +211,14 @@ for (const r of crudas) {
   const itemDe = (c) => (prefijo && c.startsWith(prefijo) ? c.slice(2) : c)
   const dj = diario.get(k)
   const conocida = TABLAS[nombre]
+  const nombreJd = oficial.get(nombre) || null
   let descripcion = conocida?.d ?? null
   let origen = conocida ? 'conocida' : null
+  // Las copias se explican mejor por su tabla base (abajo); las demás, con el nombre que les dieron en JD
+  if (!descripcion && nombreJd && !variante) {
+    descripcion = nombreJd
+    origen = 'jd'
+  }
   if (!descripcion && variante) {
     const b = TABLAS[variante.base]?.d
     const tipo = { interfaz: 'Interfaz (Z)', extension: 'Extensión (tag)', respaldo: 'Respaldo o copia antigua', trabajo: 'Tabla de trabajo', copia: 'Copia o variante' }[clase] ?? 'Variante'
@@ -231,6 +241,7 @@ for (const r of crudas) {
     base: variante?.base ?? null,
     descripcion,
     origen,
+    oficial: nombreJd,
     clave: !!conocida?.clave,
     sensible: !!sistema && SENSIBLES.has(sistema),
     filas,
@@ -246,15 +257,24 @@ for (const r of crudas) {
   tablas.push(fila)
 
   const conDetalle = (filas ?? 0) > 0 || r.TABLE_TYPE === 'V' || conocida
-  if (!conDetalle) continue
   const auditoria = /^(USER|PID|JOBN|UPMJ|UPMT|TDAY|UKID|MKEY|ENTJ|TORG|CRTU|CRTJ|CRTT|WRKSTNID|UPDT)$/
-  if (!fila.descripcion) {
+  // Los campos principales, para las que no tienen descripción o solo un nombre corto puesto en JD
+  if (!fila.descripcion || fila.origen === 'jd') {
     const claves = new Set(fila.pk.map((p) => p.c))
     fila.pista = cols
       .filter((c) => !claves.has(c.COLUMN_NAME) && !auditoria.test(itemDe(c.COLUMN_NAME)))
       .slice(0, 6)
       .map((c) => nombreEs.get(itemDe(c.COLUMN_NAME)) ?? nombreEn.get(itemDe(c.COLUMN_NAME)) ?? c.COLUMN_NAME)
   }
+  // Las que alimentan a la app de ventas se explican por lo que son para ella
+  if (fila.xsale && fila.origen !== 'conocida') {
+    const campos = [...new Set(fila.pista ?? [])].slice(0, 5)
+    fila.descripcion =
+      `Lista «${fila.xsale}» que baja la app de ventas${nombreJd ? ` («${nombreJd}» en JD)` : ''}` +
+      (campos.length ? `: ${campos.map((c) => c.charAt(0).toLowerCase() + c.slice(1)).join(', ')}.` : '.')
+    fila.origen = 'uso'
+  }
+  if (!conDetalle) continue
   detalle[k] = {
     columnas: cols.map((c) => {
       const item = itemDe(c.COLUMN_NAME)
@@ -431,7 +451,7 @@ const seguridad = {
 }
 
 // Las orquestaciones del Orchestrator (si hay una extracción de extraer-orquestaciones.mjs)
-const orquestaciones = armarOrquestaciones({ base, resolver, detalle, nombreEn })
+const orquestaciones = armarOrquestaciones({ base, resolver, detalle, nombreEn, oficial })
 
 const mapa = {
   version: 1,

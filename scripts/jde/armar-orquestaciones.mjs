@@ -123,8 +123,9 @@ const leerJson = (f) => JSON.parse(readFileSync(f, 'utf8'))
  * @param {(n: string) => string|null} ctx.resolver   nombre de tabla → id (prefiere PRODDTA)
  * @param {Record<string, {columnas: string[][]}>} ctx.detalle
  * @param {Map<string, string>} ctx.nombreEn          ítem → nombre en inglés
+ * @param {Map<string, string>} [ctx.oficial]         objeto de JD (tabla, vista, aplicación) → su nombre en F9860
  */
-export function armarOrquestaciones({ base, resolver, detalle, nombreEn }) {
+export function armarOrquestaciones({ base, resolver, detalle, nombreEn, oficial = new Map() }) {
   const carpeta = readdirSync(base)
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && existsSync(path.join(base, d, 'orquestaciones', '_resumen.json')))
     .sort()
@@ -224,6 +225,7 @@ export function armarOrquestaciones({ base, resolver, detalle, nombreEn }) {
         tipo: 'lectura',
         objetivo: d.targetName,
         objetivoTipo: d.targetType === 'view' ? 'vista de negocio' : 'tabla',
+        objetivoNombre: oficial.get(d.targetName) ?? null,
         agregado: d.dataServiceType === 'AGGREGATION',
         columnas: [...columnas, ...agregados],
         filtros,
@@ -312,7 +314,7 @@ export function armarOrquestaciones({ base, resolver, detalle, nombreEn }) {
         ...base,
         tipo: 'pantalla',
         app,
-        appNombre: conocida?.d ?? null,
+        appNombre: conocida?.d ?? oficial.get(app) ?? null,
         graba,
         formularios,
         toca: escribeEn.map((tabla) => ({

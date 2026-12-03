@@ -74,15 +74,38 @@ export default async function TablaJdePage({ params }: PageProps<'/sistema/admin
           {t.sensible && <Insignia tono="ambar">Perímetro sensible 🔒</Insignia>}
           {t.xsale && <Insignia tono="verde">XSALE · {t.xsale}</Insignia>}
         </div>
-        <p className="mt-2 max-w-3xl text-sm text-marca-700">
+        <p className="mt-2 max-w-3xl text-base text-marca-800">
           {t.descripcion ?? (
             <>
-              Sin descripción de JD (el catálogo de objetos no está al alcance del usuario de lectura).
+              Sin descripción en JD.
               {t.pista?.length ? <> Sus campos principales: {t.pista.join(' · ')}.</> : null}
             </>
           )}
           {t.origen === 'inferida' && <span className="ml-1 text-xs text-marca-400">(deducida del nombre)</span>}
+          {t.origen === 'jd' && <span className="ml-1 text-xs text-marca-400">(nombre que le dieron en JD)</span>}
+          {t.origen === 'uso' && <span className="ml-1 text-xs text-marca-400">(armada con su nombre en JD y sus campos)</span>}
         </p>
+        {t.oficial && t.origen !== 'jd' && t.origen !== 'uso' && t.oficial !== t.descripcion && (
+          <p className="mt-0.5 text-xs text-marca-500">
+            En JD se llama «{t.oficial}».
+          </p>
+        )}
+        {orquestaciones.length > 0 && (
+          <p className="mt-2 max-w-3xl text-sm text-marca-700">
+            <strong>La usa la app de ventas:</strong>{' '}
+            {orquestaciones.map(({ o, u }, i) => (
+              <span key={o.nombre + u.uso}>
+                {i > 0 && '; '}
+                {u.uso === 'escribe' ? 'la graba' : 'la lee'}{' '}
+                <Link href={hrefOrq(o)} className="font-medium text-marca-900 underline-offset-2 hover:underline">
+                  {nombreOrq(o.nombre)}
+                </Link>
+              </span>
+            ))}
+            {t.xsale && t.origen !== 'uso' ? <> (en la app es la lista «{t.xsale}»)</> : null}.
+          </p>
+        )}
+        {t.descripcion && t.origen !== 'uso' && t.pista?.length ? <p className="mt-1 text-xs text-marca-500">Sus campos principales: {t.pista.join(' · ')}.</p> : null}
         {base && (
           <p className="mt-1 text-sm text-marca-600">
             Es {CLASES[t.clase].etiqueta.toLowerCase()} de <EnlaceTabla t={base} />.

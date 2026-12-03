@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { GrafoJde, LeyendaGrafo, type AristaGrafo, type NodoGrafo } from '@/components/sistema/jde/grafo'
 import { RUTA_JDE, SinMapa } from '@/components/sistema/jde/piezas'
-import { EnlaceColumna, InsigniaDireccion, InsigniaUso, ProcedenciaOrq, SinOrquestaciones, hrefOrq } from '@/components/sistema/jde/orquestaciones'
+import { EnlaceColumna, InsigniaDireccion, InsigniaUso, ProcedenciaOrq, SinOrquestaciones, hrefOrq, queEs } from '@/components/sistema/jde/orquestaciones'
 import { requerirPermiso } from '@/lib/auth'
 import { DIRECCIONES, leerMapa, nombreOrq, type DireccionOrq, type OrquestacionJde, type TablaJde } from '@/lib/jde-mapa'
 
@@ -155,7 +155,7 @@ export default async function OrquestacionesJdePage() {
                       {o.toca.map((u) => (
                         <span key={u.tabla} className="block">
                           <EnlaceColumna porId={porId} tabla={u.tabla} />
-                          {porId.get(u.tabla)?.xsale && <span className="ml-1 text-[11px] text-marca-500">{porId.get(u.tabla)!.xsale}</span>}
+                          <span className="block text-[11px] text-marca-500">{queEs(porId.get(u.tabla))}</span>
                         </span>
                       ))}
                     </td>
@@ -310,7 +310,7 @@ function grafoGeneral(lista: OrquestacionJde[], porId: Map<string, TablaJde>): {
         nodos.push({
           id: u.tabla,
           nombre: t?.nombre ?? u.tabla,
-          detalle: t?.descripcion ?? '',
+          detalle: queEs(t),
           filas: '',
           tono: t?.clase === 'propia' ? 'propia' : 'marca',
         })

@@ -74,6 +74,10 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   sesión se cerró. `armar-orquestaciones.mjs` las cruza con las tablas y columnas. Pestaña Orquestaciones con la lista
   (lo que graba, las listas que baja la app y las consultas), el dibujo y una página por orquestación que sigue cada campo
   hasta su columna; la ficha de cada tabla dice qué orquestaciones la usan. Tipos y lint limpios.
+- **Después, pedido de Martha**: que al entrar a una tabla diga de qué es. Las propias no tenían descripción (Db2 no la
+  guarda y el usuario de Db2 no alcanza el catálogo de objetos de JD): `extraer-descripciones.mjs` trae del F9860, por el AIS
+  y en solo lectura, el nombre oficial de cada tabla. Las tablas con datos sin descripción pasaron de cientos a 14. Las que
+  baja la app de ventas se explican por su lista y sus campos; la ficha dice además qué orquestaciones la leen o graban.
 - ⚠️ **Por confirmar**: las columnas de las pantallas propias de Iberia salen «probables» (cruzadas por el nombre del
   control); hay que confirmarlas en el Studio. Las pantallas no se recorrieron con sesión.
 - **Hallazgos de seguridad** del acceso al Orchestrator: se le dijeron a Martha en la sesión y no se escriben aquí (el

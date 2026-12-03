@@ -43,7 +43,7 @@ diario, tablas sin descripción) está en el propio módulo, no aquí: el reposi
 |---|---|---|
 | 🔴 **Un usuario del AS400 propio del conector, de solo consulta garantizada por el servidor** (`*USE` sobre las bibliotecas de datos y nada más), y cambiar la clave del usuario que se usó para el mapa | Iberia (Tecnología) vía Gabriel | 🔴 Pedir: el detalle, en Mapa de JD Edwards › Para el espejo |
 | Permiso para leer el diario (journal) y sus receptores, y cuántos días de receptores se guardan | Iberia (Tecnología) vía Gabriel | Pendiente |
-| Lectura del catálogo de objetos de JD (`OL920.F9860`, y `F98711`/`F98712` de `COPD920`): da la descripción oficial de cada tabla | Iberia (Tecnología) vía Gabriel | Pendiente |
+| Lectura del catálogo de objetos de JD (`OL920.F9860`) para el usuario de Db2 | Iberia (Tecnología) vía Gabriel | ✅ Ya no hace falta para el mapa: la descripción se lee por el AIS (`extraer-descripciones.mjs`, 3-dic) |
 | Qué hacen los disparadores que ya existen sobre tablas de JD (los lista el módulo), antes de sumar otra lectura | Iberia (Tecnología) | Pendiente |
 | Llevar el mapa a Supabase para que el módulo se vea en línea (hoy solo en la máquina con `JDE_MAPA_DIR`) | Gabriel decide | Pendiente |
 | Confirmar las dependencias «por clave» de las tablas que va a leer el espejo, y describir las propias de Iberia sin descripción | Equipo Boosty con Iberia | Pendiente |

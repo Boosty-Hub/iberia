@@ -5,7 +5,7 @@ import { Insignia } from '@/components/ui'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { GrafoJde, LeyendaGrafo } from '@/components/sistema/jde/grafo'
 import { RUTA_JDE, SinMapa } from '@/components/sistema/jde/piezas'
-import { EnlaceColumna, InsigniaDireccion, InsigniaUso, ProcedenciaOrq, RUTA_ORQ, TIPO_PASO, grafoOrquestacion } from '@/components/sistema/jde/orquestaciones'
+import { EnlaceColumna, InsigniaDireccion, InsigniaUso, ProcedenciaOrq, RUTA_ORQ, TIPO_PASO, grafoOrquestacion, queEs } from '@/components/sistema/jde/orquestaciones'
 import { requerirPermiso } from '@/lib/auth'
 import { leerMapa, nombreOrq, type MapaJde, type OrquestacionJde, type PasoOrq, type TablaJde } from '@/lib/jde-mapa'
 
@@ -72,7 +72,7 @@ export default async function OrquestacionJdePage({ params }: Props) {
             <span key={u.tabla + u.uso} className="flex items-center gap-2">
               <InsigniaUso u={u} />
               <EnlaceColumna porId={porId} tabla={u.tabla} />
-              <span className="text-xs text-marca-500">{porId.get(u.tabla)?.xsale ?? porId.get(u.tabla)?.descripcion?.slice(0, 60) ?? ''}</span>
+              <span className="text-xs text-marca-500">{queEs(porId.get(u.tabla))}</span>
             </span>
           ))}
         </div>
@@ -262,6 +262,7 @@ function Paso({ p, n, porId }: { p: PasoOrq; n: number; porId: Map<string, Tabla
         <div className="mt-3 text-sm">
           <p className="text-marca-700">
             Lee la {p.objetivoTipo} <code className="font-semibold">{p.objetivo}</code>
+            {p.objetivoNombre ? ` («${p.objetivoNombre}»)` : ''}
             {p.agregado ? ' (agregando: sumas o cuentas)' : ''}.
           </p>
           <Tabla

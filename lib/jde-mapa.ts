@@ -24,7 +24,10 @@ export type TablaJde = {
   clase: ClaseTabla
   base: string | null
   descripcion: string | null
-  origen: 'conocida' | 'inferida' | null
+  /** conocida: de `conocimiento.mjs` · jd: el nombre oficial en JD (F9860) · uso: armada con su uso en la app de ventas y sus campos · inferida: deducida del nombre */
+  origen: 'conocida' | 'jd' | 'uso' | 'inferida' | null
+  /** El nombre que le dieron en JD (catálogo de objetos F9860), si se leyó. */
+  oficial?: string | null
   /** Maestro o movimiento central que el espejo casi seguro necesita. */
   clave: boolean
   sensible: boolean
@@ -107,7 +110,7 @@ type PasoBase = {
   toca?: UsoTabla[]
 }
 export type PasoOrq =
-  | (PasoBase & { tipo: 'lectura'; objetivo: string; objetivoTipo: string; agregado: boolean; columnas: ColumnaOrq[]; filtros: (ColumnaOrq & { operador: string; valor: string })[] })
+  | (PasoBase & { tipo: 'lectura'; objetivo: string; objetivoTipo: string; objetivoNombre?: string | null; agregado: boolean; columnas: ColumnaOrq[]; filtros: (ColumnaOrq & { operador: string; valor: string })[] })
   | (PasoBase & {
       tipo: 'pantalla'
       app: string
@@ -287,7 +290,7 @@ function indice(mapa: MapaJde): Entrada[] {
   const modulo = new Map(mapa.modulos.map((m) => [m.codigo, `${m.nombre} ${m.nombre_jd ?? ''}`]))
   const entradas = mapa.tablas.map((t) => {
     const xsale = t.xsale ? normal(`${t.xsale} ${separarCamel(t.xsale)} xsale`) : ''
-    const principal = normal(`${t.id} ${t.nombre} ${t.base ?? ''} ${t.descripcion ?? ''} ${modulo.get(t.sistema ?? 'otros') ?? ''}`)
+    const principal = normal(`${t.id} ${t.nombre} ${t.base ?? ''} ${t.descripcion ?? ''} ${t.oficial ?? ''} ${modulo.get(t.sistema ?? 'otros') ?? ''}`)
     const columnas = (mapa.detalle[t.id]?.columnas ?? []).map((c) => [c[0], c[2]] as [string, string])
     return {
       t,

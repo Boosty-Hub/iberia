@@ -1932,7 +1932,9 @@ nunca se escribe en el AS400**.
   node --env-file=.env.local scripts/jde/extraer-catalogo.mjs   # catálogo → JDE_MAPA_DIR/../JDE_DB2_mapa/AAAA-MM-DD/*.jsonl
   node --env-file=.env.local scripts/jde/armar-mapa.mjs         # la última extracción → JDE_MAPA_DIR/mapa.json
   node --env-file=.env.local scripts/jde/extraer-orquestaciones.mjs   # (opcional) las definiciones del Orchestrator
+  node --env-file=.env.local scripts/jde/extraer-descripciones.mjs    # (opcional) el nombre oficial de cada tabla en JD
   ```
+  (los dos opcionales van antes de `armar-mapa.mjs`; `extraer-descripciones.mjs` toma los nombres del `mapa.json` anterior).
   `extraer-catalogo.mjs` pide además `JT400_JAR` y `JJS`, y se niega a escribir dentro del repositorio. Esquemas por defecto
   `PRODDTA,PRODCTL` (`JDE_ESQUEMAS`), diccionario `DD920` (`JDE_DICCIONARIO`). Lee de QSYS2 tablas, estadísticas, columnas,
   claves, índices, vistas y sus dependencias, disparadores y diario, más el diccionario (F9200/F9202/F9203/F9210) y los
@@ -1977,8 +1979,12 @@ nunca se escribe en el AS400**.
     hasta su columna de JD.
 - **Permiso**: la casilla `sistema:jde-mapa` (solo «ver»). El módulo es de interfaz (`MODULO_MAPA_JDE` en
   `lib/plataforma/dominios.ts`, no está en `control.modulo`): sin la casilla solo lo ve el administrador.
-- ⚠️ Algunas tablas del sistema de JD (el catálogo de objetos `OL920.F9860`) pueden no estar al alcance del usuario de
-  lectura: el mapa se arma igual y la descripción sale del diccionario o de los campos principales (`pista`).
+- **Qué es cada tabla** (`descripcion` y `origen`), en este orden: `conocida` (`TABLAS` de `conocimiento.mjs`, en español) ·
+  `uso` (las que baja la app de ventas: su lista, su nombre en JD y sus campos principales) · `jd` (el nombre que le dieron en
+  el catálogo de objetos de JD, F9860) · `inferida` (copias y variantes, por su tabla base). El nombre en JD queda además en
+  `oficial`, y los campos principales en `pista`. F9860 no está al alcance del usuario de Db2: `extraer-descripciones.mjs` lo
+  lee por el AIS con un BROWSE (lo mismo que el Data Browser de JD), solo de los nombres que ya están en el mapa, sin
+  ejecutar orquestaciones ni escribir.
 
 ## Seguridad — no negociable
 

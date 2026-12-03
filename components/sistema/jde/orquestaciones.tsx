@@ -140,7 +140,7 @@ export function grafoOrquestacion(o: OrquestacionJde, porId: Map<string, TablaJd
         nodos.push({
           id: u.tabla,
           nombre: t?.nombre ?? u.tabla,
-          detalle: t?.xsale ? `XSALE · ${t.xsale}` : (t?.descripcion ?? ''),
+          detalle: queEs(t),
           filas: '',
           tono: t?.clase === 'propia' ? 'propia' : 'marca',
           centro: u.uso === 'escribe',
@@ -165,6 +165,13 @@ export function grafoOrquestacion(o: OrquestacionJde, porId: Map<string, TablaJd
     }
   })
   return { nodos, aristas }
+}
+
+/** Qué es una tabla, en una línea: su descripción (o su nombre en JD) y la lista de la app de ventas si es una. */
+export function queEs(t: TablaJde | null | undefined): string {
+  if (!t) return ''
+  const d = t.descripcion ?? t.oficial ?? (t.pista?.length ? `Campos: ${t.pista.slice(0, 3).join(', ')}` : '')
+  return t.xsale && !d.includes(t.xsale) ? `${d} · lista ${t.xsale}` : d
 }
 
 /** Lo que se ve si el mapa no trae las orquestaciones. */
