@@ -12,7 +12,7 @@ import { prepararDatos } from './datos'
 import type { ApiMemoria } from './memoria'
 import { INSTRUCCIONES_INVESTIGACION } from './tareas'
 import { consolidarChat } from './consolidar'
-import type { ArchivoTurno, ArtefactoTurno, ContextoMotor, Precio, ResultadoMotor, TurnoHistorial, Uso } from './contrato'
+import type { ArchivoTurno, ArtefactoTurno, ContextoMotor, Precio, ResultadoMotor, TurnoHistorial, Uso, Vuelta } from './contrato'
 
 /** Lo que se reserva antes de correr (vive en `tipos.ts`: la pantalla la usa para cerrar el chat al llegar al tope). */
 const RESERVA = RESERVA_POR_MODELO
@@ -267,6 +267,36 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
         .then(() => db.schema('asistente').from('turno').update(fila).eq('id', turnoId))
         .catch((e) => console.error('[asistente] no se pudo anotar el gasto', turnoId, e))
     }
+    // El registro por vuelta (PEN-15515, Fase 2 · Etapa 0): solo cifras, nunca contenido. Si falla, el turno sigue.
+    const anotarVuelta = (v: Vuelta) => {
+      const fila = {
+        turno_id: turnoId,
+        tramo: turno.tramos ?? 0,
+        n: v.n,
+        modelo: v.modelo,
+        parada: v.parada,
+        entrada: v.entrada,
+        cache_lee: v.cacheLee,
+        cache_escribe_5m: v.cacheEscribe5m,
+        cache_escribe_1h: v.cacheEscribe1h,
+        salida: v.salida,
+        razonamiento: v.razonamiento,
+        codigo: v.codigo,
+        busquedas: v.busquedas,
+        pasos: v.pasos,
+        compactaciones: v.compactaciones,
+        iteraciones: v.iteraciones as never,
+        ms: v.ms,
+        costo_usd: Math.round(v.costoUsd * 100000) / 100000,
+        cortada: v.cortada,
+      }
+      anotaciones = anotaciones
+        .then(() => db.schema('asistente').from('turno_vuelta').insert(fila))
+        .then((r) => {
+          if (r && 'error' in r && r.error) console.error('[asistente] no se pudo anotar la vuelta', turnoId, r.error.message)
+        })
+        .catch((e) => console.error('[asistente] no se pudo anotar la vuelta', turnoId, e))
+    }
 
     const vigente = !!chat.contenedor_id && !!chat.contenedor_usado_en && Date.now() - Date.parse(chat.contenedor_usado_en) < 25 * 86_400_000
     const ctx: ContextoMotor = {
@@ -306,6 +336,7 @@ async function correrTurno(db: BaseServicio, turno: FilaTurno, opciones: Opcione
       corteDuroMs: turno.motor === 'anthropic' && CORTE_DURO_MS > 0 ? CORTE_DURO_MS : null,
       reanudar: reanuda ? turno.continuacion : null,
       anotarUso,
+      anotarVuelta,
     }
 
     const inicio = Date.now()

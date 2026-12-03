@@ -1775,9 +1775,21 @@ migraciones `20261126100000_asistente` a `…190000_asistente_fase7`, una por fa
   - 🔴 **Una herramienta que el motor no conoce recibe un `tool_result` de error** y el modelo sigue: antes el turno terminaba
     en «_(Sin respuesta.)_» con lo cobrado (le pasó dos veces al pedir un Word en la medición).
   - **Perfil Analista** (Excel pesado): tope diario US$ 10, mensual US$ 120, 2 ventanas, por persona en `politica_usuario`.
-  - Para medir un cambio contra la realidad: repetir en pruebas un día de producción con los mismos archivos, mensajes y pausas
-    (una cuenta de prueba por chat y con la memoria vacía: con una sola, `buscar_en_mis_chats` y la memoria filtraban lo de una
-    corrida a la otra).
+  - **El gasto por vuelta** (Fase 2 · Etapa 0, 3-dic-2026; plan en <https://claude.ai/artifact/XiqF5s5JBfSBUrmsKJsdTE>):
+    `asistente.turno_vuelta`, una fila por llamada a Anthropic (tramo, vuelta, parada, entrada, caché leída/escrita 5 min y
+    1 h, salida, razonamiento, llamadas a código, pasos, compactaciones, `usage.iterations` crudo, ms, costo). **Solo
+    cifras**, sin políticas (la escribe el ejecutor con la clave de servicio, `ctx.anotarVuelta`) y se purga a los 90 días.
+    El costo sale de `cobradoDe()` (`motor/anthropic.ts`): con `usage.iterations` suma paso por paso al precio del modelo de
+    cada paso, porque con compactación el `usage` de arriba **no** trae el resumen y con el respaldo un paso puede ser de otro
+    modelo. Medido el 3-dic con los betas del motor: sin esas dos cosas, las dos cuentas dan igual. `usage.server_tool_use`
+    no trae las llamadas a código: se cuentan los `server_tool_use` del contenido.
+  - **Para medir un cambio contra la realidad**, `scripts/asistente/repetir-dia/` repite en PRUEBAS un día de producción
+    con los mismos archivos, mensajes, modelo, esfuerzo y pausas: `extraer.mjs` (lee los mensajes solo por
+    `leer_para_soporte` con ticket y deja todo en una carpeta temporal fuera del repositorio), `repetir.mjs --etiqueta <x>
+    [--motor <otro checkout>]` (una cuenta ficticia por chat y por corrida, con la memoria vacía: con una sola,
+    `buscar_en_mis_chats` y la memoria filtraban lo de una corrida a la otra) y `comparar.mjs <a> <b> [--vueltas]`. Al
+    terminar, `repetir.mjs --limpiar --borrar-datos` borra las cuentas y los datos del cliente. Un mismo turno pesado varía
+    hasta 67 % entre corridas: los chats de Excel se corren dos veces.
 - **«Preguntar a la IA» es el asistente** (26-nov-2026, migración `…230000_preguntar_es_el_asistente`): la cabecera de cada
   módulo, la pestaña IA de una ficha y Ctrl K mandan el evento `preguntar-ia` con `{pregunta, contexto}` y `PanelAsistente`
   (en el layout de `/sistema`) abre el chat al costado (`ChatAsistente compacto`: sin lista de chats ni cambiar la URL, con

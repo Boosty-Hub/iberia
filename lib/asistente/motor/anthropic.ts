@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import type { Bloque } from '../tipos'
 import { BETAS_ANTHROPIC, crearAnthropic } from './servicio'
 import { HERRAMIENTA_ARTEFACTO, HERRAMIENTA_LEER_ARTEFACTO, contextoDelTurno, listaDeArtefactos } from './instrucciones'
-import { costoDe, sumarUso, usoVacio, type ContextoMotor, type Precio, type ResultadoMotor, type Uso } from './contrato'
+import { costoDe, sumarUso, usoVacio, type ContextoMotor, type Precio, type ResultadoMotor, type Uso, type Vuelta } from './contrato'
 import { NOMBRES_DATOS, herramientaDatos, herramientasDeDatos } from './datos'
 import { NOMBRES_MEMORIA, contextoMemoria, herramientaMemoria, herramientasDeMemoria } from './memoria'
 import { HERRAMIENTA_PROPONER_TAREA, herramientaProponerTarea } from './tareas'
@@ -125,6 +125,44 @@ async function mensajeActual(ctx: ContextoMotor): Promise<Contenido[]> {
   return partes
 }
 
+type Iteracion = {
+  type?: string
+  model?: string | null
+  input_tokens?: number
+  output_tokens?: number
+  cache_read_input_tokens?: number
+  cache_creation_input_tokens?: number
+  cache_creation?: { ephemeral_1h_input_tokens?: number } | null
+}
+
+/**
+ * Lo cobrado en una llamada (PEN-15515, Fase 2 · Etapa 0). Con `usage.iterations` —llega con el respaldo de modelo
+ * y con la compactación— se suma paso por paso, cada uno al precio de su modelo: con compactación el `usage` de arriba
+ * NO incluye el resumen, y con el respaldo un paso lo puede haber servido otro modelo. Sin iteraciones, el de arriba.
+ * Medido el 3-dic-2026 con los betas del motor: sin compactación ni respaldo, las dos cuentas dan lo mismo.
+ */
+export function cobradoDe(u: Anthropic.Beta.BetaUsage, modelo: string, precioDe: (modelo: string) => Precio) {
+  const busquedas = u.server_tool_use?.web_search_requests ?? 0
+  const its = (u as unknown as { iterations?: Iteracion[] | null }).iterations
+  if (!Array.isArray(its) || !its.length) {
+    const p = { entrada: u.input_tokens, salida: u.output_tokens, cacheLee: u.cache_read_input_tokens ?? 0, cacheEscribe: u.cache_creation_input_tokens ?? 0, busquedas }
+    const unaHora = u.cache_creation?.ephemeral_1h_input_tokens ?? 0
+    return { ...p, unaHora, costoUsd: costoDe(precioDe(modelo), { ...p, cacheEscribe1h: unaHora }), pasos: 1, compactaciones: 0, iteraciones: null }
+  }
+  const t = { entrada: 0, salida: 0, cacheLee: 0, cacheEscribe: 0, busquedas, unaHora: 0, costoUsd: busquedas * 0.01 }
+  for (const it of its) {
+    const p = { entrada: it.input_tokens ?? 0, salida: it.output_tokens ?? 0, cacheLee: it.cache_read_input_tokens ?? 0, cacheEscribe: it.cache_creation_input_tokens ?? 0, busquedas: 0 }
+    const unaHora = it.cache_creation?.ephemeral_1h_input_tokens ?? 0
+    t.entrada += p.entrada
+    t.salida += p.salida
+    t.cacheLee += p.cacheLee
+    t.cacheEscribe += p.cacheEscribe
+    t.unaHora += unaHora
+    t.costoUsd += costoDe(precioDe(it.model || modelo), { ...p, cacheEscribe1h: unaHora })
+  }
+  return { ...t, pasos: its.length, compactaciones: its.filter((x) => x.type === 'compaction').length, iteraciones: its as unknown[] }
+}
+
 /** Los archivos que dejó la ejecución de código en un bloque de resultado. */
 function archivosDe(bloque: unknown, ids: Set<string>) {
   const recorrer = (x: unknown) => {
@@ -191,6 +229,7 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
       }
       // La vuelta se corta si la persona detiene o si el tramo llega a su corte duro (`corteDuroMs`).
       const corte = new AbortController()
+      const inicioVuelta = Date.now()
       let cortadoPorTiempo = false
       const alDetener = () => corte.abort()
       ctx.senal.addEventListener('abort', alDetener)
@@ -278,8 +317,14 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
         const vista = entradaVista as (Pick<Uso, 'entrada' | 'cacheLee' | 'cacheEscribe'> & { cacheEscribe1h: number }) | null
         const parcial = { entrada: vista?.entrada ?? 0, cacheLee: vista?.cacheLee ?? 0, cacheEscribe: vista?.cacheEscribe ?? 0, salida: Math.ceil(emitido.salida / 3), busquedas: 0 }
         const unaHora = vista?.cacheEscribe1h ?? 0
-        uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), { ...parcial, cacheEscribe1h: unaHora }) })
+        const costoCortada = costoDe(precioDe(modeloServido), { ...parcial, cacheEscribe1h: unaHora })
+        uso = sumarUso(uso, { ...parcial, costoUsd: costoCortada })
         ctx.anotarUso?.(uso)
+        ctx.anotarVuelta?.({
+          n: vuelta + 1, modelo: modeloServido, parada: 'corte_por_tiempo', entrada: parcial.entrada, cacheLee: parcial.cacheLee,
+          cacheEscribe5m: Math.max(0, parcial.cacheEscribe - unaHora), cacheEscribe1h: unaHora, salida: parcial.salida, razonamiento: null,
+          codigo: 0, busquedas: 0, pasos: 0, compactaciones: 0, iteraciones: null, ms: Date.now() - inicioVuelta, costoUsd: costoCortada, cortada: true,
+        })
         return seguirEnOtroTramo()
       } finally {
         clearTimeout(reloj)
@@ -288,16 +333,18 @@ export async function ejecutarAnthropic(ctx: ContextoMotor, precioDe: (modelo: s
       modeloServido = final.model ?? modeloServido
       contenedor = final.container?.id ?? contenedor
       const u = final.usage
-      const parcial = {
-        entrada: u.input_tokens,
-        salida: u.output_tokens,
-        cacheLee: u.cache_read_input_tokens ?? 0,
-        cacheEscribe: u.cache_creation_input_tokens ?? 0,
-        busquedas: u.server_tool_use?.web_search_requests ?? 0,
-      }
-      const unaHora = u.cache_creation?.ephemeral_1h_input_tokens ?? 0
-      uso = sumarUso(uso, { ...parcial, costoUsd: costoDe(precioDe(modeloServido), { ...parcial, cacheEscribe1h: unaHora }) })
+      const c = cobradoDe(u, modeloServido, precioDe)
+      uso = sumarUso(uso, { entrada: c.entrada, salida: c.salida, cacheLee: c.cacheLee, cacheEscribe: c.cacheEscribe, busquedas: c.busquedas, costoUsd: c.costoUsd })
       ctx.anotarUso?.(uso)
+      const vueltaAnotada: Vuelta = {
+        n: vuelta + 1, modelo: modeloServido, parada: final.stop_reason ?? null, entrada: c.entrada, cacheLee: c.cacheLee,
+        cacheEscribe5m: Math.max(0, c.cacheEscribe - c.unaHora), cacheEscribe1h: c.unaHora, salida: c.salida,
+        razonamiento: (u as unknown as { output_tokens_details?: { thinking_tokens?: number } }).output_tokens_details?.thinking_tokens ?? null,
+        codigo: final.content.filter((b) => b.type === 'server_tool_use' && /code_execution/.test((b as { name?: string }).name ?? '')).length,
+        busquedas: c.busquedas, pasos: c.pasos, compactaciones: c.compactaciones, iteraciones: c.iteraciones,
+        ms: Date.now() - inicioVuelta, costoUsd: c.costoUsd, cortada: false,
+      }
+      ctx.anotarVuelta?.(vueltaAnotada)
 
       const resultadosHtml: Anthropic.Beta.BetaToolResultBlockParam[] = []
       // Lo que una herramienta trajo a mitad del turno (un Excel de OneDrive) se monta en el contenedor con los resultados.

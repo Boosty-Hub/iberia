@@ -83,9 +83,36 @@ export type ContextoMotor = {
    * lo que Anthropic ya cobró queda registrado y cuenta contra los topes (1-dic-2026).
    */
   anotarUso?: (uso: Uso) => void
+  /**
+   * Lo de UNA vuelta (una llamada al proveedor), para el registro por vuelta (PEN-15515, Fase 2 · Etapa 0): sin
+   * contenido, solo cifras. El ejecutor lo guarda en `asistente.turno_vuelta`; si falla, el turno sigue igual.
+   */
+  anotarVuelta?: (v: Vuelta) => void
 }
 
-export type Uso = { entrada: number; salida: number; cacheLee: number; cacheEscribe: number; busquedas: number; costoUsd: number }
+/** Las cifras de una vuelta (una llamada a la API). `iteraciones` es el desglose crudo de `usage.iterations`. */
+export type Vuelta = {
+  n: number
+  modelo: string
+  parada: string | null
+  entrada: number
+  cacheLee: number
+  cacheEscribe5m: number
+  cacheEscribe1h: number
+  salida: number
+  razonamiento: number | null
+  codigo: number
+  busquedas: number
+  pasos: number
+  compactaciones: number
+  iteraciones: unknown[] | null
+  ms: number
+  costoUsd: number
+  /** Cortada por tiempo a mitad (la salida es estimada y la vuelta se repite en el tramo siguiente). */
+  cortada: boolean
+}
+
+export type Uso ={ entrada: number; salida: number; cacheLee: number; cacheEscribe: number; busquedas: number; costoUsd: number }
 
 export type ResultadoMotor = {
   texto: string
