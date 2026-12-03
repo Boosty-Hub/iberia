@@ -1328,6 +1328,86 @@ export type Database = {
           },
         ]
       }
+      turno_vuelta: {
+        Row: {
+          busquedas: number
+          cache_escribe_1h: number
+          cache_escribe_5m: number
+          cache_lee: number
+          codigo: number
+          compactaciones: number
+          cortada: boolean
+          costo_usd: number
+          creado_en: string
+          entrada: number
+          id: number
+          iteraciones: Json | null
+          modelo: string
+          ms: number | null
+          n: number
+          parada: string | null
+          pasos: number
+          razonamiento: number | null
+          salida: number
+          tramo: number
+          turno_id: string
+        }
+        Insert: {
+          busquedas?: number
+          cache_escribe_1h?: number
+          cache_escribe_5m?: number
+          cache_lee?: number
+          codigo?: number
+          compactaciones?: number
+          cortada?: boolean
+          costo_usd?: number
+          creado_en?: string
+          entrada?: number
+          id?: never
+          iteraciones?: Json | null
+          modelo: string
+          ms?: number | null
+          n: number
+          parada?: string | null
+          pasos?: number
+          razonamiento?: number | null
+          salida?: number
+          tramo?: number
+          turno_id: string
+        }
+        Update: {
+          busquedas?: number
+          cache_escribe_1h?: number
+          cache_escribe_5m?: number
+          cache_lee?: number
+          codigo?: number
+          compactaciones?: number
+          cortada?: boolean
+          costo_usd?: number
+          creado_en?: string
+          entrada?: number
+          id?: never
+          iteraciones?: Json | null
+          modelo?: string
+          ms?: number | null
+          n?: number
+          parada?: string | null
+          pasos?: number
+          razonamiento?: number | null
+          salida?: number
+          tramo?: number
+          turno_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turno_vuelta_turno_id_fkey"
+            columns: ["turno_id"]
+            isOneToOne: false
+            referencedRelation: "turno"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1487,6 +1567,7 @@ export type Database = {
         }
         Returns: string
       }
+      purgar_vueltas: { Args: never; Returns: number }
       renovacion_microsoft: { Args: { p_perfil: string }; Returns: string }
       reservar_turno: {
         Args: { p_reserva_usd: number; p_turno: string }
