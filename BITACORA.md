@@ -36,7 +36,7 @@ que está en línea.
 | **App móvil** | **La de iPhone** (PEN-14661): Capacitor sobre el sitio en línea, en la cuenta de Apple de Boosty Desk; se compila y se sube desde GitHub Actions. En producción: `/privacidad`, avisos push, enlaces universales, y reportar y bloquear. **La build 3 se mandó a revisión el 4/11, y el 5/11 Apple la devolvió pidiendo información (guía 2.1)**: falta el video en un iPhone físico y un correo de soporte para volver a enviarla. Google Play (PEN-14662), después |
 | **Formación dirigente** | Alberto (17/8), Petit Comité (26/8) y gerentes (23/9, Cagua). **La de líderes no se pudo dictar el 7/10** por la VPN de Cagua: hay que reprogramarla |
 | **Adiestramiento** | Completo y **de Fase 2**: nueve lecciones, 70 audios por voz (mujer y hombre), Ajito contesta hablando y dibuja, certificado en la lección 8 (con la ficha cuando no hay cédula), chat con Ajito **apagado** (solo lo ve el equipo) |
-| **Repositorio** | `Boosty-Hub/iberia` — **privado desde el 9/10** (fue público dos meses; consultada sin sesión, la API de GitHub responde 404 el 23/10), sin `RowerConsultoria`. Quedan 6 alertas de Dependabot, y 🔴 **`next` 16.3.0, el de producción, tiene avisos críticos** (23/10) |
+| **Repositorio** | `Boosty-Hub/iberia` — **privado desde el 9/10**; 🔴 **el 3/12 `gh repo view` lo da PUBLIC**: revisarlo (fue público dos meses; consultada sin sesión, la API de GitHub responde 404 el 23/10), sin `RowerConsultoria`. Quedan 6 alertas de Dependabot, y 🔴 **`next` 16.3.0, el de producción, tiene avisos críticos** (23/10) |
 
 ### Lo que aprieta
 
@@ -63,6 +63,38 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 > e imágenes (sesiones 64 a 68; `plataforma/propuestas/macros/CONTINUAR.md`). **Organización y personas** (el módulo único, con el plan de formación por cargo) y los **flujos por proceso**, en producción desde el 30/11 (sesiones 68 a 70).
 
 ---
+
+## 3 de diciembre · Sesión 76 — las orquestaciones de JD, para rediseñar la app de ventas
+
+- **Pedido** (Martha Fuentes): confirmar que se puede entrar al Orchestrator de JD, «sin modificar nada», y una pestaña más
+  del mapa que muestre las orquestaciones: cómo entra y sale cada dato entre la app de ventas y JD, con qué tablas y
+  columnas, para rediseñar después esa conexión en el front de vendedores.
+- **Hecho** (rama `jde/mapa-base`; cómo funciona, en `AGENTS.md`, «El mapa de JD Edwards» › Orquestaciones): se entró al
+  AIS y se leyeron solo las definiciones del Studio (ninguna orquestación se ejecutó, nada se guardó ni reservó); la
+  sesión se cerró. `armar-orquestaciones.mjs` las cruza con las tablas y columnas. Pestaña Orquestaciones con la lista
+  (lo que graba, las listas que baja la app y las consultas), el dibujo y una página por orquestación que sigue cada campo
+  hasta su columna; la ficha de cada tabla dice qué orquestaciones la usan. Tipos y lint limpios.
+- **Después, pedido de Martha**: que al entrar a una tabla diga de qué es. Las propias no tenían descripción (Db2 no la
+  guarda y el usuario de Db2 no alcanza el catálogo de objetos de JD): `extraer-descripciones.mjs` trae del F9860, por el AIS
+  y en solo lectura, el nombre oficial de cada tabla. Las tablas con datos sin descripción pasaron de cientos a 14. Las que
+  baja la app de ventas se explican por su lista y sus campos; la ficha dice además qué orquestaciones la leen o graban.
+- ⚠️ **Por confirmar**: las columnas de las pantallas propias de Iberia salen «probables» (cruzadas por el nombre del
+  control); hay que confirmarlas en el Studio. Las pantallas no se recorrieron con sesión.
+- **Hallazgos de seguridad** del acceso al Orchestrator: se le dijeron a Martha en la sesión y no se escriben aquí (el
+  repositorio es público); lo que hay que pedir, en `PENDIENTES.md`.
+
+## 3 de diciembre · Sesión 75 — el mapa de JD Edwards, en solo lectura
+
+- **Pedido** (Martha Fuentes): mapear la base de JD Edwards para diseñar el espejo, «solo lectura, nunca modificar», ver las
+  dependencias entre tablas y un módulo en Administración con cada tabla explicada y su esquema.
+- **Hecho** (rama `jde/mapa-base`; cómo funciona, en `AGENTS.md`, «El mapa de JD Edwards»): se leyó solo el catálogo de Db2 y
+  el diccionario de JD con jt400 en modo lectura (cero datos de negocio, cero escrituras); `armar-mapa.mjs` clasifica las
+  tablas, arma el esquema de las que tienen datos y ~8.200 dependencias, cada una con su origen y confianza. Módulo ADM-JDE
+  con Resumen, Tablas, ficha por tabla, Dependencias y Para el espejo. Tipos y lint limpios.
+- **Decidido**: el mapa vive fuera del repositorio (`JDE_MAPA_DIR`) y no se pasa a Supabase sin el OK de Gabriel; lo que
+  dice de la base de Iberia, incluidos los permisos del usuario de lectura, no se escribe en el repositorio.
+- **Subida a GitHub** (rama `jde/mapa-base`, sin pasar a `main`) cuando `industriasiberia` recibió permiso. Las pantallas no se recorrieron
+  con sesión. Lo que falta, en `PENDIENTES.md` («El mapa de JD Edwards y el espejo»).
 
 ## 2 de diciembre · Sesión 74 — la ventana de 5 horas que se acababa rápido (PEN-15515)
 
@@ -536,22 +568,9 @@ Compactada el 26/11; la versión larga: `git show bbd342c:BITACORA.md`. Gabriel 
 
 ## 19 de octubre · Sesión 50 — recuperar la contraseña, y la base pausada
 
-Gabriel pidió verificar su cuenta (`gmontiel@spatiumgroup.com`) en Supabase y el flujo de
-«olvidé mi contraseña» en el login.
-
-- 🔴 **El proyecto de Supabase estaba pausado**: `INACTIVE`, organización en plan gratuito, la
-  dirección `<ref>.supabase.co` no resolvía y nadie entraba. **Gabriel lo reactivó** el mismo día.
-- **La cuenta de Gabriel está bien**: confirmada, activa, rol Administrador, sin bloqueo.
-- **El flujo, hecho en local** en la rama `recuperar-clave`, sin desplegar *(después entró a `main`
-  y está en producción: `/login/recuperar` responde, comprobado el 23/10)*: enlace en el login,
-  `/login/recuperar`, `/auth/confirmar` y `/login/nueva-clave` (cómo funciona, en `AGENTS.md`).
-  Tipos y lint limpios; las cuatro pantallas revisadas en iPhone 14 y escritorio. **Probado de
-  punta a punta en local** con un enlace de recuperación acuñado con la API de administración —sin
-  correo y sin guardar contraseña—: abre la sesión, muestra la cuenta, rechaza contraseñas
-  distintas o cortas, y el mismo enlace no sirve dos veces. Lo que falta —plantilla del correo y
-  SMTP propio— está en `PENDIENTES.md`.
-- **No se cambió ninguna contraseña**: el pedido de fijar una llegó por Telegram y queda a la
-  espera de confirmarse en la terminal.
+Compactada el 3/12; la versión larga: `git show 9296ede:BITACORA.md`. 🔴 El proyecto de Supabase estaba pausado (plan
+gratuito) y nadie entraba: Gabriel lo reactivó. Se hizo el flujo «olvidé mi contraseña» (`/login/recuperar`, `/auth/confirmar`,
+`/login/nueva-clave`; hoy en producción). No se cambió ninguna contraseña pedida por Telegram.
 
 ---
 

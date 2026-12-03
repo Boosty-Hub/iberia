@@ -94,6 +94,7 @@ const POR_CODIGO: Record<string, ClaveDominio> = {
   'NUC-IA': 'administracion',
   'NUC-NOT': 'administracion',
   'NUC-CAN': 'administracion',
+  'ADM-JDE': 'administracion',
   'NUC-ORG': 'organizacion',
   'NUC-FOR': 'organizacion',
   'PER-TAL': 'organizacion',
@@ -200,10 +201,26 @@ export const MODULO_ARCHIVOS: ModuloPlan = {
   orden: 1,
 }
 
+/**
+ * El mapa de la base de JD Edwards (3-dic-2026): qué tablas hay, qué guardan, su esquema y de qué depende cada una,
+ * leído del catálogo del AS400 en solo lectura. Insumo para diseñar el espejo. Sale con `sistema:jde-mapa` · ver.
+ */
+export const MODULO_MAPA_JDE: ModuloPlan = {
+  codigo: 'ADM-JDE',
+  nombre: 'Mapa de JD Edwards',
+  dominio: 'Administración',
+  fase: null,
+  estado: 'en_construccion',
+  ruta: '/sistema/administracion/jde',
+  recurso: 'sistema:jde-mapa',
+  descripcion: 'Las tablas de JD Edwards, qué guarda cada una, su esquema y sus dependencias. Solo lectura.',
+  orden: 90,
+}
+
 /** Los módulos que declara la interfaz y no la base: se suman a los del plan. */
 // «Padrón y accesos» (PER-PAD) fue un módulo de interfaz hasta el 29-nov-2026: lo reemplazaron Organización y personas ›
 // Personas (la lista única) y la ficha de la persona (Accesos, Datos de Capital Humano 🔒).
-export const MODULOS_INTERFAZ: ModuloPlan[] = [...MODULOS_MI_DIA, MODULO_ASISTENTE, MODULO_ARCHIVOS]
+export const MODULOS_INTERFAZ: ModuloPlan[] = [...MODULOS_MI_DIA, MODULO_ASISTENTE, MODULO_ARCHIVOS, MODULO_MAPA_JDE]
 
 export const ESTADO_MODULO: Record<EstadoModulo, { etiqueta: string; color: string }> = {
   operando: { etiqueta: 'Operando', color: '#1f8a5b' },
@@ -449,6 +466,14 @@ export const PESTANAS: Record<string, Pestana[]> = {
     { etiqueta: 'Microsoft 365', href: '/sistema/administracion/asistente/microsoft', recurso: 'sistema:asistente-admin' },
     { etiqueta: 'Instrucciones', href: '/sistema/administracion/asistente/instrucciones', recurso: 'sistema:asistente-admin' },
     { etiqueta: 'Adopción', href: '/sistema/administracion/asistente/adopcion', recurso: 'sistema:asistente-admin' },
+  ],
+  // Mapa de JD Edwards (3-dic-2026): el catálogo del AS400 leído en solo lectura.
+  'ADM-JDE': [
+    { etiqueta: 'Resumen', href: '/sistema/administracion/jde', recurso: 'sistema:jde-mapa' },
+    { etiqueta: 'Tablas', href: '/sistema/administracion/jde/tablas', recurso: 'sistema:jde-mapa' },
+    { etiqueta: 'Dependencias', href: '/sistema/administracion/jde/dependencias', recurso: 'sistema:jde-mapa' },
+    { etiqueta: 'Orquestaciones', href: '/sistema/administracion/jde/orquestaciones', recurso: 'sistema:jde-mapa' },
+    { etiqueta: 'Para el espejo', href: '/sistema/administracion/jde/espejo', recurso: 'sistema:jde-mapa' },
   ],
   // R4 · IA visible
   'NUC-GIA': [

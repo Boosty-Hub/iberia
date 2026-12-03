@@ -170,6 +170,13 @@ export const MODULOS: Recurso[] = [
   },
   { clave: 'sistema:auditoria', nombre: 'Auditoría', grupo: 'sistema', acciones: ['ver'], subtitulo: 'Quién cambió qué y cuándo' },
   {
+    clave: 'sistema:jde-mapa',
+    nombre: 'Mapa de JD Edwards',
+    grupo: 'sistema',
+    acciones: ['ver'],
+    subtitulo: 'Las tablas de JD, su esquema y sus dependencias, leídas del AS400 en solo lectura',
+  },
+  {
     clave: 'sistema:tasas',
     nombre: 'Tasas de cambio',
     grupo: 'sistema',
