@@ -32,6 +32,24 @@ entregable 2. El resto no se ha vuelto a revisar desde el 9, y lo que salió el 
 
 ---
 
+## 🟠 El mapa de JD Edwards y el espejo (desde el 3 de diciembre de 2026)
+
+✅ **Mapa armado y módulo Administración › Mapa de JD Edwards** (rama `jde/mapa-base`), leyendo el catálogo del AS400 en solo
+lectura. Cómo funciona, en `AGENTS.md` («El mapa de JD Edwards»). Lo que dice el mapa de la base de Iberia (permisos,
+diario, tablas sin descripción) está en el propio módulo, no aquí: el repositorio es público.
+
+| Qué | De quién | Estado |
+|---|---|---|
+| 🔴 **Un usuario del AS400 propio del conector, de solo consulta garantizada por el servidor** (`*USE` sobre las bibliotecas de datos y nada más), y cambiar la clave del usuario que se usó para el mapa | Iberia (Tecnología) vía Gabriel | 🔴 Pedir: el detalle, en Mapa de JD Edwards › Para el espejo |
+| Permiso para leer el diario (journal) y sus receptores, y cuántos días de receptores se guardan | Iberia (Tecnología) vía Gabriel | Pendiente |
+| Lectura del catálogo de objetos de JD (`OL920.F9860`, y `F98711`/`F98712` de `COPD920`): da la descripción oficial de cada tabla | Iberia (Tecnología) vía Gabriel | Pendiente |
+| Qué hacen los disparadores que ya existen sobre tablas de JD (los lista el módulo), antes de sumar otra lectura | Iberia (Tecnología) | Pendiente |
+| Llevar el mapa a Supabase para que el módulo se vea en línea (hoy solo en la máquina con `JDE_MAPA_DIR`) | Gabriel decide | Pendiente |
+| Confirmar las dependencias «por clave» de las tablas que va a leer el espejo, y describir las propias de Iberia sin descripción | Equipo Boosty con Iberia | Pendiente |
+| Push de `jde/mapa-base` (y rebasar `jde-visor`, commit `34d2cc4`, sobre `main`): la cuenta `industriasiberia` tiene solo lectura en `Boosty-Hub/iberia` | Un dueño del repositorio | 🔴 Dar permiso de escritura |
+
+---
+
 ## 🟠 Procesos y documentos vivos (rediseño, desde el 28 de noviembre de 2026)
 
 ✅ **Los 20 macroprocesos en producción desde el 29-nov**, con tipologías, imágenes, hojas de seguridad y formatos por
