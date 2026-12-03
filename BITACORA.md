@@ -74,7 +74,7 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   con Resumen, Tablas, ficha por tabla, Dependencias y Para el espejo. Tipos y lint limpios.
 - **Decidido**: el mapa vive fuera del repositorio (`JDE_MAPA_DIR`) y no se pasa a Supabase sin el OK de Gabriel; lo que
   dice de la base de Iberia, incluidos los permisos del usuario de lectura, no se escribe en el repositorio.
-- ⚠️ **No se subió**: la cuenta `industriasiberia` tiene solo lectura en `Boosty-Hub/iberia`. Las pantallas no se recorrieron
+- **Subida a GitHub** (rama `jde/mapa-base`, sin pasar a `main`) cuando `industriasiberia` recibió permiso. Las pantallas no se recorrieron
   con sesión. Lo que falta, en `PENDIENTES.md` («El mapa de JD Edwards y el espejo»).
 
 ## 2 de diciembre · Sesión 74 — la ventana de 5 horas que se acababa rápido (PEN-15515)

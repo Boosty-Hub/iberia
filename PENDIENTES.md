@@ -34,7 +34,7 @@ entregable 2. El resto no se ha vuelto a revisar desde el 9, y lo que salió el 
 
 ## 🟠 El mapa de JD Edwards y el espejo (desde el 3 de diciembre de 2026)
 
-✅ **Mapa armado y módulo Administración › Mapa de JD Edwards** (rama `jde/mapa-base`), leyendo el catálogo del AS400 en solo
+✅ **Mapa armado y módulo Administración › Mapa de JD Edwards** (rama `jde/mapa-base`, en GitHub desde el 3-dic, sin pasar a `main`), leyendo el catálogo del AS400 en solo
 lectura. Cómo funciona, en `AGENTS.md` («El mapa de JD Edwards»). Lo que dice el mapa de la base de Iberia (permisos,
 diario, tablas sin descripción) está en el propio módulo, no aquí: el repositorio es público.
 
@@ -46,7 +46,7 @@ diario, tablas sin descripción) está en el propio módulo, no aquí: el reposi
 | Qué hacen los disparadores que ya existen sobre tablas de JD (los lista el módulo), antes de sumar otra lectura | Iberia (Tecnología) | Pendiente |
 | Llevar el mapa a Supabase para que el módulo se vea en línea (hoy solo en la máquina con `JDE_MAPA_DIR`) | Gabriel decide | Pendiente |
 | Confirmar las dependencias «por clave» de las tablas que va a leer el espejo, y describir las propias de Iberia sin descripción | Equipo Boosty con Iberia | Pendiente |
-| Push de `jde/mapa-base` (y rebasar `jde-visor`, commit `34d2cc4`, sobre `main`): la cuenta `industriasiberia` tiene solo lectura en `Boosty-Hub/iberia` | Un dueño del repositorio | 🔴 Dar permiso de escritura |
+| Rebasar `jde-visor` (commit `34d2cc4`) sobre `main` y subirla; `jde/mapa-base` ya está en GitHub (3-dic) | Equipo Boosty | Pendiente |
 
 ---
 
