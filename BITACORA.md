@@ -64,6 +64,25 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 4 de diciembre · Sesión 77 (sigue) — la validación del to-be, grabada con el dueño del proceso
+
+- **Encargo de Gabriel**: muchos procesos van a cambiar; en cada uno, un botón para grabar la sesión en que se valida con el
+  dueño cómo **debe** quedar (se lee lo que está y se conversa), con una pregunta sugerida por sección. Decidió: sesiones
+  **presenciales**; preguntas **base por sección + específica por proceso** hecha por la IA; el resultado será una propuesta
+  en un **escenario to-be** (caracterización, flujo y documentos, con la vista «Hoy | To-be» y el diagrama) aprobada en **un
+  solo paso**; **el audio crudo queda en Supabase**; y que aguante **3 horas o más** sin perder nada.
+- **Fase 1 hecha**: «● Validar con el dueño» en el proceso, consentimiento de cada participante (ENT-005), recorrido por las 16
+  secciones con la pregunta en grande y marcas «se confirma / cambia / no aplica / pendiente» con su minuto; pestaña
+  **Validaciones** para oírla y saltar a cada marca. NUC-PRO-IA-04 propone las 16 preguntas (~15 s, USD 0,05 por proceso).
+  Cómo funciona: `AGENTS.md`.
+- **Por qué así**: el audio se guarda en el equipo cada 15 s y sube directo a Storage, sin pasar por el servidor de la app; la
+  sesión solo queda «completa» si el servidor tiene todas las partes seguidas. Probado en pruebas: 40 comprobaciones de RLS e
+  integridad y **una sesión de 3 h 10 min** con corte de red de 6 min y recarga de la pestaña: completa, 759 partes (88 MB),
+  las 19 marcas, cada tramo cuadra con ffmpeg y el reproductor salta a la marca.
+- **En producción el 4/12** con el OK de Gabriel: respaldo `produccion-2026-12-04T14-46-40`, migraciones `20261203130000`
+  (el bucket `jde-mapa`, que faltaba anotar) y `20261204100000`, y `main`. NUC-PRO-IA-04 queda en N0: hasta que suba por
+  Gobierno de IA, solo salen las preguntas base. Fases 2 (transcripción y minuta) y 3 (escenario to-be): `PENDIENTES.md`.
+
 ## 4 de diciembre · Sesión 77 — la tasa del 3 que nunca se capturó (PEN-15538)
 
 - **Ticket** (Jhonhy Polanco, 3/12 a las 2:09 p. m., con video): «información de tasa desactualizada en la cinta». La barra decía
@@ -77,6 +96,8 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   los últimos 15 días con el histórico de DolarApi (misma regla del 5 %); la verificación compara la misma fecha valor; modo
   `?oficial`; el reloj pasa a pg_cron (`montar-tasas.mjs`, secreto en Vault) y `tasas.yml` queda solo a mano. Probado contra
   pruebas: rellenó 11 fechas, la segunda corrida no duplica, los tres modos de la ruta responden y sin secreto da 401.
+- **En producción el 4/12** con el OK de Gabriel: `main` `e2aa9d8`, la tasa del 3/12 cargada (no había otros huecos) y los seis
+  trabajos de pg_cron montados. La respuesta al ticket quedó en borrador, sin enviar.
 - ⚠️ En esta máquina `node_modules/.bin` amaneció vacío (`npx next` no existe): el dev se levantó con
   `node node_modules/next/dist/bin/next`. Hay un `deno.lock` suelto en `supabase/functions/asistente-turno/`.
 
@@ -628,48 +649,16 @@ la base**; la del 29 da por hecha la entrevista de Alberto (decisión de Gabriel
 
 ## 27 de septiembre · Sesiones 46 y 47 — el cierre del curso y las primeras cuentas de Iberia
 
-**El cierre del curso** (Gabriel llegó al final de la lección 8 y no había certificado):
+Compactada el 4/12; la versión larga: `git show e2aa9d8:BITACORA.md`.
 
-- El certificado sale **en su turno**, emitido al abrirse, que es donde el audio dice «terminaste
-  las nueve». Guardarlo, Mandárselo a alguien y **Publicarlo en el canal** (nuevo) hacen lo que
-  dicen. La imagen la dibuja la aplicación; la del canal va sin cédula.
-- **«Preguntarle algo a Ajito» abre un chat**: varias conversaciones, texto, voz o foto, respuesta
-  escrita y hablada, memoria, búsqueda y dibujos. Tope de 40 mensajes al día. Con el interruptor
-  apagado solo lo ve el equipo; prenderlo es de Gabriel.
-- 🔴 Con el interruptor apagado, la despedida de la lección 8 traía el texto y el botón de la otra
-  versión: iban en el mismo turno. Ahora cada versión es su turno.
-- ⚠️ La lección emitía el certificado y decía «se está preparando»: Next memoriza las consultas
-  GET idénticas dentro de un render. Se pinta la fila que devuelve la emisión.
-
-**Las cuentas de Iberia** — Gabriel dio las tres primeras, y ninguna funcionaba del todo:
-
-- **Las cuentas de Usuarios no nacían enlazadas a su ficha**, y el canal cuelga todo de ella. Ahora
-  Usuarios y el padrón las enlazan, proponiendo la ficha por el nombre. Quedaron: Martha Álvarez
-  con la 5034, Martha Fuentes con la 4837 y Alberto con la 4774.
-- 🔴 **Se matriculó la ficha de muestra de Martha Fuentes**, no la suya, y acuñar el enlace le creó
-  una segunda cuenta. Deshecho. El padrón dice ahora el número de ficha y la cuenta de cada fila,
-  marca la de muestra repetida y no deja matricularla ni acuñarle enlace, ofrece enlazar la cuenta
-  que coincide, y la búsqueda no distingue tildes.
-- **Un rol con módulos del panel sin su portada no llegaba a ellos**: `/dashboard` lo devolvía al
-  canal. Ahora el canal lleva «Panel» y el panel «El canal».
-- 🔴 **Las casillas de Ajito no abrían nada**: el tablero salía en cero (corría con los permisos de
-  quien lo pide), Certificados salía vacío y las lecciones pedían una matrícula que solo pone el
-  equipo. Ahora el tablero y los certificados se abren con su casilla, y quien tiene lecciones en su
-  rol se matricula con «Recorrer el curso». Martha Álvarez ya lo hizo.
-- 🔴 **A nadie del padrón real se le podía emitir el certificado**: exigía cédula y el listado no las
-  trae. Ahora lleva el número de ficha.
-- Alberto: su apellido salía «García-ramos» (el importador no ponía mayúscula tras un guion); se le
-  pasó la cédula que tenía su ficha de muestra (V-6912626, **confirmarla**); y el canal ponía los
-  cargos en las mayúsculas del listado, a las 276 personas. Corregido.
-- Las pruebas creaban a sus trabajadores con el rol de la dirección, que ahora sí lee el tablero y
-  los certificados: pasan a Personal de planta.
-- Redactado el correo de acceso para Martha Álvarez (revisar el curso, las voces y el diseño).
-- **Verificado en producción**: `mirar-puertas` con los roles y los datos reales de Martha y de
-  Alberto, `mirar-padron-cuentas`, `probar:certificado` 33, `probar:padron` 25, `probar:supabase`
-  78. `probar:permisos` falla en 2 porque Lector Iberia no tiene secciones del informe marcadas; no
-  se tocó (en `PENDIENTES.md`).
-- La bitácora se compactó de 3.308 líneas a esta versión, y la regla de las 800 líneas quedó arriba
-  y en `AGENTS.md`.
+- **El cierre del curso**: el certificado sale en su turno de la lección 8 (Guardarlo, Mandárselo, Publicarlo; el del canal
+  sin cédula) y «Preguntarle algo a Ajito» abre un chat (tope de 40 al día; con el interruptor apagado, solo el equipo).
+  🔴 La despedida de la lección 8 mezclaba las dos versiones; ⚠️ Next memoriza los GET idénticos dentro de un render.
+- **Las tres primeras cuentas de Iberia** (Martha Álvarez 5034, Martha Fuentes 4837, Alberto 4774) se enlazaron a su ficha.
+  🔴 Se había matriculado la ficha de muestra de Martha Fuentes y acuñar le creó otra cuenta (deshecho; el padrón marca las de
+  muestra); las casillas de Ajito no abrían nada; nadie del padrón real podía recibir certificado (ahora va con la ficha).
+  Cédula de Alberto por **confirmar** (V-6912626, de su ficha de muestra).
+- La bitácora se compactó de 3.308 líneas y nació la regla de las 800.
 
 ---
 
