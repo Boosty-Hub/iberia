@@ -1,29 +1,24 @@
-# Captura de tasas de la Plataforma Iberia (ver AGENTS.md y el Anexo E §6).
+# Captura de tasas A MANO de la Plataforma Iberia (ver AGENTS.md y el Anexo E §6).
 #
-#   · BCV (dólar y euro, verificado contra DolarApi): el BCV publica entre las
-#     4:13 y las 4:47 p. m. de Caracas; se intenta a las 4:50, 5:20 y 6:20 p. m.
-#     (20:50, 21:20 y 22:20 UTC), de lunes a viernes. La captura es idempotente:
-#     si la fecha valor ya está, no duplica.
-#   · Paralelo (DolarApi): 9 a. m., 1 p. m. y 5 p. m. de Caracas, todos los días.
+# ⚠️ El programador ya no vive aquí: desde el 4-dic-2026 (PEN-15538) lo lleva
+# pg_cron en Supabase (`scripts/plataforma/montar-tasas.mjs`). El cron de GitHub
+# Actions llegaba con 3 a 20 horas de retraso o no llegaba, y el 3-dic la barra
+# mostró todo el día la tasa del 2. Este flujo queda para lanzar una captura a
+# mano desde GitHub (Actions › Tasas de cambio › Run workflow).
 #
 # Llama a POST /api/tasas/capturar con el secreto TASAS_SECRETO (secreto del
-# repositorio; el mismo valor que la variable de Netlify). GitHub puede retrasar
-# un cron programado varios minutos: está bien para esto.
+# repositorio; el mismo valor que la variable de Netlify). Toda corrida con
+# oficial rellena los huecos de los últimos días con el histórico de DolarApi.
 name: Tasas de cambio
 
 on:
-  schedule:
-    - cron: '50 20 * * 1-5'
-    - cron: '20 21 * * 1-5'
-    - cron: '20 22 * * 1-5'
-    - cron: '0 13 * * *'
-    - cron: '0 17 * * *'
   workflow_dispatch:
     inputs:
-      solo_paralelo:
-        description: 'Solo el paralelo'
-        type: boolean
-        default: false
+      modo:
+        description: 'Qué capturar'
+        type: choice
+        options: [completa, oficial, paralelo]
+        default: completa
 
 jobs:
   capturar:
@@ -33,10 +28,11 @@ jobs:
       - name: Capturar
         env:
           SECRETO: ${{ secrets.TASAS_SECRETO }}
-          SOLO_PARALELO: ${{ github.event.schedule == '0 13 * * *' || github.event.schedule == '0 17 * * *' || inputs.solo_paralelo == true }}
+          MODO: ${{ inputs.modo }}
         run: |
           url="https://iberiavenezuela.netlify.app/api/tasas/capturar"
-          if [ "$SOLO_PARALELO" = "true" ]; then url="$url?paralelo"; fi
+          if [ "$MODO" = "oficial" ]; then url="$url?oficial"; fi
+          if [ "$MODO" = "paralelo" ]; then url="$url?paralelo"; fi
           codigo=$(curl -s -o respuesta.json -w '%{http_code}' -X POST -H "x-tasas-secreto: $SECRETO" "$url")
           cat respuesta.json; echo
           echo "HTTP $codigo"

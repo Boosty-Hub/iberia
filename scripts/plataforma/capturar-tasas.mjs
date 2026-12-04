@@ -4,6 +4,7 @@
  *
  *   node --env-file=.env.local scripts/plataforma/capturar-tasas.mjs
  *   … --solo-paralelo
+ *   … --solo-oficial      # la oficial y el relleno de huecos
  *   … --historico 30     # siembra 30 días de la serie de DolarApi (solo pruebas)
  *   … --destino produccion --confirmo
  */
@@ -45,5 +46,5 @@ if (args.includes('--historico')) {
   console.log(`Histórico: ${k} filas`)
 }
 
-const r = await capturarTasas(db, { soloParalelo: args.includes('--solo-paralelo') })
+const r = await capturarTasas(db, { soloParalelo: args.includes('--solo-paralelo'), soloOficial: args.includes('--solo-oficial') })
 console.log(JSON.stringify(r, null, 2))

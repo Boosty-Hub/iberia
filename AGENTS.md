@@ -1092,7 +1092,13 @@ El sistema que reemplaza al dashboard para operar a Iberia (Etapa 1 + rediseño 
   los de `nivel_ia`, que no tiene ficha, llevan a la bandeja — `tieneFicha()`).
 - **Tasas**: `control.tasa_cambio` + `control.tasas_del_dia()` (el paralelo solo con
   `sistema:tasas-paralelo`, y su lectura queda registrada). Las captura `POST /api/tasas/capturar` con la
-  cabecera `x-tasas-secreto` (`TASAS_SECRETO`); el programador se monta al pasar a producción.
+  cabecera `x-tasas-secreto` (`TASAS_SECRETO`; `?oficial` o `?paralelo` para una sola). 🔴 **El reloj es pg_cron**
+  (`scripts/plataforma/montar-tasas.mjs`, secreto en Vault): BCV a las 4:50, 5:20 y 6:20 p. m. de lunes a viernes, completa
+  a las 9, 13 y 17 h. Hasta el 4-dic-2026 era GitHub Actions, que llegaba con horas de retraso o no llegaba (PEN-15538: el
+  3-dic no hubo tasa y la barra mostró la del 2 todo el día); `tasas.yml` quedó solo para lanzarla a mano. **La portada del
+  BCV solo muestra la última publicación**: toda corrida con oficial rellena las fechas valor de los últimos 15 días que
+  falten con el histórico de DolarApi (`/v1/historicos/…/oficial`, por fecha valor), y la verificación compara contra
+  DolarApi de la misma fecha valor (su vigente va un día atrás).
 - **IA**: toda capacidad nace en N0 y sube **un nivel a la vez** por la ruta `nivel_ia` (doble firma),
   nunca sobre su techo; bajar o apagar es inmediato. Interruptor general y tope diario en Administración ›
   Gobierno de IA; lo que hace la IA queda en `ia.actividad`, que no se borra. Techo de NUC-DOC-IA-02: N4

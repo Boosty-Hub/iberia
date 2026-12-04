@@ -64,6 +64,22 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 4 de diciembre · Sesión 77 — la tasa del 3 que nunca se capturó (PEN-15538)
+
+- **Ticket** (Jhonhy Polanco, 3/12 a las 2:09 p. m., con video): «información de tasa desactualizada en la cinta». La barra decía
+  BCV $ 932,09 y € 1.012,29, que es la del 2/12. **Tenía razón**: en la base no había fecha valor 3/12 (era 934,2954 y
+  1.014,6635, según el histórico de DolarApi, que coincide al céntimo con todas nuestras capturas).
+- **Por qué**: el reloj era el cron de GitHub Actions, que llegaba con 3 a 20 horas de retraso (las corridas del BCV del 1/12
+  corrieron el 2/12 al mediodía) y las del 2/12 nunca llegaron. La portada del BCV solo muestra la última publicación: una
+  corrida perdida es una fecha valor perdida. Además la verificación comparaba contra la vigente de DolarApi, que va un día
+  atrás («difiere 0,51 %» sin diferencia real).
+- **Hecho** (rama `tasas/relleno`; cómo funciona, en `AGENTS.md`, «Tasas»): toda corrida con oficial rellena los huecos de
+  los últimos 15 días con el histórico de DolarApi (misma regla del 5 %); la verificación compara la misma fecha valor; modo
+  `?oficial`; el reloj pasa a pg_cron (`montar-tasas.mjs`, secreto en Vault) y `tasas.yml` queda solo a mano. Probado contra
+  pruebas: rellenó 11 fechas, la segunda corrida no duplica, los tres modos de la ruta responden y sin secreto da 401.
+- ⚠️ En esta máquina `node_modules/.bin` amaneció vacío (`npx next` no existe): el dev se levantó con
+  `node node_modules/next/dist/bin/next`. Hay un `deno.lock` suelto en `supabase/functions/asistente-turno/`.
+
 ## 3 de diciembre · Sesión 76 — las orquestaciones de JD, para rediseñar la app de ventas
 
 - **Pedido** (Martha Fuentes): confirmar que se puede entrar al Orchestrator de JD, «sin modificar nada», y una pestaña más
@@ -135,7 +151,8 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 - **Repaso completo** (pedido de Gabriel): recorrido en producción 22/22 (copia del recorrido con sesión acuñada) y las 15
   suites del asistente en pruebas, todas bien salvo dos pruebas viejas: `probar-f4` busca «Compartido conmigo» en la ruta que
   dejó Mis archivos, y `probar-ventanas` espera que el servidor rechace, cuando desde el 26/11 la caja se cierra antes
-  (`probar-cupo` lo cubre). ⚠️ La cuenta de Iberia tenía US$ 20 de saldo y el asistente gasta ~US$ 24 por semana.
+  (`probar-cupo` lo cubre). La cuenta de Iberia tenía US$ 20 de saldo y el asistente gasta ~US$ 24 por semana; desde
+  entonces se ha ido recargando (Gabriel, 4/12): no es alerta.
 
 ## 1 de diciembre · Sesión 72 — el consumo del asistente de David y los turnos que morían a los 15 min
 
@@ -594,58 +611,18 @@ Compactada el 26/11; la versión larga: `git show bbd342c:BITACORA.md`. Gabriel 
 
 ## 9 de octubre · Sesión 48 — Alberto, el Proyecto New y la fecha de entrega
 
-Gabriel pasó tres transcripciones —29 de septiembre, 2 y 8 de octubre— y se leyeron enteras.
-**Ninguna se cargó a la base.** La del 29 da por hecha la entrevista de Alberto, por decisión de
-Gabriel.
+Compactada el 4/12; la versión larga: `git show 051c896:BITACORA.md`. Tres transcripciones (29/9, 2 y 8/10), **ninguna cargada a
+la base**; la del 29 da por hecha la entrevista de Alberto (decisión de Gabriel).
 
-**El 29 de septiembre**, en la oficina de Gabriel, con el señor Carlos, casi tres horas:
-
-- **Lo que se mostró**: los tres hallazgos de fondo —departamentos desarticulados sostenidos por
-  personas clave; un control que no controla, porque la data nace en Excel y papel y JD es el
-  tránsito para facturar; y la resistencia al cambio que eso produce—, el circuito con sus trombos,
-  la vista de sistemas (357 traspasos, 302 a mano) y el espejo con sus olas.
-- **Lo que dijo Alberto**: da por bueno el circuito y la ola 1 —Compras, Comercial y Finanzas—, con
-  Distribución detrás. Pidió verificar el 15% de merma y no reconoce la regla de rotar proveedores.
-  Dio el reparto de la venta (cuentas clave 25–30%, independientes ~30%, distribuidores ~30%) y
-  confirmó que ya firmó con Tesote y la facturación digital.
-- **Lo que se acordó**: una jornada con los directores que abre Alberto asumiendo la
-  responsabilidad, centrada en los trombos y los alivios y sin lo que señale a un área.
-
-**El 30 de septiembre** Alberto les mostró el diagnóstico a sus cuatro directores, en capturas y sin
-detalle. Según contó el 2, lo recibieron bien.
-
-**El 2 de octubre** (Gabriel y Josué Bonilla con Alberto, en Caracas) y **el 8** (en línea, con
-Milagro Salas) nació el **Proyecto New · Modelo organizativo: procesos y estructura**:
-
-- Es terminar el levantamiento de procesos con la base de conocimiento de Josué, y sacar de ahí la
-  estructura y los cargos. Lo lleva Milagro como líder de procesos.
-- Martha Fuentes sigue como coordinadora, con los datos, la infraestructura y el ERP. *(Corrige lo
-  del 29, cuando Gabriel había propuesto a Ana para coordinar.)*
-- Alberto pide que el alivio vaya primero y que los procesos no amarren a la empresa.
-- Gabriel le entrega dos vías, con alcance, tiempo y costo, un par de días antes del 21.
-
-**El 7 de octubre**, en Cagua, la formación de líderes **no se pudo dictar** por la VPN. Fueron
-Gabriel, Amanda, Melanieth Aponte y Carolina Ortiz, y se cuenta. El señor Carlos entrevistó a
-Flaviano y a Gustavo; esas entrevistas quedan privadas. **Se cargaron sus 35 h, y las de las tres
-reuniones con Alberto** (`sembrar:horas`): octubre va en 43 h.
-
-**La entrega y cierre de la Fase 1 es el 21 de octubre**, agendada. El calendario de
-`/dashboard/programa` se corrió a esa fecha: levantamiento, inventario y arquitectura.
-
-Una cuarta transcripción del 2 de octubre en la mañana **resultó ser de otro cliente**: no se
-anotó nada de ella.
-
-**El repositorio es privado.** El primer intento falló: los 6 asientos del plan Team estaban
-ocupados y el colaborador externo `RowerConsultoria` necesitaba uno. Gabriel decidió quitarle
-el acceso, y con eso cerró.
-
-**El informe quedó terminado y publicado** (Gabriel, punto por punto): fechas al 21 de octubre, fases en vez de olas, «La Fase 2, por dentro» en la arquitectura, lo del 29 en las fichas, el filtro de Alberto y una pasada formal sin atribuciones en las once secciones —cuatro revisores en paralelo—. El generador ya no regenera nada. El 15% de merma y la regla de rotar proveedores no salen de ninguna entrevista. Respaldo previo en `Insumos/Respaldo_Informe_2026-10-09`.
-
-**El documento técnico, dentro del informe** (Gabriel): cinco secciones nuevas en «Qué proponemos» —la plataforma, que abre con el triángulo adaptado del de otro proyecto sin Odoo; seguridad y operación; la IA dentro del sistema; las fichas técnicas de los nueve módulos; y la política de adopción de IA en borrador, escrita desde Iberia—. 🔴 **Todo en la nube**: el espejo es Supabase a nombre de Iberia y en la planta solo va el conector, que solo abre conexiones hacia afuera. Las redactaron cuatro agentes con un brief común (`contenido/informe/BRIEF-TECNICO.md`). El informe quedó en dieciséis secciones, publicado, y se creó el rol «Dirección Iberia» para que lo lean solo los directivos.
-
-**Lo que no va aquí**: lo que se habló de personas del cliente y de política. Está en las
-grabaciones, y este archivo vive en git. La lista completa de lo que falta está
-en `PENDIENTES.md`.
+- **29/9**: Alberto da por bueno el circuito y la ola 1 (Compras, Comercial y Finanzas, con Distribución detrás); pidió
+  verificar el 15 % de merma y no reconoce la regla de rotar proveedores (ninguna de las dos sale de una entrevista). Se acordó
+  una jornada con los directores, centrada en los trombos y los alivios.
+- **2 y 8/10**: nace el **Proyecto New · Modelo organizativo** (procesos y estructura), con Milagro Salas como líder de procesos;
+  Martha Fuentes sigue de coordinadora (datos, infraestructura y ERP). Alberto pide que el alivio vaya primero.
+- **7/10**: la formación de líderes en Cagua no se dictó por la VPN; se cargaron 35 h de entrevistas privadas y reuniones.
+- **Entrega y cierre de la Fase 1: 21/10.** Informe terminado y publicado en dieciséis secciones (con el documento técnico y la
+  política de IA en borrador; todo en la nube, en la planta solo el conector) y el rol «Dirección Iberia».
+- Una transcripción del 2/10 era de otro cliente: no se anotó nada. Lo que se habló de personas no va aquí.
 
 ---
 
