@@ -1533,6 +1533,42 @@ Organización y autoridad y de Procesos; 18 videos de 30 a 60 s, ~29 MB). Migrac
   suites ensucian la de administración. ⚠️ En la lista de Usuarios de pruebas hay correos reales (copias de producción): el
   guion los oculta del video. Usuarios y Roles usan `EncabezadoPagina`: el botón lo pone `TutorialDeRuta`.
 
+## La validación grabada del to-be (desde el 4 de diciembre de 2026)
+
+Encargo de Gabriel: en cada proceso, un botón para grabar la sesión **presencial** en la que se valida con el dueño cómo DEBE
+quedar el proceso (se lee lo que está y se conversa), con una pregunta sugerida por sección. La grabación es el insumo para
+ajustarlo. Migración `20261204100000_validacion_grabada.sql`. Fases: **1** preguntas, modo guiado y grabación (hecha);
+**2** transcripción y minuta por sección; **3** propuesta de la IA como escenario to-be (caracterización, flujo y documentos)
+con la vista «Hoy | To-be» y el diagrama, aprobada en **un solo paso** («Aprobar cambios»), no con las dos firmas.
+
+- **Dónde**: botón «● Validar con el dueño» en la cabecera del proceso (quien edita procesos) →
+  `/sistema/nucleo/procesos/[ref]/validar`; pestaña **Validaciones** del proceso con las sesiones, el audio y las marcas.
+- **Qué se lee**: lo mismo que muestra la página del proceso (la propuesta en curso, si no la vigente) y el flujo principal
+  vigente; 16 secciones = los 15 campos de `CAMPOS_CARACTERIZACION` y el flujo (`lib/validacion/datos.ts`, solo servidor;
+  lo que también usa el navegador está en `lib/validacion/secciones.ts`).
+- **Preguntas**: `sgc.pregunta_base` (una por sección, editable para todos) y `sgc.pregunta_proceso` (la específica). La
+  propone **NUC-PRO-IA-04** (nace en N0, techo N2; en pruebas está en N1) leyendo las 16 secciones: ~15 s y ~USD 0,05 por
+  proceso. Las escritas a mano (`origen = 'manual'`) no se pisan al volver a proponer.
+- **Consentimiento obligatorio** (antecedente ENT-005): cada participante marca «Da su consentimiento» y el texto que se lee
+  (`CONSENTIMIENTO`) queda guardado con la sesión; sin eso `sgc.iniciar_validacion` no abre la sesión.
+- **Cómo aguanta 3 horas o más** (`lib/validacion/grabador.ts`): MediaRecorder corta partes de 15 s (opus 64 kbps, ~0,5 MB
+  por minuto; Safari usa mp4). Cada parte va **primero a IndexedDB** y después **directo a Storage** (bucket privado
+  `validaciones`, `<sesión>/<tramo>-<índice>.webm`), y se anota con `sgc.registrar_parte`, que solo la acepta si el objeto
+  ya está. Se borra del equipo cuando el servidor la confirma. **Ni la grabación ni la subida pasan por el servidor de la
+  app** (un despliegue a mitad de sesión no la corta). Sin red sigue grabando y sube al volver. Un **tramo** es una
+  grabación continua: pausar, perder el micrófono o recargar la pestaña lo cierra y abre otro (`inicio_ms` lo ubica en la
+  línea de tiempo). El tramo abierto vive en localStorage: al «Retomar» se cierra con lo que de verdad se guardó.
+  `sgc.terminar_validacion` deja la sesión **«completa» solo si cada tramo está cerrado y sus partes están todas, seguidas
+  y en Storage**; si falta algo dice qué, y forzado queda «incompleta» con la lista. Wake Lock, aviso de silencio (90 s) y
+  aviso al cerrar la pestaña con algo por subir.
+- **El crudo es inmutable**: sin políticas de update ni delete en el bucket, filas escritas solo por RPC (security definer,
+  la sesión es de quien la abrió). Escuchan quien edita procesos (URLs firmadas; el reproductor une las partes en el
+  navegador y corrige la duración «Infinity» de los webm). Un tramo cortado por una recarga termina a mitad de bloque:
+  ffmpeg avisa «File ended prematurely» y lo decodifica entero.
+- **Pruebas** (pruebas, dev en el 3005): `probar-validacion.mjs` (40 comprobaciones de RLS e integridad, sin navegador) y
+  `probar-validacion-larga.mjs --audio voz.wav --minutos 190` (Chrome con micrófono simulado, corte de red, recarga y
+  verificación con ffmpeg). ⚠️ Mientras corre la larga **no se edita código**: el dev recarga la página y rompe la prueba.
+
 ## Plataforma Iberia · el registro de métricas (`/sistema`, R5)
 
 Desde el 20 de noviembre de 2026. **Cada cifra de la plataforma se define una sola vez**: «procesos con

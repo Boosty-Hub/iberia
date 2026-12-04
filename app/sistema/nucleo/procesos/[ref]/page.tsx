@@ -7,13 +7,14 @@ import { PESTANAS } from '@/lib/plataforma/dominios'
 import { fichaProceso } from '@/lib/plataforma/fichas/procesos'
 import { activos, CAMPOS_CARACTERIZACION, estadoDocumental, leerMapa, principales } from '@/lib/plataforma/procesos-vivos'
 import { createClient } from '@/lib/supabase/server'
-import { BOTON_CABECERA, CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
+import { BOTON_CABECERA, BOTON_CABECERA_PRINCIPAL, CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { FichaObjeto } from '@/components/sistema/ui/ficha-objeto'
 import { Chip, EscaleraDocumentos } from '@/components/sistema/procesos/vivos'
 import { AccionesEstructura, BandaCaracterizacion, BotonConfirmarTodos, DesplegarTodo, EditorCampo } from '@/components/sistema/procesos/vivos-cliente'
 import { diferencias } from '@/lib/plataforma/comparar-texto'
 import { BloqueFlujo, VersionesFlujo } from '@/components/sistema/procesos/flujo'
 import { QuienInterviene } from '@/components/sistema/procesos/intervienen'
+import { ValidacionesProceso } from '@/components/sistema/procesos/validaciones'
 
 export const metadata: Metadata = { title: 'Proceso · Procesos' }
 
@@ -30,6 +31,7 @@ const PESTANAS_PROCESO = [
   { clave: 'indicadores', etiqueta: 'Indicadores' },
   { clave: 'versiones', etiqueta: 'Versiones' },
   { clave: 'aprobaciones', etiqueta: 'Aprobaciones' },
+  { clave: 'validaciones', etiqueta: 'Validaciones' },
 ] as const
 
 /**
@@ -85,6 +87,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
                 puedeCrear={puede(sesion, 'sistema:procesos', 'crear') && p.nivel < 3}
               />
             )}
+            {editar && <Link href={`/sistema/nucleo/procesos/${ref}/validar`} className={BOTON_CABECERA_PRINCIPAL} data-validar-con-dueno>● Validar con el dueño</Link>}
             <Link href={`/sistema/nucleo/procesos/${ref}/imprimir`} className={BOTON_CABECERA}>Imprimir</Link>
             <Link href="/sistema/nucleo/procesos/herramientas" className={BOTON_CABECERA}>Herramientas del SGC</Link>
           </>
@@ -166,6 +169,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
           </div>
         )}
         {pest === 'indicadores' && <Indicadores ficha={ficha} refProceso={ref} editable={editar && propuesta?.estado !== 'en_revision'} />}
+        {pest === 'validaciones' && <ValidacionesProceso refProceso={ref} editar={editar} />}
         {pest === 'aprobaciones' && <AprobacionesProceso ids={(versiones ?? []).map((v) => v.id)} flujos={(flujos ?? []).map((f) => f.id)} />}
         {pest === 'versiones' && (
           <div className="grid gap-2 p-5">

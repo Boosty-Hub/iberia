@@ -8541,6 +8541,74 @@ export type Database = {
           },
         ]
       }
+      pregunta_base: {
+        Row: {
+          ayuda: string | null
+          editada_en: string
+          editada_por: string | null
+          orden: number
+          pregunta: string
+          seccion: string
+          titulo: string
+        }
+        Insert: {
+          ayuda?: string | null
+          editada_en?: string
+          editada_por?: string | null
+          orden: number
+          pregunta: string
+          seccion: string
+          titulo: string
+        }
+        Update: {
+          ayuda?: string | null
+          editada_en?: string
+          editada_por?: string | null
+          orden?: number
+          pregunta?: string
+          seccion?: string
+          titulo?: string
+        }
+        Relationships: []
+      }
+      pregunta_proceso: {
+        Row: {
+          basada_en: string | null
+          creado_en: string
+          creado_por: string | null
+          origen: string
+          pregunta: string
+          proceso_ref: string
+          seccion: string
+        }
+        Insert: {
+          basada_en?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          origen?: string
+          pregunta: string
+          proceso_ref: string
+          seccion: string
+        }
+        Update: {
+          basada_en?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          origen?: string
+          pregunta?: string
+          proceso_ref?: string
+          seccion?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pregunta_proceso_seccion_fkey"
+            columns: ["seccion"]
+            isOneToOne: false
+            referencedRelation: "pregunta_base"
+            referencedColumns: ["seccion"]
+          },
+        ]
+      }
       proceso: {
         Row: {
           area_texto: string | null
@@ -8685,11 +8753,209 @@ export type Database = {
         }
         Relationships: []
       }
+      validacion_marca: {
+        Row: {
+          creada_en: string
+          creado_por: string
+          estado: string
+          id: string
+          nota: string | null
+          seccion: string
+          sesion_id: string
+          t_ms: number
+        }
+        Insert: {
+          creada_en?: string
+          creado_por?: string
+          estado: string
+          id?: string
+          nota?: string | null
+          seccion: string
+          sesion_id: string
+          t_ms: number
+        }
+        Update: {
+          creada_en?: string
+          creado_por?: string
+          estado?: string
+          id?: string
+          nota?: string | null
+          seccion?: string
+          sesion_id?: string
+          t_ms?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "validacion_marca_seccion_fkey"
+            columns: ["seccion"]
+            isOneToOne: false
+            referencedRelation: "pregunta_base"
+            referencedColumns: ["seccion"]
+          },
+          {
+            foreignKeyName: "validacion_marca_sesion_id_fkey"
+            columns: ["sesion_id"]
+            isOneToOne: false
+            referencedRelation: "validacion_sesion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      validacion_parte: {
+        Row: {
+          bytes: number
+          indice: number
+          ruta: string
+          sesion_id: string
+          subida_en: string
+          tramo: number
+        }
+        Insert: {
+          bytes: number
+          indice: number
+          ruta: string
+          sesion_id: string
+          subida_en?: string
+          tramo: number
+        }
+        Update: {
+          bytes?: number
+          indice?: number
+          ruta?: string
+          sesion_id?: string
+          subida_en?: string
+          tramo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "validacion_parte_sesion_id_tramo_fkey"
+            columns: ["sesion_id", "tramo"]
+            isOneToOne: false
+            referencedRelation: "validacion_tramo"
+            referencedColumns: ["sesion_id", "numero"]
+          },
+          {
+            foreignKeyName: "validacion_parte_sesion_id_fkey"
+            columns: ["sesion_id"]
+            isOneToOne: false
+            referencedRelation: "validacion_sesion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      validacion_sesion: {
+        Row: {
+          bytes: number | null
+          consentimiento: string
+          creado_por: string
+          dispositivo: string | null
+          duracion_ms: number | null
+          estado: string
+          faltantes: Json | null
+          id: string
+          iniciada_en: string
+          mime: string
+          modo: string
+          nota: string | null
+          partes: number | null
+          participantes: NonNullable<Json>
+          proceso_ref: string
+          proceso_version: string | null
+          terminada_en: string | null
+        }
+        Insert: {
+          bytes?: number | null
+          consentimiento: string
+          creado_por?: string
+          dispositivo?: string | null
+          duracion_ms?: number | null
+          estado?: string
+          faltantes?: Json | null
+          id?: string
+          iniciada_en?: string
+          mime: string
+          modo?: string
+          nota?: string | null
+          partes?: number | null
+          participantes: NonNullable<Json>
+          proceso_ref: string
+          proceso_version?: string | null
+          terminada_en?: string | null
+        }
+        Update: {
+          bytes?: number | null
+          consentimiento?: string
+          creado_por?: string
+          dispositivo?: string | null
+          duracion_ms?: number | null
+          estado?: string
+          faltantes?: Json | null
+          id?: string
+          iniciada_en?: string
+          mime?: string
+          modo?: string
+          nota?: string | null
+          partes?: number | null
+          participantes?: NonNullable<Json>
+          proceso_ref?: string
+          proceso_version?: string | null
+          terminada_en?: string | null
+        }
+        Relationships: []
+      }
+      validacion_tramo: {
+        Row: {
+          abierto_en: string
+          cerrado_en: string | null
+          duracion_ms: number | null
+          inicio_ms: number
+          mime: string
+          motivo_cierre: string | null
+          numero: number
+          partes_total: number | null
+          sesion_id: string
+        }
+        Insert: {
+          abierto_en?: string
+          cerrado_en?: string | null
+          duracion_ms?: number | null
+          inicio_ms: number
+          mime: string
+          motivo_cierre?: string | null
+          numero: number
+          partes_total?: number | null
+          sesion_id: string
+        }
+        Update: {
+          abierto_en?: string
+          cerrado_en?: string | null
+          duracion_ms?: number | null
+          inicio_ms?: number
+          mime?: string
+          motivo_cierre?: string | null
+          numero?: number
+          partes_total?: number | null
+          sesion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "validacion_tramo_sesion_id_fkey"
+            columns: ["sesion_id"]
+            isOneToOne: false
+            referencedRelation: "validacion_sesion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      abrir_tramo: {
+        Args: { p_inicio_ms: number; p_mime: string; p_sesion: string }
+        Returns: number
+      }
       activar_programados: { Args: never; Returns: number }
       buscar_documentos: {
         Args: {
@@ -8750,6 +9016,16 @@ export type Database = {
           version_id: string
           version_numero: number
         }[]
+      }
+      cerrar_tramo: {
+        Args: {
+          p_duracion_ms: number
+          p_motivo?: string
+          p_partes_total: number
+          p_sesion: string
+          p_tramo: number
+        }
+        Returns: undefined
       }
       comparar_escenario_procesos: {
         Args: { p_escenario: string }
@@ -8842,6 +9118,16 @@ export type Database = {
         }
         Returns: string
       }
+      iniciar_validacion: {
+        Args: {
+          p_consentimiento: string
+          p_dispositivo?: string
+          p_mime: string
+          p_participantes: Json
+          p_ref: string
+        }
+        Returns: string
+      }
       lienzo: {
         Args: { p_escenario?: string; p_fecha?: string }
         Returns: {
@@ -8868,6 +9154,16 @@ export type Database = {
           version: number
         }[]
       }
+      marcar_seccion: {
+        Args: {
+          p_estado: string
+          p_nota?: string
+          p_seccion: string
+          p_sesion: string
+          p_t_ms: number
+        }
+        Returns: string
+      }
       nuevo_borrador: { Args: { p_ref: string }; Returns: string }
       opciones_documentos: {
         Args: never
@@ -8885,6 +9181,43 @@ export type Database = {
       }
       publicar_flujo_version: { Args: { p_id: string }; Returns: undefined }
       publicar_proceso: { Args: { p_id: string }; Returns: undefined }
+      registrar_parte: {
+        Args: { p_indice: number; p_sesion: string; p_tramo: number }
+        Returns: number
+      }
+      terminar_validacion: {
+        Args: { p_forzar?: boolean; p_sesion: string }
+        Returns: Json
+      }
+      validacion_ext: { Args: { p_mime: string }; Returns: string }
+      validacion_mia: {
+        Args: { p_estados: string[]; p_sesion: string }
+        Returns: {
+          bytes: number | null
+          consentimiento: string
+          creado_por: string
+          dispositivo: string | null
+          duracion_ms: number | null
+          estado: string
+          faltantes: Json | null
+          id: string
+          iniciada_en: string
+          mime: string
+          modo: string
+          nota: string | null
+          partes: number | null
+          participantes: NonNullable<Json>
+          proceso_ref: string
+          proceso_version: string | null
+          terminada_en: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "validacion_sesion"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       validar_flujo: {
         Args: { p_contenido: Json; p_estricto?: boolean }
         Returns: string[]

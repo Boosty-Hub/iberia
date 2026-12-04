@@ -1,0 +1,66 @@
+import Link from 'next/link'
+import { createClient } from '@/lib/supabase/server'
+import { reloj } from '@/lib/validacion/secciones'
+import { SECCIONES_VALIDACION } from '@/lib/validacion/datos'
+import { Chip } from './vivos'
+import { ReproductorValidacion, type MarcaGrabada, type TramoGrabado } from './validaciones-cliente'
+
+/**
+ * Pestaña «Validaciones» del proceso: las sesiones grabadas con el dueño, con su audio y sus marcas por sección.
+ * Las ve quien puede editar procesos (la RLS de sgc.validacion_* lo exige).
+ */
+
+const ESTADO: Record<string, { texto: string; tono: string }> = {
+  grabando: { texto: 'Grabando o sin terminar', tono: 'sugerido' },
+  guardando: { texto: 'Guardando', tono: 'sugerido' },
+  completa: { texto: 'Completa', tono: 'ok' },
+  incompleta: { texto: 'Incompleta', tono: 'sin' },
+  descartada: { texto: 'Descartada', tono: 'gris' },
+}
+const TITULO = new Map(SECCIONES_VALIDACION.map((s) => [s.clave, s.titulo]))
+
+type Participante = { nombre: string; cargo?: string; rol?: string }
+
+export async function ValidacionesProceso({ refProceso, editar }: { refProceso: string; editar: boolean }) {
+  if (!editar) return <p className="p-5 text-sm text-marca-500">Las sesiones grabadas las consulta quien puede editar procesos.</p>
+  const supabase = await createClient()
+  const { data: sesiones, error } = await supabase.schema('sgc').from('validacion_sesion')
+    .select('id, estado, iniciada_en, terminada_en, duracion_ms, partes, bytes, participantes, faltantes, validacion_tramo!validacion_tramo_sesion_id_fkey(numero, inicio_ms, mime, duracion_ms), validacion_parte!validacion_parte_sesion_id_fkey(tramo, indice, ruta), validacion_marca(id, seccion, t_ms, estado, nota)')
+    .eq('proceso_ref', refProceso).order('iniciada_en', { ascending: false })
+  if (error) return <p className="p-5 text-sm text-acento-700">No se pudieron leer las sesiones: {error.message}</p>
+
+  return (
+    <div className="grid gap-3 p-5" data-pestana-validaciones>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="max-w-[80ch] text-[13px] text-marca-600">Cada sesión es una validación del to-be con el dueño, grabada con su consentimiento. El audio original se conserva sin cambios para volver a oírlo o reprocesarlo.</p>
+        <Link href={`/sistema/nucleo/procesos/${refProceso}/validar`} className="inline-flex h-8 items-center rounded-lg bg-[#2b2a28] px-3 text-xs font-semibold text-white hover:bg-marca-700">● Validar con el dueño</Link>
+      </div>
+      {!sesiones?.length && <p className="text-sm text-marca-500">Todavía no hay sesiones grabadas de este proceso.</p>}
+      {(sesiones ?? []).map((s) => {
+        const e = ESTADO[s.estado] ?? { texto: s.estado, tono: 'gris' }
+        const partes = (s.validacion_parte ?? []) as { tramo: number; indice: number; ruta: string }[]
+        const tramos: TramoGrabado[] = ((s.validacion_tramo ?? []) as { numero: number; inicio_ms: number; mime: string; duracion_ms: number | null }[])
+          .sort((a, b) => a.numero - b.numero)
+          .map((t) => ({ ...t, rutas: partes.filter((p) => p.tramo === t.numero).sort((a, b) => a.indice - b.indice).map((p) => p.ruta) }))
+        const marcas: MarcaGrabada[] = ((s.validacion_marca ?? []) as Omit<MarcaGrabada, 'titulo'>[])
+          .sort((a, b) => a.t_ms - b.t_ms)
+          .map((m) => ({ ...m, titulo: TITULO.get(m.seccion) ?? m.seccion }))
+        const gente = (s.participantes as Participante[]).map((p) => `${p.nombre}${p.cargo ? ` (${p.cargo})` : ''}`).join(', ')
+        const duracion = s.duracion_ms ?? tramos.reduce((n, t) => n + (t.duracion_ms ?? 0), 0)
+        return (
+          <article key={s.id} className="grid gap-2 rounded-xl border border-[var(--borde)] p-4 text-[13px]" data-validacion={s.id}>
+            <header className="flex flex-wrap items-center justify-between gap-2">
+              <b>{new Date(s.iniciada_en).toLocaleString('es-VE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Caracas' })} · {reloj(duracion)}</b>
+              <Chip tono={e.tono}>{e.texto}</Chip>
+            </header>
+            <span className="text-marca-600">{gente}</span>
+            <span className="text-[12px] text-marca-500">{partes.length} parte(s){s.bytes ? ` · ${(Number(s.bytes) / 1_048_576).toFixed(1)} MB` : ''} · {tramos.length} tramo(s) · {marcas.length} marca(s)</span>
+            {s.estado === 'incompleta' && <span className="text-[12px] text-acento-700">Se cerró con partes faltantes; lo que llegó está completo y en orden.</span>}
+            {(s.estado === 'grabando' || s.estado === 'guardando') && <span className="text-[12px] text-oro-800">Quien la grabó puede retomarla o terminarla desde «Validar con el dueño».</span>}
+            <ReproductorValidacion tramos={tramos} marcas={marcas} />
+          </article>
+        )
+      })}
+    </div>
+  )
+}

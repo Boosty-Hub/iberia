@@ -81,6 +81,19 @@ externas aparte. Plan y revisión en `plataforma/propuestas/` (fuera de git).
 | Probar de punta a punta la firma del flujo «Documento del SGC» (dueño → Calidad) con dos cuentas y la publicación de la versión | Equipo Boosty | Pendiente: `probar-documentos-vivos.mjs` llega hasta la solicitud |
 | Atar «Gestión de la Calidad» a un cargo (hoy: casilla «Aprobar cambios») y «Dueño del proceso» a la plaza dueña (hoy: jefe de la unidad dueña) | Equipo Boosty con Iberia | Pendiente |
 
+### La validación grabada del to-be (4-dic-2026, rama `procesos/validacion-grabada`, solo PRUEBAS)
+
+Fase 1 hecha y probada en pruebas (AGENTS.md, «La validación grabada del to-be»).
+
+| Qué | De quién | Estado |
+|---|---|---|
+| Publicar la fase 1: migración en producción, push a main y probar una grabación corta en el sitio | Equipo Boosty, con el OK de Gabriel | 🟠 |
+| Subir **NUC-PRO-IA-04** de N0 a N1 en producción (doble firma, Gobierno de la IA): sin eso, solo preguntas base y a mano | Gabriel y el Gerente de Calidad y Desarrollo | Pendiente |
+| Revisar las 16 preguntas base con el líder de procesos de Iberia antes de la primera sesión | Iberia vía Gabriel | Pendiente |
+| **Fase 2**: transcripción de cada sesión (desde el crudo, por tramo) y minuta por sección, atada a las marcas | Equipo Boosty | Pendiente |
+| **Fase 3**: la IA arma un escenario to-be con caracterización, flujo (hoy `flujo_version` no tiene escenario) y documentos afectados; vista «Hoy \| To-be» con el diagrama marcado nuevo/cambia/se elimina; aprobación en un solo paso | Equipo Boosty | Pendiente |
+| Probar en un iPad o iPhone (Safari graba en mp4; la prueba de 3 h fue en Chrome) | Equipo Boosty | Pendiente |
+
 ---
 
 ## 🟠 Organización y personas · Fase 0 (desde el 29 de noviembre de 2026)
