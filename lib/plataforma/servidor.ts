@@ -27,7 +27,7 @@ export const modulosDelPlan = cache(async (): Promise<ModuloPlan[]> => {
 /**
  * Los módulos que esta sesión ve en el menú (26-nov-2026, Gabriel: un usuario de
  * prueba veía todo Administración):
- *  - «Mi día» y la Bandeja, siempre (son de cada quien);
+ *  - «Mi día», siempre (es de cada quien; la Bandeja es una de sus pestañas);
  *  - un módulo con pantalla, si su casilla de Roles alcanza;
  *  - el plan (planificados, o sin pantalla todavía), solo a quien lee la hoja de
  *    ruta (`modulo:programa`) o al nivel administrador;

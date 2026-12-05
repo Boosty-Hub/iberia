@@ -8,6 +8,10 @@
  *
  * `--audio` es un WAV que Chrome repite como si fuera el micrófono (ver --use-file-for-fake-audio-capture).
  * Deja en `--dir` el registro, capturas y el audio unido de cada tramo.
+ *
+ * Desde el 4-dic-2026 la validación vive en la pestaña Flujo («● Validar»): la prueba elige un proceso con flujo vigente,
+ * graba con el diagrama a la vista, marca pasos tocados en el diagrama y comprueba que la grabación sigue al cambiar
+ * de versión del flujo y que un enlace a otra pestaña no la corta.
  */
 import { createClient } from '@supabase/supabase-js'
 import { chromium } from 'playwright'
@@ -59,7 +63,14 @@ function cookies(sesion) {
   return partes.map((p) => ({ ...p, domain: new URL(BASE).hostname, path: '/' }))
 }
 
-const { data: proc } = await admin.schema('sgc').from('proceso').select('ref, nombre').is('escenario_id', null).eq('estado', 'vigente').gt('nivel', 0).not('ficha', 'is', null).limit(1).single()
+// Un proceso con flujo (la validación se hace mirando el flujo); mejor si tiene varios recorridos, para probar que
+// cambiar de recorrido no corta la grabación.
+const { data: conFlujo } = await admin.schema('sgc').from('flujo_version').select('flujo:flujo_id(proceso_ref, activo)').in('estado', ['vigente', 'propuesta']).limit(1000)
+const cuenta = new Map()
+for (const x of conFlujo ?? []) if (x.flujo?.activo) cuenta.set(x.flujo.proceso_ref, (cuenta.get(x.flujo.proceso_ref) ?? 0) + 1)
+const refConFlujo = [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0]
+if (!refConFlujo) throw new Error('No hay en pruebas un proceso con flujo')
+const { data: proc } = await admin.schema('sgc').from('proceso').select('ref, nombre').eq('ref', refConFlujo).is('escenario_id', null).limit(1).single()
 await log(`Proceso: ${proc.nombre} · ${MIN} min · corte de red en el min ${CORTE_EN} por ${CORTE_DURA} min · recarga en el min ${RECARGA_EN}`)
 
 const nav = await chromium.launch({
@@ -73,7 +84,12 @@ const errores = []
 p.on('pageerror', (e) => { errores.push(e.message); void log(`error de página: ${e.message}`) })
 p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text())) void log(`consola: ${m.text().slice(0, 300)}`) })
 
+// La ruta vieja lleva a la pestaña Flujo; en la cabecera ya no está el botón.
 await p.goto(`${BASE}/sistema/nucleo/procesos/${proc.ref}/validar`, { waitUntil: 'networkidle', timeout: 180000 })
+await ok(new URL(p.url()).searchParams.get('p') === 'flujo', `/validar lleva a la pestaña Flujo (${p.url()})`)
+await ok(!(await p.locator('[data-validar-con-dueno]').count()), 'la cabecera ya no tiene «Validar con el dueño»')
+await ok(await p.locator('[data-diagrama-flujo]').isVisible(), 'el diagrama del flujo está a la vista')
+await p.locator('[data-validar]').click()
 await p.screenshot({ path: path.join(DIR, '1-preparar.png'), fullPage: true })
 const filas = p.locator('[data-participante]')
 await filas.nth(0).locator('input').nth(0).fill('Dueño simulado')
@@ -86,6 +102,35 @@ await p.locator('[data-barra-grabacion][data-fase="grabando"]').waitFor({ timeou
 const sesionId = await p.locator('[data-validar-sesion]').getAttribute('data-validar-sesion')
 await log(`Grabando · sesión ${sesionId}`)
 await admin.schema('sgc').from('validacion_sesion').update({ nota: `prueba larga automática (${MIN} min)` }).eq('id', sesionId)
+await ok(await p.locator('[data-diagrama-flujo]').isVisible(), 'grabando, el diagrama sigue a la vista')
+await p.screenshot({ path: path.join(DIR, '1b-grabando.png') })
+
+// Un enlace a otra pestaña no saca del flujo mientras se graba.
+await p.getByRole('link', { name: 'Caracterización', exact: true }).click()
+await esperar(1500)
+await ok(new URL(p.url()).searchParams.get('p') === 'flujo' && (await p.locator('[data-barra-grabacion][data-fase="grabando"]').count()) === 1, 'un clic en «Caracterización» no corta la grabación')
+// Cambiar de versión del flujo (navegación dentro de la misma página) tampoco.
+const otraVersion = p.locator('a[href*="fv="]:not([aria-current])').first()
+if (await otraVersion.count()) {
+  const deSiempre = await p.locator('a[href*="fv="][aria-current]').first().getAttribute('href')
+  await otraVersion.click()
+  await p.waitForURL(/fv=/, { timeout: 60000 })
+  await esperar(3000)
+  const sigue = async () => (await p.locator('[data-barra-grabacion][data-fase="grabando"]').count()) === 1 && (await p.locator('[data-validar-sesion]').getAttribute('data-validar-sesion')) === sesionId
+  await ok(await sigue(), 'cambiar de versión del flujo no corta la grabación')
+  await p.locator(`a[href="${deSiempre}"]`).first().click()
+  await esperar(3000)
+  await ok(await sigue(), 'volver a la versión de siempre tampoco')
+} else await log('(el flujo tiene una sola versión: no se prueba el cambio de versión)')
+const otroRecorrido = p.locator('nav[aria-label="Recorridos"] a:not([aria-current])').first()
+if (await otroRecorrido.count()) {
+  await otroRecorrido.click()
+  await p.waitForURL(/[?&]r=/, { timeout: 60000 })
+  await esperar(3000)
+  await ok((await p.locator('[data-barra-grabacion][data-fase="grabando"]').count()) === 1 && (await p.locator('[data-validar-sesion]').getAttribute('data-validar-sesion')) === sesionId, `cambiar de recorrido del flujo no corta la grabación (${p.url()})`)
+} else await log('(el proceso tiene un solo recorrido: no se prueba el cambio de recorrido)')
+const pasos = p.locator('[data-diagrama-flujo] [data-id]')
+const nPasos = await pasos.count()
 
 const estadoBarra = async () => (await p.locator('[data-barra-grabacion]').innerText().catch(() => '')).replace(/\s+/g, ' ')
 let cortado = false, recargado = false, marcas = 0
@@ -116,6 +161,7 @@ while (Date.now() < fin) {
   // Una marca cada --marca-cada minutos (10 por defecto), como haría el validador.
   if (Math.floor(m / MARCA_CADA) > marcas) {
     marcas++
+    if (nPasos) await pasos.nth(marcas % nPasos).click().catch(() => {})
     await p.locator(`[data-marcar="${marcas % 3 ? 'confirma' : 'cambia'}"]`).click().catch((e) => log(`no se pudo marcar: ${e.message}`))
     await log(`Marca ${marcas} · ${await estadoBarra()}`)
   }
@@ -135,7 +181,10 @@ const sgc = admin.schema('sgc')
 const { data: s } = await sgc.from('validacion_sesion').select('estado, duracion_ms, partes, bytes, faltantes').eq('id', sesionId).single()
 const { data: tramos } = await sgc.from('validacion_tramo').select('numero, inicio_ms, partes_total, duracion_ms, motivo_cierre').eq('sesion_id', sesionId).order('numero')
 const { data: partes } = await sgc.from('validacion_parte').select('tramo, indice, ruta, bytes').eq('sesion_id', sesionId).order('tramo').order('indice').range(0, 9999)
-const { count: nMarcas } = await sgc.from('validacion_marca').select('id', { count: 'exact', head: true }).eq('sesion_id', sesionId)
+const { data: lasMarcas } = await sgc.from('validacion_marca').select('seccion, nota').eq('sesion_id', sesionId)
+const nMarcas = lasMarcas?.length ?? 0
+await log(`Marcas: ${JSON.stringify(lasMarcas)}`)
+if (nPasos && marcas) await ok((lasMarcas ?? []).some((m) => m.seccion === 'flujo' && /^Paso «/.test(m.nota ?? '')), 'las marcas van sobre el paso tocado en el diagrama')
 await log(`Sesión: ${JSON.stringify(s)}`)
 await log(`Tramos: ${JSON.stringify(tramos)}`)
 await ok(s.estado === 'completa', 'la sesión quedó «completa» en la base')

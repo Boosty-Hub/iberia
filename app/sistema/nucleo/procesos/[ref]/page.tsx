@@ -7,7 +7,7 @@ import { PESTANAS } from '@/lib/plataforma/dominios'
 import { fichaProceso } from '@/lib/plataforma/fichas/procesos'
 import { activos, CAMPOS_CARACTERIZACION, estadoDocumental, leerMapa, principales } from '@/lib/plataforma/procesos-vivos'
 import { createClient } from '@/lib/supabase/server'
-import { BOTON_CABECERA, BOTON_CABECERA_PRINCIPAL, CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
+import { BOTON_CABECERA, CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { FichaObjeto } from '@/components/sistema/ui/ficha-objeto'
 import { Chip, EscaleraDocumentos } from '@/components/sistema/procesos/vivos'
 import { AccionesEstructura, BandaCaracterizacion, BotonConfirmarTodos, DesplegarTodo, EditorCampo } from '@/components/sistema/procesos/vivos-cliente'
@@ -15,6 +15,7 @@ import { diferencias } from '@/lib/plataforma/comparar-texto'
 import { BloqueFlujo, VersionesFlujo } from '@/components/sistema/procesos/flujo'
 import { QuienInterviene } from '@/components/sistema/procesos/intervienen'
 import { ValidacionesProceso } from '@/components/sistema/procesos/validaciones'
+import { ValidarEnFlujo } from '@/components/sistema/procesos/validar'
 
 export const metadata: Metadata = { title: 'Proceso · Procesos' }
 
@@ -69,6 +70,18 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
   if (padre && padre.nivel > 0) migas.push({ etiqueta: `${padre.codigo} ${padre.nombre}`, href: `/sistema/nucleo/procesos/${padre.ref}` })
   migas.push({ etiqueta: `${p.codigo} ${p.nombre}`, href: '' })
 
+  const bloqueFlujo = (
+    <BloqueFlujo
+      refProceso={ref}
+      mapa={mapa}
+      editar={editar}
+      yo={sesion.userId}
+      recorrido={typeof sp.r === 'string' ? sp.r : undefined}
+      version={typeof sp.fv === 'string' ? sp.fv : undefined}
+      editando={sp.ed === '1'}
+      docsProceso={activos(p.docs)}
+    />
+  )
   return (
     <>
       <CabeceraModulo
@@ -87,7 +100,6 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
                 puedeCrear={puede(sesion, 'sistema:procesos', 'crear') && p.nivel < 3}
               />
             )}
-            {editar && <Link href={`/sistema/nucleo/procesos/${ref}/validar`} className={BOTON_CABECERA_PRINCIPAL} data-validar-con-dueno>● Validar con el dueño</Link>}
             <Link href={`/sistema/nucleo/procesos/${ref}/imprimir`} className={BOTON_CABECERA}>Imprimir</Link>
             <Link href="/sistema/nucleo/procesos/herramientas" className={BOTON_CABECERA}>Herramientas del SGC</Link>
           </>
@@ -145,16 +157,7 @@ export default async function ProcesoPage({ params, searchParams }: PageProps<'/
         )}
         {pest === 'flujo' && (
           <div className="grid gap-3 p-3 sm:p-5" data-pestana-flujo>
-            <BloqueFlujo
-              refProceso={ref}
-              mapa={mapa}
-              editar={editar}
-              yo={sesion.userId}
-              recorrido={typeof sp.r === 'string' ? sp.r : undefined}
-              version={typeof sp.fv === 'string' ? sp.fv : undefined}
-              editando={sp.ed === '1'}
-              docsProceso={activos(p.docs)}
-            />
+            {editar ? <ValidarEnFlujo refProceso={ref} dueno={p.dueno ?? null} yo={sesion.userId}>{bloqueFlujo}</ValidarEnFlujo> : bloqueFlujo}
           </div>
         )}
         {pest === 'documentos' && (

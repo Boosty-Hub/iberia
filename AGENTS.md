@@ -1043,7 +1043,9 @@ El sistema que reemplaza al dashboard para operar a Iberia (Etapa 1 + rediseño 
 `plataforma/etapa-1`). Plan: `plataforma/plan/` (fuera de git; el Anexo E es el rediseño).
 
 - **Armazón** (`app/sistema/layout.tsx`): barra carbón (Ctrl K, «Datos al», Realidad/Escenario, Bs/USD,
-  tasas, punto de JD, «ver como», campana, persona), riel de dominios y columna de módulos (salen de
+  tasas —un solo cuadro con el dólar BCV que despliega el detalle al pasar el mouse, al enfocarlo o al tocarlo
+  (`components/sistema/shell/barra-tasas.tsx`, 4-dic-2026); en el teléfono va dentro del menú—, punto de JD, «ver como»,
+  campana, persona), riel de dominios y columna de módulos (salen de
   `control.modulo`: el plan es dato), zona de trabajo y panel de la ficha. En teléfono (≤ 900 px) todo
   eso va en un `<dialog>` (`MenuTelefono`). El layout lee todo **en una sola tanda** (`Promise.all`): una
   lectura nueva del armazón entra ahí, nunca después.
@@ -1077,7 +1079,8 @@ El sistema que reemplaza al dashboard para operar a Iberia (Etapa 1 + rediseño 
   `nucleo` (línea de tiempo, avisos, tareas), `ia` (capacidades, propuestas, actividad). Las funciones que
   no se exponen van en `privado`.
 - **El menú solo muestra lo que se puede marcar en Roles** (26-nov-2026, Gabriel: un usuario de prueba con «Usuario
-  Iberia» veía todo Administración). `modulosVisibles()` (`lib/plataforma/servidor.ts`): Mi día y la Bandeja, siempre; un
+  Iberia» veía todo Administración). `modulosVisibles()` (`lib/plataforma/servidor.ts`): Mi día, siempre (la Bandeja es su pestaña, no una entrada aparte de la
+  columna desde el 4-dic-2026); un
   módulo con pantalla, si su casilla alcanza (o una de `RECURSOS_ALTERNOS`; `informe:*` = alguna sección del informe); el
   plan —planificados o sin pantalla— solo a quien lee la hoja de ruta (`modulo:programa`) o al nivel administrador; y un
   módulo con pantalla **sin** casilla, solo al administrador. 🔴 **Un módulo nuevo con pantalla lleva su `recurso` en
@@ -1536,19 +1539,32 @@ Organización y autoridad y de Procesos; 18 videos de 30 a 60 s, ~29 MB). Migrac
 ## La validación grabada del to-be (desde el 4 de diciembre de 2026)
 
 Encargo de Gabriel: en cada proceso, un botón para grabar la sesión **presencial** en la que se valida con el dueño cómo DEBE
-quedar el proceso (se lee lo que está y se conversa), con una pregunta sugerida por sección. La grabación es el insumo para
-ajustarlo. Migración `20261204100000_validacion_grabada.sql`. Fases: **1** preguntas, modo guiado y grabación (hecha);
-**2** transcripción y minuta por sección; **3** propuesta de la IA como escenario to-be (caracterización, flujo y documentos)
-con la vista «Hoy | To-be» y el diagrama, aprobada en **un solo paso** («Aprobar cambios»), no con las dos firmas.
+quedar el proceso. **Se valida mirando el flujo** (corrección de Gabriel el mismo 4-dic: «la idea no es responder la
+caracterización, sino mostrarle al dueño el flujo»): el dueño ve el diagrama, comenta cada paso y lo que cambia se edita ahí
+mismo. La grabación es el insumo para ajustarlo. Migraciones `20261204100000_validacion_grabada.sql` (fase 1) y
+`20261204120000_validacion_procesada.sql` (fases 2 y 3). Fases: **1** grabación con marcas y preguntas guía; **2**
+transcripción y minuta; **3** propuesta de la IA para el flujo de cada recorrido y la caracterización, en la vista «Hoy |
+To-be», que se pasa a borradores y se aprueba en **un solo paso** («Aprobar cambios»), no con las dos firmas. Los
+documentos afectados todavía no entran en la propuesta.
 
-- **Dónde**: botón «● Validar con el dueño» en la cabecera del proceso (quien edita procesos) →
-  `/sistema/nucleo/procesos/[ref]/validar`; pestaña **Validaciones** del proceso con las sesiones, el audio y las marcas.
-- **Qué se lee**: lo mismo que muestra la página del proceso (la propuesta en curso, si no la vigente) y el flujo principal
-  vigente; 16 secciones = los 15 campos de `CAMPOS_CARACTERIZACION` y el flujo (`lib/validacion/datos.ts`, solo servidor;
-  lo que también usa el navegador está en `lib/validacion/secciones.ts`).
-- **Preguntas**: `sgc.pregunta_base` (una por sección, editable para todos) y `sgc.pregunta_proceso` (la específica). La
-  propone **NUC-PRO-IA-04** (nace en N0, techo N2; en pruebas está en N1) leyendo las 16 secciones: ~15 s y ~USD 0,05 por
-  proceso. Las escritas a mano (`origen = 'manual'`) no se pisan al volver a proponer.
+- **Dónde**: botón **«● Validar»** arriba del flujo, en la pestaña **Flujo** del proceso (quien edita procesos;
+  `ValidarEnFlujo` de `components/sistema/procesos/validar.tsx` envuelve a `BloqueFlujo`). Pide participantes y
+  consentimiento y prende la grabación; la barra queda fija arriba y el diagrama sigue a la vista debajo, editable. La ruta
+  `/validar` (la página del recorrido por 16 secciones, hasta el 4-dic) redirige a `?p=flujo`. Pestaña **Validaciones**:
+  las sesiones, el audio y las marcas.
+- **La grabación no se corta al moverse por el flujo**: `ValidacionEnFlujo` (`validar-cliente.tsx`) envuelve al bloque y en el
+  App Router los parámetros de búsqueda no reinician el estado, así que cambiar de recorrido o de versión, editar
+  (`router.replace`/`refresh`) o tocar pasos no la desmonta. Con la sesión abierta, **un enlace que saca del flujo se bloquea**
+  con un aviso (Ctrl + clic abre otra pestaña); si aun así se desmonta («atrás»), cierra el tramo y queda para «Retomar».
+- **Marcas por paso**: el paso tocado en el diagrama llega por contexto (`useValidacionFlujo()` en `flujo-cliente.tsx`) y la
+  marca («se confirma», «cambia»…) se guarda con `seccion = 'flujo'` y la nota «Paso «texto» (carril): nota» (sin paso
+  tocado, «El flujo en general»), y desde las fases 2–3 también con `flujo_clave` (el recorrido) y `paso_id` (el id del
+  nodo), que `sgc.marcar_seccion` recibe como `p_flujo`/`p_paso`.
+- **Preguntas guía** (opcionales, plegadas al preparar): `sgc.pregunta_base` (una por sección, editable para todos) y
+  `sgc.pregunta_proceso` (la específica), para cuando en la sesión también se habla de la caracterización. La propone
+  **NUC-PRO-IA-04** (nace en N0, techo N2; en pruebas está en N1) leyendo las 16 secciones (`lib/validacion/datos.ts`):
+  ~15 s y ~USD 0,05 por proceso. Las escritas a mano (`origen = 'manual'`) no se pisan al volver a proponer. Grabando, la
+  barra muestra la pregunta de cada paso y la del flujo.
 - **Consentimiento obligatorio** (antecedente ENT-005): cada participante marca «Da su consentimiento» y el texto que se lee
   (`CONSENTIMIENTO`) queda guardado con la sesión; sin eso `sgc.iniciar_validacion` no abre la sesión.
 - **Cómo aguanta 3 horas o más** (`lib/validacion/grabador.ts`): MediaRecorder corta partes de 15 s (opus 64 kbps, ~0,5 MB
@@ -1565,8 +1581,46 @@ con la vista «Hoy | To-be» y el diagrama, aprobada en **un solo paso** («Apro
   la sesión es de quien la abrió). Escuchan quien edita procesos (URLs firmadas; el reproductor une las partes en el
   navegador y corrige la duración «Infinity» de los webm). Un tramo cortado por una recarga termina a mitad de bloque:
   ffmpeg avisa «File ended prematurely» y lo decodifica entero.
-- **Pruebas** (pruebas, dev en el 3005): `probar-validacion.mjs` (40 comprobaciones de RLS e integridad, sin navegador) y
-  `probar-validacion-larga.mjs --audio voz.wav --minutos 190` (Chrome con micrófono simulado, corte de red, recarga y
+- **Lo procesado (fases 2 y 3)**: al terminar, el navegador llama a `pedirProcesamiento` (`app/sistema/nucleo/procesos/[ref]/validar/procesar.ts`):
+  `sgc.pedir_resultado_validacion` deja la fila en `sgc.validacion_resultado` («en_cola») y `lanzarProcesamiento()`
+  (`lib/validacion/lanzar.ts`) la corre en la función de fondo `netlify/functions/validacion-background.mts` (en local,
+  `after()`). El ejecutor (`lib/validacion/proceso/ejecutor.ts`, rutas relativas y sin `server-only`, como el motor del
+  asistente) avanza por estados con candado (`tomado_hasta`):
+  - **en_cola → transcribiendo**: une cada tramo entero —solo la parte 0 trae la cabecera y las demás empiezan a mitad de
+    un Cluster, así que se concatenan en orden— y lo sube al bucket privado `validaciones-trabajo` (100 MB = ~3 h a
+    64 kbps; un tramo más largo se corta en el borde de un Cluster con la cabecera delante; `audio.ts`). Con URLs firmadas
+    crea un trabajo de **Azure Speech por lotes v3.2** (`azure.ts`: es-VE, separando hablantes, 1–6). El rápido da 429 en
+    el recurso de Iberia; el de lotes acepta el webm de MediaRecorder.
+  - **transcribiendo → analizando**: pregunta cada 15 s. Las frases quedan en `transcripcion` en la línea de tiempo de la
+    **sesión** (`inicio_ms` del tramo + offset); los hablantes se nombran por tramo («T1·Voz 1»), y la minuta dice quién es
+    quién. Borra los bloques y el trabajo de Azure. La función de fondo dura 13 min por invocación y se relanza sola mientras
+    Azure sigue.
+  - **analizando → listo**: **NUC-PRO-IA-05** (nace en N0, techo N2; en pruebas N1) reserva por `ia.reservar_llamada_servicio`
+    a nombre de quien pidió, lee con la clave de servicio la caracterización, la versión de cada recorrido que la pestaña
+    Flujo le mostraba a quien grabó, las marcas, el catálogo de cargos y la transcripción (`analisis.ts`), y Opus 5.5
+    responde con JSON de esquema fijo: la **minuta** (resumen, voces, acuerdos y pendientes con minuto) y la **propuesta**:
+    operaciones sobre los ids de los pasos (`editar_texto`, `cambiar_ejecutor`, `agregar_despues`, `quitar`) y el texto
+    completo de cada campo de la caracterización del que se habló, todo con **cita y minuto**. `depurar()` descarta lo que
+    apunta a pasos que no existen y resuelve el ejecutor: un carril del recorrido, un cargo del catálogo, o `null`, que
+    queda «por confirmar». Si la capacidad está apagada, queda **sin_ia** con la transcripción, y «Armar la propuesta» la
+    retoma. Si algo falla, queda **fallido**, y «Reintentar» solo vuelve a analizar si ya hay transcripción.
+  - **La revisión**: en la pestaña **Validaciones** (`validacion-resultado.tsx`) se ven el estado, que se refresca solo, la
+    minuta, la transcripción y la propuesta. Cada minuto salta al audio, que se baja si hace falta. La propuesta va por
+    recorrido con dos diagramas, **Hoy | To-be**: el to-be se recalcula al marcar y desmarcar con `aplicarCambios()` de
+    `lib/validacion/proceso/propuesta.ts`, que es puro y la misma cuenta que usa la acción. La caracterización va campo
+    por campo, hoy contra to-be, y el texto se puede retocar.
+  - **Crear las versiones nuevas con lo marcado** (`aplicarPropuesta`, con la sesión de quien acepta) hace dos cosas: abre
+    una versión en borrador por recorrido con `guardar_flujo` sobre la misma base, y escribe los campos en el borrador de
+    la caracterización (`guardarCampoProceso`). Lo anota con `sgc.anotar_propuesta_aplicada`. Después, **Enviar a
+    revisión** (`enviarLoAplicado`) usa `enviar_flujo` y `enviar_proceso`. Nada entra sin la firma de otra persona.
+  - **El reloj**: `POST /api/validacion/procesar` (pública en `sesion.ts`, con `ASISTENTE_SECRETO` en `x-asistente-secreto`)
+    retoma las sesiones pendientes sin candado. En producción va con pg_cron (pendiente en `PENDIENTES.md`).
+- **Pruebas** (pruebas, dev en el 3005): `probar-validacion.mjs` (40 comprobaciones de RLS e integridad, sin navegador),
+  `probar-validacion-procesada.mjs --audio capturas/validacion-procesada/dialogo.wav` (de punta a punta: un diálogo
+  sintético a dos voces de Azure, que arma `generar-dialogo-validacion.mjs`, sobre el recorrido r1.2 de «Arquitectura de Marca…» → grabar con marcas → Azure → IA →
+  Hoy | To-be → borradores → comprobación en la base → deja todo como estaba; gasta centavos) y
+  `probar-validacion-larga.mjs --audio voz.wav --minutos 190` (Chrome con micrófono simulado en la pestaña Flujo: enlace a
+  otra pestaña bloqueado, cambio de recorrido o versión, marcas sobre pasos del diagrama, corte de red, recarga y
   verificación con ffmpeg). ⚠️ Mientras corre la larga **no se edita código**: el dev recarga la página y rompe la prueba.
 
 ## Plataforma Iberia · el registro de métricas (`/sistema`, R5)
@@ -1648,6 +1702,12 @@ migraciones `20261126100000_asistente` a `…190000_asistente_fase7`, una por fa
   US$ 10 por 1.000), **no** en `ia.actividad`: el tope diario de la IA de la plataforma (US$ 2) es de las capacidades de
   los módulos. El interruptor general de IA y la capacidad `NUC-ASI-IA-01` sí apagan el asistente. Título y categoría de
   cada turno los pone Haiku 5.5 (`motor/titulo.ts`); se guarda la categoría, nunca el contenido.
+  - **Consumo diario por persona** (4-dic-2026): en Administración › Asistente de IA › Resumen, el nombre de cada persona
+    abre un popup (`components/sistema/asistente/consumo-diario.tsx`) con su consumo día por día contra sus topes. Sale de
+    `asistente.consumo_diario(perfil, mes)` (migración `20261204130000`, security definer con la puerta
+    `sistema:asistente-admin`), que cuenta como `politica_de`: cobrado más reservado. Por eso la columna «Gasto» de la
+    tabla, que solo cuenta lo cobrado, puede no cuadrar con el popup mientras hay un turno en curso. Se compara contra los
+    topes de hoy. Solo trae cifras.
   - **Se anota tras cada vuelta** (`ctx.anotarUso`, 1-dic-2026), no solo al cerrar: si la función muere, lo cobrado queda en el
     turno y cuenta contra los topes. Los topes **no cortan una respuesta a mitad** (decisión de Gabriel): se revisan al reservar.
   - **Un turno sin latido** (va cada 30 s) por más de `SIN_SENAL_MS` (5 min) lo cierra la pantalla con `cerrarTurnoSinSenal`

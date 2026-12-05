@@ -1,6 +1,5 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { requerirPermiso } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { REGLAS_COMUNES, limpiarDato, pedirJson } from '@/lib/ia/modelo'
@@ -16,7 +15,7 @@ import { leerLoQueEsta, leerPreguntas, renglonesSeccion, type Pregunta } from '@
 const CAPACIDAD = 'NUC-PRO-IA-04'
 
 const SISTEMA = `${REGLAS_COMUNES}
-Tu tarea: preparar la sesión presencial en la que el validador revisa con el dueño de un proceso cómo DEBE funcionar ese proceso de ahora en adelante (el to-be). En la sesión se lee lo que hoy está escrito, sección por sección, y se conversa si queda así o cambia.
+Tu tarea: preparar la sesión presencial en la que el validador revisa con el dueño de un proceso cómo DEBE funcionar ese proceso de ahora en adelante (el to-be). En la sesión se recorre el flujo del proceso con el dueño y, si hace falta, también lo que dice cada sección de la caracterización.
 Para cada sección que recibas, escribe UNA pregunta que el validador le hará al dueño en voz alta:
 - Concreta para este proceso: menciona lo que dice la sección (un paso, una entrada, un indicador, un cargo) para que el dueño confirme o corrija algo preciso.
 - Si la sección está vacía o dice poco, pregunta qué debería decir, con el ejemplo más útil para este proceso.
@@ -80,7 +79,6 @@ export async function proponerPreguntas(ref: string): Promise<Resultado> {
     const { error } = await supabase.schema('sgc').from('pregunta_proceso').upsert(filas, { onConflict: 'proceso_ref,seccion' })
     if (error) return { error: error.message }
   }
-  revalidatePath(`/sistema/nucleo/procesos/${ref}/validar`)
   return { ok: `La IA propuso ${filas.length} pregunta(s). Revísalas antes de la sesión.`, preguntas: await leerPreguntas(supabase, ref) }
 }
 
@@ -101,6 +99,5 @@ export async function guardarPregunta(ref: string, seccion: string, texto: strin
     const { error } = await sgc.from('pregunta_proceso').upsert({ proceso_ref: ref, seccion, pregunta: t, origen: 'manual', creado_por: sesion.userId }, { onConflict: 'proceso_ref,seccion' })
     if (error) return { error: error.message }
   }
-  revalidatePath(`/sistema/nucleo/procesos/${ref}/validar`)
   return { ok: 'Guardada.', preguntas: await leerPreguntas(supabase, ref) }
 }

@@ -42,6 +42,7 @@ const RUTAS_PUBLICAS = [
   // con el que corre cada consulta (la RLS de siempre).
   '/api/asistente/fuente',
   '/api/asistente/programador',
+  '/api/validacion/procesar',
 ]
 
 export async function updateSession(request: NextRequest) {

@@ -136,22 +136,13 @@ export function grupoDe(m: Pick<ModuloPlan, 'codigo' | 'dominio'>): string {
 }
 
 /**
- * «Mi día» no es un módulo del plan: es la portada de cada quien. Va con dos
- * entradas propias para que el riel lo trate igual que a los demás.
+ * «Mi día» no es un módulo del plan: es la portada de cada quien. Va con una
+ * entrada propia para que el riel lo trate igual que a los demás.
+ * La Bandeja dejó de ser una entrada aparte en la columna (4-dic-2026, Gabriel): es una pestaña de Mi día
+ * (`PESTANAS['MI-DIA']`), y por ella `/sistema/bandeja` sigue marcando Mi día en el riel y en la columna.
  */
 export const MODULOS_MI_DIA: ModuloPlan[] = [
   { codigo: 'MI-DIA', nombre: 'Mi día', dominio: 'Mi día', fase: null, estado: 'operando', ruta: '/sistema', recurso: null, descripcion: null, orden: -2 },
-  {
-    codigo: 'MI-APR',
-    nombre: 'Bandeja',
-    dominio: 'Mi día',
-    fase: null,
-    estado: 'operando',
-    ruta: '/sistema/bandeja',
-    recurso: null,
-    descripcion: null,
-    orden: -1,
-  },
 ]
 
 /**

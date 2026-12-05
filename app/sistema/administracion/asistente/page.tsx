@@ -6,6 +6,7 @@ import { inicioDelMes, leerConfig, leerConsumo, leerModelosAdmin } from '@/lib/a
 import { numero } from '@/lib/plataforma/formato'
 import { CabeceraModulo } from '@/components/sistema/ui/cabecera-modulo'
 import { ETIQUETA_MOTOR } from '@/lib/asistente/tipos'
+import { BotonConsumoDiario } from '@/components/sistema/asistente/consumo-diario'
 
 export const metadata: Metadata = { title: 'Asistente de IA · Administración' }
 
@@ -15,13 +16,15 @@ const usd = (n: number | null | undefined) => `US$ ${numero(Number(n ?? 0), 2)}`
  * Administración › Asistente de IA › Resumen: el gasto del mes contra el tope
  * de la empresa, quién lo usa, cuánto tarda la primera palabra y el consumo por
  * persona y por modelo. Cifras del registro de métricas; nunca el contenido.
+ * El nombre de cada persona abre su consumo día por día (`BotonConsumoDiario`).
  */
 export default async function ResumenAsistentePage({ searchParams }: PageProps<'/sistema/administracion/asistente'>) {
   const [sesion, sp] = await Promise.all([requerirPermiso('sistema:asistente-admin'), searchParams])
   const ctx = await leerContexto(sp)
+  const desde = inicioDelMes()
   const [config, consumo, catalogo] = await Promise.all([
     leerConfig(),
-    leerConsumo(inicioDelMes()),
+    leerConsumo(desde),
     leerModelosAdmin(),
     precargarMetricas(['asistente_gasto_mes', 'asistente_usuarios_activos', 'asistente_turnos_mes', 'asistente_primera_palabra'], ctx),
   ])
@@ -47,6 +50,7 @@ export default async function ResumenAsistentePage({ searchParams }: PageProps<'
         <section className="relative overflow-x-auto rounded-xl border border-[var(--borde)] bg-white">
           <header className="border-b border-[var(--borde)] px-4 py-2.5">
             <h2 className="text-[13px] font-semibold text-marca-900">Consumo del mes por persona</h2>
+            {consumo.personas.length > 0 && <p className="text-[11.5px] text-marca-500">Toca un nombre para ver su consumo día por día.</p>}
           </header>
           {consumo.personas.length === 0 ? (
             <p className="px-4 py-6 text-[13px] text-marca-400">Nadie ha usado el asistente este mes.</p>
@@ -65,7 +69,9 @@ export default async function ResumenAsistentePage({ searchParams }: PageProps<'
               <tbody>
                 {consumo.personas.map((p) => (
                   <tr key={p.perfil_id} className="border-t border-[var(--borde)]">
-                    <td className="px-4 py-2 text-marca-900">{p.nombre}</td>
+                    <td className="px-4 py-2">
+                      <BotonConsumoDiario perfil={p.perfil_id} nombre={p.nombre} mes={desde.slice(0, 7)} />
+                    </td>
                     <td className="px-3 py-2 text-right">{numero(p.turnos)}</td>
                     <td className="px-3 py-2 text-right">{numero(p.fallidos)}</td>
                     <td className="px-3 py-2 text-right font-medium">{usd(p.costo_usd)}</td>

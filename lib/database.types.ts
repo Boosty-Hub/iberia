@@ -1469,6 +1469,7 @@ export type Database = {
           turnos: number
         }[]
       }
+      consumo_diario: { Args: { p_mes?: string; p_perfil: string }; Returns: Json }
       consumo_por: {
         Args: { p_desde: string; p_eje: string }
         Returns: {
@@ -8758,18 +8759,23 @@ export type Database = {
           creada_en: string
           creado_por: string
           estado: string
+          flujo_clave: string | null
           id: string
           nota: string | null
+          paso_id: string | null
           seccion: string
           sesion_id: string
           t_ms: number
         }
+        ComputedFields: never
         Insert: {
           creada_en?: string
           creado_por?: string
           estado: string
+          flujo_clave?: string | null
           id?: string
           nota?: string | null
+          paso_id?: string | null
           seccion: string
           sesion_id: string
           t_ms: number
@@ -8778,8 +8784,10 @@ export type Database = {
           creada_en?: string
           creado_por?: string
           estado?: string
+          flujo_clave?: string | null
           id?: string
           nota?: string | null
+          paso_id?: string | null
           seccion?: string
           sesion_id?: string
           t_ms?: number
@@ -8838,6 +8846,87 @@ export type Database = {
             foreignKeyName: "validacion_parte_sesion_id_fkey"
             columns: ["sesion_id"]
             isOneToOne: false
+            referencedRelation: "validacion_sesion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      validacion_resultado: {
+        Row: {
+          actualizado_en: string
+          aplicada: Json | null
+          aplicada_en: string | null
+          aplicada_por: string | null
+          base: Json | null
+          bloques: NonNullable<Json>
+          costo_usd: number
+          creado_en: string
+          error: string | null
+          estado: string
+          intentos: number
+          minuta: Json | null
+          modelo: string | null
+          paso: string | null
+          pedido_por: string | null
+          propuesta: Json | null
+          sesion_id: string
+          terminado_en: string | null
+          tomado_hasta: string | null
+          trabajo_stt: string | null
+          transcripcion: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          actualizado_en?: string
+          aplicada?: Json | null
+          aplicada_en?: string | null
+          aplicada_por?: string | null
+          base?: Json | null
+          bloques?: NonNullable<Json>
+          costo_usd?: number
+          creado_en?: string
+          error?: string | null
+          estado?: string
+          intentos?: number
+          minuta?: Json | null
+          modelo?: string | null
+          paso?: string | null
+          pedido_por?: string | null
+          propuesta?: Json | null
+          sesion_id: string
+          terminado_en?: string | null
+          tomado_hasta?: string | null
+          trabajo_stt?: string | null
+          transcripcion?: Json | null
+        }
+        Update: {
+          actualizado_en?: string
+          aplicada?: Json | null
+          aplicada_en?: string | null
+          aplicada_por?: string | null
+          base?: Json | null
+          bloques?: NonNullable<Json>
+          costo_usd?: number
+          creado_en?: string
+          error?: string | null
+          estado?: string
+          intentos?: number
+          minuta?: Json | null
+          modelo?: string | null
+          paso?: string | null
+          pedido_por?: string | null
+          propuesta?: Json | null
+          sesion_id?: string
+          terminado_en?: string | null
+          tomado_hasta?: string | null
+          trabajo_stt?: string | null
+          transcripcion?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "validacion_resultado_sesion_id_fkey"
+            columns: ["sesion_id"]
+            isOneToOne: true
             referencedRelation: "validacion_sesion"
             referencedColumns: ["id"]
           },
@@ -8957,6 +9046,10 @@ export type Database = {
         Returns: number
       }
       activar_programados: { Args: never; Returns: number }
+      anotar_propuesta_aplicada: {
+        Args: { p_aplicada: Json; p_sesion: string }
+        Returns: undefined
+      }
       buscar_documentos: {
         Args: {
           p_desde?: number
@@ -9157,7 +9250,9 @@ export type Database = {
       marcar_seccion: {
         Args: {
           p_estado: string
+          p_flujo?: string
           p_nota?: string
+          p_paso?: string
           p_seccion: string
           p_sesion: string
           p_t_ms: number
@@ -9172,6 +9267,10 @@ export type Database = {
           total: number
           valor: string
         }[]
+      }
+      pedir_resultado_validacion: {
+        Args: { p_rehacer?: boolean; p_sesion: string }
+        Returns: string
       }
       plano: { Args: { p: string }; Returns: string }
       publicar_documento_version: { Args: { p_id: string }; Returns: undefined }

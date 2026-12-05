@@ -261,3 +261,55 @@ export async function cambiarCapacidadLocal(capacidad: string, disponible: boole
   revalidatePath('/sistema/administracion/asistente/motor')
   return data?.length ? { ok: true } : { ok: false, error: 'No se pudo cambiar.' }
 }
+
+export type DiaConsumo = {
+  dia: string
+  turnos: number
+  fallidos: number
+  programados: number
+  gasto_usd: number
+  en_curso_usd: number
+  acumulado_usd: number
+}
+export type ConsumoDiario = {
+  mes: string
+  hoy: string
+  tope_diario_usd: number
+  tope_mensual_usd: number
+  ventanas_por_dia: number
+  dias: DiaConsumo[]
+}
+
+/**
+ * El consumo de una persona día por día en el mes (`AAAA-MM`; vacío = el de hoy), contra los topes de su política
+ * efectiva. Solo cifras, nunca el contenido de un chat; la base vuelve a pedir la casilla.
+ */
+export async function leerConsumoDiario(perfil: string, mes?: string): Promise<{ ok: true; consumo: ConsumoDiario } | { ok: false; error: string }> {
+  await requerirPermiso('sistema:asistente-admin', 'ver')
+  if (!UUID.test(perfil)) return { ok: false, error: 'Persona no válida.' }
+  if (mes !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return { ok: false, error: 'Mes no válido.' }
+  const supabase = await createClient()
+  const { data, error } = await supabase.schema('asistente').rpc('consumo_diario', { p_perfil: perfil, ...(mes ? { p_mes: `${mes}-01` } : {}) })
+  if (error || !data) return { ok: false, error: 'No se pudo leer el consumo diario.' }
+  const c = data as unknown as ConsumoDiario
+  const n = (v: unknown) => Number(v ?? 0)
+  return {
+    ok: true,
+    consumo: {
+      mes: c.mes,
+      hoy: c.hoy,
+      tope_diario_usd: n(c.tope_diario_usd),
+      tope_mensual_usd: n(c.tope_mensual_usd),
+      ventanas_por_dia: n(c.ventanas_por_dia),
+      dias: (c.dias ?? []).map((d) => ({
+        dia: d.dia,
+        turnos: n(d.turnos),
+        fallidos: n(d.fallidos),
+        programados: n(d.programados),
+        gasto_usd: n(d.gasto_usd),
+        en_curso_usd: n(d.en_curso_usd),
+        acumulado_usd: n(d.acumulado_usd),
+      })),
+    },
+  }
+}

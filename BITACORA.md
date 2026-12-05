@@ -64,6 +64,26 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 4 de diciembre · Sesión 77 (cierre) — validar mirando el flujo, y lo grabado se vuelve propuesta (en pruebas)
+
+- **Corrección de Gabriel** (Telegram): la validación no es responder la caracterización, es mostrarle al dueño el flujo. El
+  botón «● Validar» pasó a la pestaña **Flujo**: graba con el diagrama a la vista, editable, y cada marca va sobre el paso
+  tocado (recorrido y id del nodo). La ruta `/validar` redirige.
+- **Fases 2 y 3, construidas** (pedido: «que procese no solamente el flujo visual sino también la caracterización»; cómo
+  funciona, en `AGENTS.md`, «Lo procesado»): al terminar, el audio va a Azure por lotes (separa voces), NUC-PRO-IA-05 con Opus
+  5.5 arma la minuta y la propuesta con cita y minuto, y la pestaña Validaciones la muestra en **Hoy | To-be** por recorrido y
+  campo por campo; lo marcado abre borradores del flujo y de la caracterización, que aprueba otra persona.
+- **Decidido aquí**: la propuesta se guarda como operaciones sobre los pasos y no como un flujo entero, para que el to-be se
+  recalcule al marcar con la misma cuenta que usa el servidor. Un tramo se une entero porque solo la parte 0 del webm trae
+  cabecera; se corta solo si pasa de 100 MB.
+- **Probado en pruebas**: `probar-validacion-procesada` 29/29 con un diálogo sintético a dos voces (Azure ~2,5 min; IA
+  US$ 0,10): los tres cambios al flujo, el paso confirmado sin tocar, el objetivo y el indicador nuevos, el pendiente con
+  Planta en la minuta, el salto al audio y los borradores en la base. `probar-validacion` 40/40 sigue bien.
+- **En la misma tanda, tres pedidos en paralelo**: las tasas en un solo cuadro con el detalle al pasar el mouse, el consumo
+  diario por persona en Asistente › Resumen (migración `20261204130000`, solo en pruebas) y Mi día sin Bandeja en la columna.
+- **Nada publicado** («No publiques todavía»): la rama `procesos/validacion-grabada` sin commit de esto. Producción sigue con
+  la fase 1 vieja (16 secciones). Lo que hace falta para publicar, en `PENDIENTES.md`.
+
 ## 4 de diciembre · Sesión 77 (sigue) — la validación del to-be, grabada con el dueño del proceso
 
 - **Encargo de Gabriel**: muchos procesos van a cambiar; en cada uno, un botón para grabar la sesión en que se valida con el
@@ -74,6 +94,7 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 - **Fase 1 hecha**: «● Validar con el dueño» en el proceso, consentimiento de cada participante (ENT-005), recorrido por las 16
   secciones con la pregunta en grande y marcas «se confirma / cambia / no aplica / pendiente» con su minuto; pestaña
   **Validaciones** para oírla y saltar a cada marca. NUC-PRO-IA-04 propone las 16 preguntas (~15 s, USD 0,05 por proceso).
+  ⚠️ **Cambió esa misma tarde** (ver la entrada de arriba): se valida mirando el flujo, no recorriendo las 16 secciones.
   Cómo funciona: `AGENTS.md`.
 - **Por qué así**: el audio se guarda en el equipo cada 15 s y sube directo a Storage, sin pasar por el servidor de la app; la
   sesión solo queda «completa» si el servidor tiene todas las partes seguidas. Probado en pruebas: 40 comprobaciones de RLS e
@@ -81,7 +102,7 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   las 19 marcas, cada tramo cuadra con ffmpeg y el reproductor salta a la marca.
 - **En producción el 4/12** con el OK de Gabriel: respaldo `produccion-2026-12-04T14-46-40`, migraciones `20261203130000`
   (el bucket `jde-mapa`, que faltaba anotar) y `20261204100000`, y `main`. NUC-PRO-IA-04 queda en N0: hasta que suba por
-  Gobierno de IA, solo salen las preguntas base. Fases 2 (transcripción y minuta) y 3 (escenario to-be): `PENDIENTES.md`.
+  Gobierno de IA, solo salen las preguntas base. Las fases 2 y 3, en la entrada de arriba.
 
 ## 4 de diciembre · Sesión 77 — la tasa del 3 que nunca se capturó (PEN-15538)
 
@@ -673,75 +694,22 @@ quién lee; 115 archivos huérfanos barridos.
 
 ---
 
-## 25 de septiembre · Sesiones 38 a 43 — en línea, roles, y el informe reordenado
+## 16 al 25 de septiembre · Sesiones 10 a 43 — el informe se escribe, y el panel en línea
 
-- 🔴 **Cualquiera se podía hacer administrador, dos veces.** La política de «perfil propio» dejaba
-  escribir el rol (cerrado con un trigger), y el registro público de Supabase estaba abierto
-  (cerrado antes de abrir el sitio). Nadie lo aprovechó: solo había cuentas de Boosty.
-- **Roles y permisos configurables**: el nivel es el techo y la matriz afina por debajo. Rol nuevo,
-  Personal de planta, para quien entra con su enlace.
-- **En línea** en la cuenta de Netlify de Iberia: variables secretas solo en producción, funciones
-  en la región de Supabase, sin el login de equipo.
-- **El informe se rediseñó** (hoja centrada, índice lateral, teléfono) y **se reordenó**, por
-  decisión de Gabriel: primero los hallazgos, en el circuito y con su nivel; después cómo funciona
-  hoy; después la propuesta. Once secciones.
-- **El panel se aligeró** (Gabriel): fuera el módulo de hallazgos y el editor del informe —el
-  informe se escribe en las sesiones—, grupo «Cursos», «Consumos», «Ver el informe» en la
-  cabecera, el mapa abre directo, la ficha del circuito en un panel lateral.
-- **Las cuatro oportunidades de IA que no cabían entraron a su módulo**: 51 capacidades, 21 de IA.
-- **Septiembre cargado**: 119 h estimadas, el peso en Jesús Planas. 🔴 Correr el script de horas
-  habría metido 18 h de más, porque en el panel había partidas corregidas: ahora no escribe si la
-  base tiene partidas que él no conoce. La formación de gerentes es `FOR-003`.
-- **La reunión del equipo** corrigió el informe: la numeración del circuito, «se factura», el área
-  bajo cada estación, H-18, y **«Nuevo» pasó a «No documentado»** (99 de 142 procesos): un proceso
-  que se hace desde hace años no es nuevo. Su transcripción no se cargó ni se escribió aquí: trae
-  juicios sobre personas del cliente y el repositorio es público.
-- ⚠️ Los talleres de Jesús no viajan por git: lo corregido del informe se hizo en la base y se le
-  anotó a él en `PENDIENTES.md`.
+Compactadas el 4/12; la versión larga: `git show f9366d9:BITACORA.md`.
 
----
-
-## 24 de septiembre · Sesiones 36 y 37 — verificación completa, y el sistema Iberia
-
-- **Todo verificado y medido**: 51 rutas, lo visible entre 0,37 y 0,84 s. Casi todo ese tiempo es la
-  distancia a Supabase, y por eso las funciones van en su región.
-- 🔴 Las transcripciones largas se cortaban en el turno mil (`max_rows`), y los scripts de renombrar
-  hablantes tenían el mismo tope. Ahora paginan.
-- `/entrar/[token]` mandaba a la persona a otro host y la dejaba sin sesión: ahora vuelve al mismo.
-- **La arquitectura es el sistema Iberia** (decisión de Gabriel, afinada con ocho lecturas de las
-  entrevistas): JD se queda como registro contable y fiscal, y delante va un espejo que obtiene,
-  donde se trabaja, y que postea en JD por el Orchestrator. La explosión de materiales corre en el
-  espejo. Productos nombrados, sin costos. La Fase 2 que se recomienda: el paso 0 y la ola 1.
-- «Todo lo que el informe documenta tiene que existir en Supabase», dicho por Gabriel.
-
----
-
-## 16 a 18 de septiembre · Sesiones 10 a 35 — el informe se escribe
-
-- **El mapa de partida no describía la empresa.** De 47 procesos, 30 se confirmaron, 6 no se
-  ejecutan y 11 tenían mal el dueño, y faltaban cinco macroprocesos. Quedaron 20 y 142.
-- **La cosecha pasó de 8 a 37 sesiones**: 394 hallazgos, cada cita contra el turno exacto de la
-  transcripción. 42 redactados para el informe.
-- **Jesús rehízo el armazón**: se borró la prosa escrita antes de procesar las entrevistas (queda
-  respaldada) y se escribió sección por sección. El 18 se comprimió de 15 a 12, con «Inicio» como
-  portada y no como resumen.
-- 🔴 **Decisión del cliente, hablada con Gabriel el 18: el informe va sin citas, sin códigos y sin
-  nombres.** Es un interruptor (`SIN_CODIGOS`), no una demolición. La trazabilidad queda en el
-  expediente, fuera de git, y no se comparte con el cliente.
-- **Reglas que salieron de escribirlo**: el dato manda sobre el impacto; las cifras se cuentan, no se
-  escriben; cada cifra lleva si es dato o estimación; los límites de la IA los puso la empresa, no
-  nosotros.
-- **Errores cazados, y lo que enseñaron:**
-  - «Treinta y cuatro entrevistas» eran diecisiete: número puesto a ojo.
-  - ENT-005 se colaba en conteos, fichas y cobertura. La guarda omite todo lo que solo ella
-    sostiene.
-  - Afirmé que «la mitad de lo de alto impacto está en el grupo 3», y era el 27%. Las cifras de un
-    cierre salen del mismo sitio que la tabla.
-  - Di las fichas por hechas con 60 campos en plantilla. Ahora el generador cuenta lo que falta.
-  - Un reemplazo se llevó 939 líneas del generador; se recuperó de git. Se commitea antes de una
-    cirugía grande.
-- Quedan abiertas dos decisiones sobre ENT-005 —dos procesos que solo ella sostiene siguen como fila
-  del mapa— y hablantes sin identificar en `SES-002` y `FOR-002` (en `PENDIENTES.md`).
+- **El informe**: el mapa de partida no describía la empresa (quedaron 20 macroprocesos y 142 procesos; «Nuevo» pasó a «No
+  documentado»); 394 hallazgos con cita contra el turno exacto. 🔴 **Decisión del cliente (18/9): el informe va sin citas,
+  sin códigos y sin nombres** (interruptor `SIN_CODIGOS`; la trazabilidad queda en el expediente, fuera de git). El 25/9 se
+  reordenó: hallazgos, cómo funciona hoy, propuesta.
+- **Reglas que quedaron**: el dato manda sobre el impacto; las cifras se cuentan, no se escriben, y salen del mismo sitio que la
+  tabla; ENT-005 no entra en conteos ni fichas; se commitea antes de una cirugía grande.
+- **La arquitectura es el sistema Iberia** (Gabriel, 24/9): JD queda como registro contable y fiscal, con un espejo delante que
+  postea por el Orchestrator. «Todo lo que el informe documenta tiene que existir en Supabase».
+- **En línea el 25/9** en el Netlify de Iberia, con roles configurables. 🔴 Cualquiera se podía hacer administrador (rol
+  escribible y registro público abierto): cerrado antes de abrir. 🔴 Las transcripciones se cortaban en el turno mil.
+- Abiertos desde entonces (en `PENDIENTES.md`): dos procesos que solo sostiene ENT-005 y hablantes sin identificar en
+  `SES-002` y `FOR-002`. Las transcripciones con juicios sobre personas no se cargaron ni se escriben aquí.
 
 ---
 

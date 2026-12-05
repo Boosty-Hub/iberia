@@ -117,9 +117,7 @@ export default async function SistemaLayout({ children }: LayoutProps<'/sistema'
       <header className="sticky top-0 z-40 flex h-[var(--alto-barra)] items-center gap-2 bg-[#2b2a28] px-2.5 pt-[var(--seguro-arriba)] text-white sm:px-3">
         <MenuTelefono>
           <div className="border-b border-[var(--borde)] p-3 min-[480px]:hidden">
-            <div className="inline-flex rounded-lg bg-[#2b2a28] p-1">
-              <BarraTasas t={tasas} enlace={puede(sesion, 'sistema:tasas')} compacta />
-            </div>
+            <BarraTasas t={tasas} enlace={puede(sesion, 'sistema:tasas')} enLinea />
           </div>
           <Suspense>
             {conContexto && (
@@ -168,12 +166,10 @@ export default async function SistemaLayout({ children }: LayoutProps<'/sistema'
         </Desplegable>
         )}
 
-        <div className="hidden sm:flex">
+        {/* Un solo cuadro (BCV $) con el detalle desplegable (4-dic-2026). Por debajo de 480 px va en el menú: en la barra
+            no cabían el «Ticket» ni la persona. */}
+        <div className="hidden min-[480px]:flex">
           <BarraTasas t={tasas} enlace={puede(sesion, 'sistema:tasas')} />
-        </div>
-        {/* Por debajo de 480 px las tasas van en el menú: en la barra no cabían el «Ticket» y la persona. */}
-        <div className="hidden min-[480px]:block sm:hidden">
-          <BarraTasas t={tasas} enlace={puede(sesion, 'sistema:tasas')} compacta />
         </div>
         {conFecha && <PuntoJd />}
         {esAdminReal && roles?.data && (

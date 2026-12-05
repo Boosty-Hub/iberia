@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ESTADO_MARCA, reloj, type EstadoMarca } from '@/lib/validacion/secciones'
 
@@ -10,11 +10,11 @@ import { ESTADO_MARCA, reloj, type EstadoMarca } from '@/lib/validacion/seccione
  */
 
 export type TramoGrabado = { numero: number; inicio_ms: number; mime: string; duracion_ms: number | null; rutas: string[] }
-export type MarcaGrabada = { id: string; seccion: string; titulo: string; t_ms: number; estado: string; nota: string | null }
+export type MarcaGrabada = { id: string; seccion: string; titulo: string; t_ms: number; estado: string; nota: string | null; flujo_clave?: string | null; paso_id?: string | null }
 
 const BOTON = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--borde)] bg-white px-2.5 text-[12.5px] font-medium text-marca-800 hover:bg-marca-50 disabled:opacity-50'
 
-export function ReproductorValidacion({ tramos, marcas }: { tramos: TramoGrabado[]; marcas: MarcaGrabada[] }) {
+export function ReproductorValidacion({ tramos, marcas, saltoRef }: { tramos: TramoGrabado[]; marcas: MarcaGrabada[]; saltoRef?: MutableRefObject<((t_ms: number) => void) | null> }) {
   const db = useMemo(() => createClient(), [])
   const [urls, setUrls] = useState<Record<number, string>>({})
   const [progreso, setProgreso] = useState<{ hechas: number; total: number } | null>(null)
@@ -75,8 +75,12 @@ export function ReproductorValidacion({ tramos, marcas }: { tramos: TramoGrabado
     Object.values(audios.current).forEach((a) => a?.pause())
     const a = audios.current[t.numero]
     if (a && a.readyState >= 1 && a.duration !== Infinity) { a.currentTime = s; void a.play(); a.scrollIntoView({ block: 'nearest' }) }
+    else if (!Object.keys(urls).length) { saltoPendiente.current = { tramo: t.numero, s }; if (!progreso) void cargar() }
     else saltoPendiente.current = { tramo: t.numero, s }
   }
+
+  // Desde la minuta, la transcripción o un cambio propuesto (validacion-resultado.tsx): baja el audio si hace falta y salta.
+  useEffect(() => { if (saltoRef) saltoRef.current = saltar })
 
   const cargado = Object.keys(urls).length > 0
   return (

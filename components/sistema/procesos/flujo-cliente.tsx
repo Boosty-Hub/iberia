@@ -10,6 +10,7 @@ import {
   type Carril, type ContenidoFlujo, type DocNodo, type EstadoVersion, type Maqueta, type Nodo, type RolDocumento,
 } from '@/lib/plataforma/flujos'
 import { svgDiagrama } from './flujo-svg'
+import { MarcarPaso, useValidacionFlujo } from './validar-cliente'
 
 /**
  * El bloque «Flujo del proceso» en el navegador: diagrama de carriles (computadora) o lista vertical (teléfono y botón
@@ -62,6 +63,17 @@ export function FlujoProceso({ datos }: { datos: DatosFlujo }) {
   const base = `/sistema/nucleo/procesos/${datos.proceso}?p=flujo`
   const v = datos.version
   const c = cifras(contenido)
+
+  // Con la validación grabada abierta, el paso tocado es sobre el que van las marcas (validar-cliente.tsx).
+  const validacion = useValidacionFlujo()
+  const elegirPaso = validacion?.elegirPaso
+  const pasoTocado = sel ? contenido.nodos.find((n) => n.id === sel) ?? null : null
+  const textoPaso = pasoTocado ? pasoTocado.texto : null
+  const claveFlujo = datos.flujo?.clave ?? null
+  const quienPaso = pasoTocado ? nombreCarril(contenido.carriles.find((k) => k.clave === pasoTocado.carril)) || null : null
+  useEffect(() => {
+    elegirPaso?.(sel && textoPaso != null ? { id: sel, texto: textoPaso, quien: quienPaso, flujo: claveFlujo } : null)
+  }, [elegirPaso, sel, textoPaso, quienPaso, claveFlujo])
 
   const etiquetaDoc = useCallback((d: DocNodo) => {
     if (d.documento_id) {
@@ -309,6 +321,7 @@ function Detalle({ nodo, contenido, m, datos, editando, pendiente, etiquetaDoc, 
       <button ref={cerrar} type="button" onClick={alCerrar} aria-label="Cerrar detalle" className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-lg border border-[var(--borde)] bg-white">✕</button>
       <Pastilla tono={nodo.tipo === 'decision' ? 'sug' : nodo.tipo === 'subproceso' ? 'az' : 'gris'}>{titulo}{nodo.simbolo ? ` · ${SIMBOLOS[nodo.simbolo]}` : ''}</Pastilla>
       <h3 className="mb-1.5 mt-1 pr-10 text-[15px] font-semibold leading-snug">{nodo.texto}</h3>
+      <MarcarPaso pasoId={nodo.id} />
       {nodo.por_confirmar && <p className="rounded-lg border border-oro-100 bg-oro-50 px-2.5 py-2 text-[12.5px] text-oro-800">{nodo.por_confirmar}</p>}
       {editando ? (
         <Editor key={JSON.stringify(nodo)} nodo={nodo} contenido={contenido} datos={datos} pendiente={pendiente} alGuardar={alGuardar} />
