@@ -69,7 +69,10 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 - **Publicado** con el «si hazlo» de Gabriel: respaldo `produccion-2026-12-05T01-00-05`, migraciones `20261204120000` y
   `20261204130000`, `main` `7c01d34` (validar desde el Flujo, fases 2 y 3, el cuadro único de tasas, el consumo diario y Mi
   día sin Bandeja) y el trabajo `validacion-procesar` de pg_cron. Verificado: la ruta sin secreto da 401 y el reloj, 200.
-  NUC-PRO-IA-04 e IA-05 siguen en N0 en producción: una sesión de allá queda «sin_ia» hasta que suban (doble firma).
+- 🔴 **La ruta para subir el nivel de la IA no tenía firmantes en producción** (sembrada antes del catálogo de cargos; nunca
+  se usó): se arregló (`20261204140000`, respaldo `produccion-2026-12-05T02-03-48`); revisa Martha Fuentes (Gerente de TI) y
+  aprueba Alberto (Gerente General). **Decidió Gabriel**: NUC-PRO-IA-04 e IA-05 a N1 y encendidas **por excepción**, sin esas
+  firmas, por ser la primera corrida; queda registrado en `ia.cambio_nivel` e `ia.actividad`. Falta avisarle a Iberia.
 - **Pedidos de Gabriel**: «Debe tocarlos, la idea es que esa sesión de validación cambia el proceso con sus entradas y salidas
   y todo», y «si descarta que no diga nada». Hecho en pruebas (cómo funciona, en `AGENTS.md`): la propuesta suma el documento
   de cada paso, las salidas de una decisión y decisiones nuevas, entradas y salidas de la caracterización y el texto de los
@@ -120,8 +123,8 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   integridad y **una sesión de 3 h 10 min** con corte de red de 6 min y recarga de la pestaña: completa, 759 partes (88 MB),
   las 19 marcas, cada tramo cuadra con ffmpeg y el reproductor salta a la marca.
 - **En producción el 4/12** con el OK de Gabriel: respaldo `produccion-2026-12-04T14-46-40`, migraciones `20261203130000`
-  (el bucket `jde-mapa`, que faltaba anotar) y `20261204100000`, y `main`. NUC-PRO-IA-04 queda en N0: hasta que suba por
-  Gobierno de IA, solo salen las preguntas base. Las fases 2 y 3, en la entrada de arriba.
+  (el bucket `jde-mapa`, que faltaba anotar) y `20261204100000`, y `main`. NUC-PRO-IA-04 quedó en N0 (subió a N1 por
+  excepción esa noche, ver arriba). Las fases 2 y 3, en la entrada de arriba.
 
 ## 4 de diciembre · Sesión 77 — la tasa del 3 que nunca se capturó (PEN-15538)
 

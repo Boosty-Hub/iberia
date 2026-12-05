@@ -1102,8 +1102,11 @@ El sistema que reemplaza al dashboard para operar a Iberia (Etapa 1 + rediseño 
   BCV solo muestra la última publicación**: toda corrida con oficial rellena las fechas valor de los últimos 15 días que
   falten con el histórico de DolarApi (`/v1/historicos/…/oficial`, por fecha valor), y la verificación compara contra
   DolarApi de la misma fecha valor (su vigente va un día atrás).
-- **IA**: toda capacidad nace en N0 y sube **un nivel a la vez** por la ruta `nivel_ia` (doble firma),
-  nunca sobre su techo; bajar o apagar es inmediato. Interruptor general y tope diario en Administración ›
+- **IA**: toda capacidad nace en N0 y sube **un nivel a la vez** por la ruta `nivel_ia` (doble firma: revisa el
+  Gerente de Tecnología de la Información, aprueba el Gerente General), nunca sobre su techo; bajar o apagar es inmediato.
+  ⚠️ En producción esa ruta no tuvo firmantes hasta el 4-dic-2026 (sembrada antes del catálogo de cargos; la arregla
+  `20261204140000_ruta_nivel_ia_cargos.sql`). El mismo día, NUC-PRO-IA-04 y -05 subieron a N1 **por excepción**, por
+  instrucción de Gabriel (primera corrida), registrada en `ia.cambio_nivel` e `ia.actividad`; la próxima subida va por la ruta. Interruptor general y tope diario en Administración ›
   Gobierno de IA; lo que hace la IA queda en `ia.actividad`, que no se borra. Techo de NUC-DOC-IA-02: N4
   solo para metadatos internos; el estado vigente, N2.
 - **PDF del subárbol**: el botón de los dos lienzos manda a `POST /sistema/pdf/subarbol` solo ids (la caja
@@ -1563,7 +1566,7 @@ también los documentos de cada paso, las decisiones y el texto de los **documen
   nodo), que `sgc.marcar_seccion` recibe como `p_flujo`/`p_paso`.
 - **Preguntas guía** (opcionales, plegadas al preparar): `sgc.pregunta_base` (una por sección, editable para todos) y
   `sgc.pregunta_proceso` (la específica), para cuando en la sesión también se habla de la caracterización. La propone
-  **NUC-PRO-IA-04** (nace en N0, techo N2; en pruebas está en N1) leyendo las 16 secciones (`lib/validacion/datos.ts`):
+  **NUC-PRO-IA-04** (nace en N0, techo N2; en N1 en pruebas y, desde el 4-dic-2026, en producción) leyendo las 16 secciones (`lib/validacion/datos.ts`):
   ~15 s y ~USD 0,05 por proceso. Las escritas a mano (`origen = 'manual'`) no se pisan al volver a proponer. Grabando, la
   barra muestra la pregunta de cada paso y la del flujo.
 - **Consentimiento obligatorio** (antecedente ENT-005): cada participante marca «Da su consentimiento» y el texto que se lee
@@ -1596,7 +1599,7 @@ también los documentos de cada paso, las decisiones y el texto de los **documen
     **sesión** (`inicio_ms` del tramo + offset); los hablantes se nombran por tramo («T1·Voz 1»), y la minuta dice quién es
     quién. Borra los bloques y el trabajo de Azure. La función de fondo dura 13 min por invocación y se relanza sola mientras
     Azure sigue.
-  - **analizando → listo**: **NUC-PRO-IA-05** (nace en N0, techo N2; en pruebas N1) reserva por `ia.reservar_llamada_servicio`
+  - **analizando → listo**: **NUC-PRO-IA-05** (nace en N0, techo N2; en N1 en pruebas y, desde el 4-dic-2026, en producción) reserva por `ia.reservar_llamada_servicio`
     a nombre de quien pidió, lee con la clave de servicio la caracterización, la versión de cada recorrido que la pestaña
     Flujo le mostraba a quien grabó, las marcas, el catálogo de cargos, los documentos del SGC del proceso y la
     transcripción (`analisis.ts`), y Opus 5.5 responde con JSON de esquema fijo: la **minuta** (resumen, voces, acuerdos y
