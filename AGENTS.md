@@ -1544,8 +1544,9 @@ caracterización, sino mostrarle al dueño el flujo»): el dueño ve el diagrama
 mismo. La grabación es el insumo para ajustarlo. Migraciones `20261204100000_validacion_grabada.sql` (fase 1) y
 `20261204120000_validacion_procesada.sql` (fases 2 y 3). Fases: **1** grabación con marcas y preguntas guía; **2**
 transcripción y minuta; **3** propuesta de la IA para el flujo de cada recorrido y la caracterización, en la vista «Hoy |
-To-be», que se pasa a borradores y se aprueba en **un solo paso** («Aprobar cambios»), no con las dos firmas. Los
-documentos afectados todavía no entran en la propuesta.
+To-be», que se pasa a borradores y se aprueba en **un solo paso** («Aprobar cambios»), no con las dos firmas. Desde el
+4-dic-2026 (Gabriel: «la sesión de validación cambia el proceso con sus entradas y salidas y todo») la propuesta toca
+también los documentos de cada paso, las decisiones y el texto de los **documentos del SGC** que rigen el proceso.
 
 - **Dónde**: botón **«● Validar»** arriba del flujo, en la pestaña **Flujo** del proceso (quien edita procesos;
   `ValidarEnFlujo` de `components/sistema/procesos/validar.tsx` envuelve a `BloqueFlujo`). Pide participantes y
@@ -1597,24 +1598,44 @@ documentos afectados todavía no entran en la propuesta.
     Azure sigue.
   - **analizando → listo**: **NUC-PRO-IA-05** (nace en N0, techo N2; en pruebas N1) reserva por `ia.reservar_llamada_servicio`
     a nombre de quien pidió, lee con la clave de servicio la caracterización, la versión de cada recorrido que la pestaña
-    Flujo le mostraba a quien grabó, las marcas, el catálogo de cargos y la transcripción (`analisis.ts`), y Opus 5.5
-    responde con JSON de esquema fijo: la **minuta** (resumen, voces, acuerdos y pendientes con minuto) y la **propuesta**:
-    operaciones sobre los ids de los pasos (`editar_texto`, `cambiar_ejecutor`, `agregar_despues`, `quitar`) y el texto
-    completo de cada campo de la caracterización del que se habló, todo con **cita y minuto**. `depurar()` descarta lo que
-    apunta a pasos que no existen y resuelve el ejecutor: un carril del recorrido, un cargo del catálogo, o `null`, que
-    queda «por confirmar». Si la capacidad está apagada, queda **sin_ia** con la transcripción, y «Armar la propuesta» la
-    retoma. Si algo falla, queda **fallido**, y «Reintentar» solo vuelve a analizar si ya hay transcripción.
+    Flujo le mostraba a quien grabó, las marcas, el catálogo de cargos, los documentos del SGC del proceso y la
+    transcripción (`analisis.ts`), y Opus 5.5 responde con JSON de esquema fijo: la **minuta** (resumen, voces, acuerdos y
+    pendientes con minuto) y la **propuesta**, todo con **cita y minuto**:
+    - **flujo**: operaciones sobre los ids de los pasos: `editar_texto`, `cambiar_ejecutor`, `agregar_despues`, `quitar`,
+      `agregar_documento`/`quitar_documento` (el documento del paso con su rol usa/genera/consulta), `editar_salidas` (el
+      texto de las salidas de una decisión, por destino) y `agregar_decision` (una decisión tras un paso, con dos salidas o
+      más a pasos que existen; reemplaza lo que salía de ese paso). Las dos últimas viven en `lib/plataforma/flujos.ts`
+      (`etiquetarSalidas`, `agregarDecisionDespues`).
+    - **caracterización**: el texto completo de cada campo del que se habló, entradas y salidas incluidas.
+    - **documentos del SGC**: operaciones sobre los bloques (`editar_bloque`, `agregar_bloque`, `quitar_bloque`; las
+      tablas y las imágenes no se reescriben) de hasta 8 documentos: primero de los que salió cada recorrido
+      (`flujo_version.fuentes`), después los enlazados al proceso y los que citan los pasos. Solo de perímetro general y
+      sin datos sensibles, en la versión vigente o, si no hay, la transcripción (la que copiaría un borrador).
+    `depurar()` descarta lo que apunta a pasos o bloques que no existen, resuelve el ejecutor (carril del recorrido, cargo
+    del catálogo, o `null` = «por confirmar») y el documento nombrado contra el catálogo del SGC (código, alias o título;
+    si no está, queda por nombre). ⚠️ El esquema es plano a propósito: con un objeto anidado opcional y enums que admiten
+    `null`, la API respondía «compiled grammar is too large» o «Invalid schema». Si la capacidad está apagada, queda
+    **sin_ia** con la transcripción, y «Armar la propuesta» la retoma. Si algo falla, queda **fallido**, y «Reintentar» solo
+    vuelve a analizar si ya hay transcripción.
   - **La revisión**: en la pestaña **Validaciones** (`validacion-resultado.tsx`) se ven el estado, que se refresca solo, la
     minuta, la transcripción y la propuesta. Cada minuto salta al audio, que se baja si hace falta. La propuesta va por
     recorrido con dos diagramas, **Hoy | To-be**: el to-be se recalcula al marcar y desmarcar con `aplicarCambios()` de
     `lib/validacion/proceso/propuesta.ts`, que es puro y la misma cuenta que usa la acción. La caracterización va campo
-    por campo, hoy contra to-be, y el texto se puede retocar.
-  - **Crear las versiones nuevas con lo marcado** (`aplicarPropuesta`, con la sesión de quien acepta) hace dos cosas: abre
-    una versión en borrador por recorrido con `guardar_flujo` sobre la misma base, y escribe los campos en el borrador de
-    la caracterización (`guardarCampoProceso`). Lo anota con `sgc.anotar_propuesta_aplicada`. Después, **Enviar a
-    revisión** (`enviarLoAplicado`) usa `enviar_flujo` y `enviar_proceso`. Nada entra sin la firma de otra persona.
+    por campo, hoy contra to-be, y el texto se puede retocar. Los documentos, bloque por bloque, hoy contra to-be
+    (`aplicarCambiosDocumento()`, la misma cuenta que la acción).
+  - **Crear las versiones nuevas con lo marcado** (`aplicarPropuesta`, con la sesión de quien acepta) abre una versión en
+    borrador por recorrido con `guardar_flujo` sobre la misma base, escribe los campos en el borrador de la caracterización
+    (`guardarCampoProceso`) y deja cada documento en su borrador sección por sección (`guardarSeccion` →
+    `sgc.guardar_seccion_documento`, pide `sistema:documentos` · editar). Un documento con versión abierta, o cuya vigente
+    cambió desde la sesión, no se toca y sale en los avisos. Lo anota con `sgc.anotar_propuesta_aplicada` (con la versión de
+    la caracterización y de cada documento). Después, **Enviar a revisión** (`enviarLoAplicado`) usa `enviar_flujo`,
+    `enviar_proceso` y `enviar_documento`. Nada entra sin la firma de otra persona.
+  - **Lo descartado no cuenta** (`vigenteDeAplicada()` de `lib/validacion/proceso/aplicada.ts`, con la clave de servicio
+    porque un borrador ajeno no se ve con la sesión): la sesión solo dice «Ya se pasó a borradores» con lo que sigue vivo;
+    si todo se descartó, no dice nada y la propuesta se puede volver a pasar (Gabriel, 4-dic-2026).
   - **El reloj**: `POST /api/validacion/procesar` (pública en `sesion.ts`, con `ASISTENTE_SECRETO` en `x-asistente-secreto`)
-    retoma las sesiones pendientes sin candado. En producción va con pg_cron (pendiente en `PENDIENTES.md`).
+    retoma las sesiones pendientes sin candado. En producción, el trabajo `validacion-procesar` de pg_cron cada 5 min (desde
+    el 4-dic-2026, con el `asistente_secreto` de Vault).
 - **Pruebas** (pruebas, dev en el 3005): `probar-validacion.mjs` (40 comprobaciones de RLS e integridad, sin navegador),
   `probar-validacion-procesada.mjs --audio capturas/validacion-procesada/dialogo.wav` (de punta a punta: un diálogo
   sintético a dos voces de Azure, que arma `generar-dialogo-validacion.mjs`, sobre el recorrido r1.2 de «Arquitectura de Marca…» → grabar con marcas → Azure → IA →

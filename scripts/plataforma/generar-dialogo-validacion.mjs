@@ -1,5 +1,5 @@
 // El diálogo de prueba (ficticio) de probar-validacion-procesada.mjs: Sebastián valida, Paola es la dueña del proceso.
-// node --env-file=.env.local scripts/plataforma/generar-dialogo-validacion.mjs  →  capturas/validacion-procesada/dialogo.wav (~171 s)
+// node --env-file=.env.local scripts/plataforma/generar-dialogo-validacion.mjs  →  capturas/validacion-procesada/dialogo.wav (~240 s)
 // Pide AZURE_SPEECH_KEY y AZURE_SPEECH_REGION. Si cambia el diálogo, cambian las comprobaciones de la prueba.
 import fs from 'node:fs'
 const V = 'es-VE-SebastianNeural', D = 'es-VE-PaolaNeural'
@@ -14,10 +14,18 @@ const L = [
   [D, 'Ahí falta un paso. Después de elaborar la minuta, el Director de Comercialización la revisa y la aprueba antes de que salga hacia Calidad. Hoy eso se hace pero no está escrito.'],
   [V, 'Bien, agregamos ese paso: el Director de Comercialización revisa y aprueba la minuta. El tercer paso dice que, con la información recibida, el Gerente de Gestión de la Calidad elabora la solicitud de diseño y desarrollo de nuevos productos.'],
   [D, 'Ese se confirma tal cual.'],
+  [V, 'Antes de seguir: si el Director no aprueba la minuta, ¿qué pasa?'],
+  [D, 'Ahí hay una decisión. Después de que el Director la revisa, si la aprueba, la minuta pasa a Calidad para la solicitud de diseño. Si no la aprueba, vuelve al Gerente Nacional de Ventas para que la corrija.'],
+  [V, 'Entendido. ¿En la reunión se usa algún documento además del informe trimestral?'],
+  [D, 'Sí. En la reunión se consulta la Solicitud de Diseño y Desarrollo de Nuevos Productos de los trimestres anteriores, para ver en qué quedaron. Ese documento se consulta en ese primer paso, el de la reunión.'],
+  [V, 'Bien. Y el procedimiento de determinación de los requisitos del producto todavía dice que la minuta la elabora el Gerente de Comercialización.'],
+  [D, 'Hay que corregirlo también ahí. En el procedimiento, la minuta la elabora el Gerente Nacional de Ventas, y el Director de Comercialización la revisa y la aprueba.'],
   [V, 'Ahora, en la caracterización, el objetivo todavía tiene el texto del borrador de dos mil doce. ¿Cómo debería decir?'],
   [D, 'Debería decir: definir qué productos ofrece Industrias Iberia y con qué requisitos, a partir de los estudios de mercado y de la voz del cliente, para que la oferta responda a lo que pide el mercado.'],
   [V, 'Muy bien. ¿Algún indicador que debamos agregar?'],
   [D, 'Sí. Agreguemos el porcentaje de solicitudes de nuevos productos aprobadas, con una meta de setenta por ciento, medido cada trimestre.'],
+  [V, '¿Y las entradas del proceso?'],
+  [D, 'A las entradas hay que agregar el reporte de sell out de los distribuidores, que llega todos los meses.'],
   [V, 'Perfecto. ¿Queda algo pendiente?'],
   [D, 'Queda pendiente confirmar con Planta quién recibe la solicitud de diseño cuando Calidad la envía. Eso lo veo yo con el Gerente de Planta la semana que viene.'],
   [V, 'Listo. Cerramos aquí. Gracias.'],

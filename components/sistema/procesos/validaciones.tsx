@@ -1,10 +1,12 @@
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { reloj } from '@/lib/validacion/secciones'
 import { SECCIONES_VALIDACION } from '@/lib/validacion/datos'
 import { Chip } from './vivos'
 import { aContenido } from '@/lib/plataforma/flujos'
 import { textoDeCampo, type Propuesta } from '@/lib/validacion/proceso/propuesta'
+import { vigenteDeAplicada, type Aplicada } from '@/lib/validacion/proceso/aplicada'
+import type { Contenido } from '@/lib/plataforma/procesos-vivos'
 import type { MarcaGrabada, TramoGrabado } from './validaciones-cliente'
 import { SesionValidacion, type BaseFlujoVista, type ResultadoVista } from './validacion-resultado'
 
@@ -44,6 +46,14 @@ export async function ValidacionesProceso({ refProceso, editar }: { refProceso: 
   const baseIds = [...new Set((resultados ?? []).flatMap((r) => ((r.propuesta as Propuesta | null)?.flujos ?? []).map((f) => f.base_id)))]
   const { data: fvs } = baseIds.length ? await sgc.from('flujo_version').select('id, numero, estado, contenido, flujo:flujo_id(clave, nombre)').in('id', baseIds) : { data: [] }
   const porVersion = new Map((fvs ?? []).map((v) => [v.id, v]))
+  // La versión base de cada documento que la propuesta cambia (con la sesión de quien mira: si no ve el documento, solo el to-be).
+  const docIds = [...new Set((resultados ?? []).flatMap((r) => ((r.propuesta as Propuesta | null)?.documentos ?? []).map((d) => d.base_id)))]
+  const { data: dvs } = docIds.length ? await sgc.from('documento_version').select('id, contenido').in('id', docIds) : { data: [] }
+  const docBase = new Map((dvs ?? []).map((v) => [v.id, (v.contenido ?? { secciones: [] }) as unknown as Contenido]))
+  // Lo que se pasó a borradores y sigue vivo (un borrador descartado ya no cuenta). Con la clave de servicio, porque un
+  // borrador ajeno no se ve con la sesión; solo se pregunta si existe.
+  const admin = createAdminClient()
+  const vivas = new Map(await Promise.all((resultados ?? []).filter((r) => r.aplicada_en).map(async (r) => [r.sesion_id, await vigenteDeAplicada(admin, r.aplicada as Aplicada | null)] as const)))
   const vf = versiones?.find((x) => x.estado === 'borrador' || x.estado === 'en_revision') ?? versiones?.find((x) => x.estado === 'vigente') ?? versiones?.[0]
   const ficha = (vf?.ficha ?? {}) as Record<string, unknown>
 
@@ -67,7 +77,10 @@ export async function ValidacionesProceso({ refProceso, editar }: { refProceso: 
         const duracion = s.duracion_ms ?? tramos.reduce((n, t) => n + (t.duracion_ms ?? 0), 0)
         const r = porSesion.get(s.id)
         const propuesta = (r?.propuesta ?? null) as Propuesta | null
-        const vista: ResultadoVista | null = r ? { ...r, minuta: r.minuta as ResultadoVista['minuta'], propuesta, transcripcion: r.transcripcion as ResultadoVista['transcripcion'], aplicada: r.aplicada as ResultadoVista['aplicada'], costo_usd: Number(r.costo_usd ?? 0) } : null
+        const viva = vivas.get(s.id) ?? null
+        const vista: ResultadoVista | null = r ? { ...r, minuta: r.minuta as ResultadoVista['minuta'], propuesta, transcripcion: r.transcripcion as ResultadoVista['transcripcion'], aplicada: viva, aplicada_en: viva ? r.aplicada_en : null, costo_usd: Number(r.costo_usd ?? 0) } : null
+        const docs: Record<string, Contenido> = {}
+        for (const d of propuesta?.documentos ?? []) { const c = docBase.get(d.base_id); if (c) docs[d.documento_id] = c }
         const bases: Record<string, BaseFlujoVista> = {}
         for (const f of propuesta?.flujos ?? []) {
           const v = porVersion.get(f.base_id)
@@ -84,7 +97,7 @@ export async function ValidacionesProceso({ refProceso, editar }: { refProceso: 
             <span className="text-[12px] text-marca-500">{partes.length} parte(s){s.bytes ? ` · ${(Number(s.bytes) / 1_048_576).toFixed(1)} MB` : ''} · {tramos.length} tramo(s) · {marcas.length} marca(s)</span>
             {s.estado === 'incompleta' && <span className="text-[12px] text-acento-700">Se cerró con partes faltantes; lo que llegó está completo y en orden.</span>}
             {(s.estado === 'grabando' || s.estado === 'guardando') && <span className="text-[12px] text-oro-800">Quien la grabó puede retomarla o terminarla desde la pestaña Flujo («Retomar»).</span>}
-            <SesionValidacion sesion={s.id} refProceso={refProceso} tramos={tramos} marcas={marcas} terminada={s.estado === 'completa' || s.estado === 'incompleta'} resultado={vista} bases={bases} fichaActual={fichaActual} />
+            <SesionValidacion sesion={s.id} refProceso={refProceso} tramos={tramos} marcas={marcas} terminada={s.estado === 'completa' || s.estado === 'incompleta'} resultado={vista} bases={bases} docs={docs} fichaActual={fichaActual} />
           </article>
         )
       })}

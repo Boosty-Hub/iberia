@@ -64,6 +64,26 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 4 de diciembre · Sesión 77 (noche) — fases 2 y 3 en producción; la propuesta toca documentos y decisiones
+
+- **Publicado** con el «si hazlo» de Gabriel: respaldo `produccion-2026-12-05T01-00-05`, migraciones `20261204120000` y
+  `20261204130000`, `main` `7c01d34` (validar desde el Flujo, fases 2 y 3, el cuadro único de tasas, el consumo diario y Mi
+  día sin Bandeja) y el trabajo `validacion-procesar` de pg_cron. Verificado: la ruta sin secreto da 401 y el reloj, 200.
+  NUC-PRO-IA-04 e IA-05 siguen en N0 en producción: una sesión de allá queda «sin_ia» hasta que suban (doble firma).
+- **Pedidos de Gabriel**: «Debe tocarlos, la idea es que esa sesión de validación cambia el proceso con sus entradas y salidas
+  y todo», y «si descarta que no diga nada». Hecho en pruebas (cómo funciona, en `AGENTS.md`): la propuesta suma el documento
+  de cada paso, las salidas de una decisión y decisiones nuevas, entradas y salidas de la caracterización y el texto de los
+  documentos del SGC del proceso, bloque por bloque, a su borrador; y la sesión solo dice «Ya se pasó a borradores» con lo
+  que sigue vivo. **Sin migración; en `main` la misma noche** («verifica todo y publica todo en main»; build, tipos, lint y pruebas bien).
+- 🔴 **Se rompió y se corrigió**: el esquema de salida con un objeto anidado opcional y enums con `null` daba «Invalid
+  schema» y después «compiled grammar is too large»; quedó plano. El catálogo de documentos pasaba de las 1.000 filas de
+  PostgREST: se pagina.
+- **Probado en pruebas**: `probar-validacion-procesada` 40/40 (IA US$ 0,40: la decisión con sus salidas, el documento que
+  consulta un paso, la entrada nueva y el procedimiento II-11-20-001 en borrador con el cambio); descartar y volver a pasar,
+  dos vueltas bien (ahora dentro de la suite); `probar-validacion` sigue bien.
+- **Transcripción de respaldo si Azure no avanza**: Deepgram Nova-3 o AssemblyAI, con precios de sus páginas; decide Gabriel
+  (`PENDIENTES.md`).
+
 ## 4 de diciembre · Sesión 77 (cierre) — validar mirando el flujo, y lo grabado se vuelve propuesta (en pruebas)
 
 - **Corrección de Gabriel** (Telegram): la validación no es responder la caracterización, es mostrarle al dueño el flujo. El
@@ -81,8 +101,7 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
   Planta en la minuta, el salto al audio y los borradores en la base. `probar-validacion` 40/40 sigue bien.
 - **En la misma tanda, tres pedidos en paralelo**: las tasas en un solo cuadro con el detalle al pasar el mouse, el consumo
   diario por persona en Asistente › Resumen (migración `20261204130000`, solo en pruebas) y Mi día sin Bandeja en la columna.
-- **Nada publicado** («No publiques todavía»): la rama `procesos/validacion-grabada` sin commit de esto. Producción sigue con
-  la fase 1 vieja (16 secciones). Lo que hace falta para publicar, en `PENDIENTES.md`.
+- Primero «No publiques todavía»; **publicado esa misma noche** con el «si hazlo» de Gabriel (ver la entrada de arriba).
 
 ## 4 de diciembre · Sesión 77 (sigue) — la validación del to-be, grabada con el dueño del proceso
 

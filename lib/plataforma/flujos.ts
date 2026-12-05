@@ -301,6 +301,37 @@ export function quitarNodo(c: ContenidoFlujo, id: string): ContenidoFlujo {
   return renumerar(x)
 }
 
+/** Cambia el texto de las salidas de una decisión, por destino (`a` = el id del paso al que va la flecha). */
+export function etiquetarSalidas(c: ContenidoFlujo, id: string, salidas: { a: string; etiqueta: string }[]): ContenidoFlujo {
+  const n = c.nodos.find((y) => y.id === id)
+  if (!n || n.tipo !== 'decision') return c
+  const x = copia(c)
+  let tocadas = 0
+  for (const s of salidas) {
+    const a = x.aristas.find((y) => y.de === id && y.a === s.a)
+    if (a && s.etiqueta.trim()) { a.etiqueta = s.etiqueta.trim(); tocadas++ }
+  }
+  return tocadas ? x : c
+}
+
+/**
+ * Agrega una decisión justo después de `id`: lo que salía de `id` deja de salir, y la decisión sale hacia los destinos
+ * dados, cada uno con su etiqueta (los destinos tienen que existir; hacen falta dos). Devuelve el contenido y el id nuevo.
+ */
+export function agregarDecisionDespues(c: ContenidoFlujo, id: string, pregunta: string, salidas: { a: string; etiqueta: string }[]): { contenido: ContenidoFlujo; id: string } {
+  const n = c.nodos.find((y) => y.id === id)
+  const ids = new Set(c.nodos.map((y) => y.id))
+  const validas = salidas.filter((s) => ids.has(s.a) && s.a !== id && s.etiqueta.trim())
+  if (!n || n.tipo === 'fin' || n.tipo === 'decision' || validas.length < 2) return { contenido: c, id: '' }
+  const x = copia(c)
+  const nid = nuevoId(x, 'd')
+  x.nodos.push({ id: nid, tipo: 'decision', texto: pregunta, carril: n.carril ?? null, confianza: 'alta', fuente: { donde: 'Agregada en la plataforma' } })
+  x.aristas = x.aristas.filter((a) => a.de !== id)
+  x.aristas.push({ de: id, a: nid })
+  for (const s of validas) x.aristas.push({ de: nid, a: s.a, etiqueta: s.etiqueta.trim() })
+  return { contenido: renumerar(x), id: nid }
+}
+
 /** Un flujo nuevo, vacío: inicio → una actividad → fin. */
 export function flujoVacio(): ContenidoFlujo {
   return {

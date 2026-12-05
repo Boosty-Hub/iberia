@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { maquetar, nombreCarril, type ContenidoFlujo } from '@/lib/plataforma/flujos'
-import { CAMPOS_PROPUESTA, aplicarCambios, msDeMinuto, type CambioFlujo, type Minuta, type Propuesta } from '@/lib/validacion/proceso/propuesta'
+import { CAMPOS_PROPUESTA, aplicarCambios, msDeMinuto, textoBloque, type CambioDocumento, type CambioFlujo, type Minuta, type Propuesta } from '@/lib/validacion/proceso/propuesta'
+import type { Aplicada } from '@/lib/validacion/proceso/aplicada'
+import type { Contenido } from '@/lib/plataforma/procesos-vivos'
 import { reloj } from '@/lib/validacion/secciones'
 import { aplicarPropuesta, enviarLoAplicado, pedirProcesamiento } from '@/app/sistema/nucleo/procesos/[ref]/validar/procesar'
 import { svgDiagrama } from './flujo-svg'
@@ -26,7 +28,8 @@ export type ResultadoVista = {
   transcripcion: { t_ms: number; hablante: string; texto: string }[] | null
   costo_usd: number
   aplicada_en: string | null
-  aplicada: { flujos?: { clave: string; version: string }[]; campos?: string[]; avisos?: string[] } | null
+  /** Solo lo que sigue vivo: si todo lo que se pasó a borradores se descartó, llega null (y aplicada_en también). */
+  aplicada: Aplicada | null
 }
 export type BaseFlujoVista = { clave: string; nombre: string; numero: number; estado: string; contenido: ContenidoFlujo }
 
@@ -41,7 +44,18 @@ const ESTADO: Record<string, string> = {
   sin_ia: 'Transcrita · sin propuesta de la IA',
   fallido: 'No se pudo procesar',
 }
-const TIPO: Record<CambioFlujo['tipo'], string> = { editar_texto: 'Cambia el texto', cambiar_ejecutor: 'Cambia quién lo hace', agregar_despues: 'Paso nuevo', quitar: 'Se quita' }
+const TIPO: Record<CambioFlujo['tipo'], string> = {
+  editar_texto: 'Cambia el texto',
+  cambiar_ejecutor: 'Cambia quién lo hace',
+  agregar_despues: 'Paso nuevo',
+  quitar: 'Se quita',
+  agregar_documento: 'Documento nuevo en el paso',
+  quitar_documento: 'Se quita un documento del paso',
+  editar_salidas: 'Cambian las salidas de la decisión',
+  agregar_decision: 'Decisión nueva',
+}
+const TIPO_DOC: Record<CambioDocumento['tipo'], string> = { editar_bloque: 'Cambia', agregar_bloque: 'Se agrega', quitar_bloque: 'Se quita' }
+const ROL_DOC: Record<string, string> = { usa: 'lo usa', genera: 'lo genera', consulta: 'lo consulta' }
 const TITULO_CAMPO = new Map<string, string>(CAMPOS_PROPUESTA.map((c) => [c.clave, c.titulo]))
 
 function Minuto({ t, saltar }: { t: string | number | null | undefined; saltar: (ms: number) => void }) {
@@ -72,7 +86,7 @@ function Diagrama({ contenido, resaltar, titulo }: { contenido: ContenidoFlujo; 
   )
 }
 
-export function SesionValidacion({ sesion, refProceso, tramos, marcas, terminada, resultado, bases, fichaActual }: {
+export function SesionValidacion({ sesion, refProceso, tramos, marcas, terminada, resultado, bases, docs, fichaActual }: {
   sesion: string
   refProceso: string
   tramos: TramoGrabado[]
@@ -80,6 +94,8 @@ export function SesionValidacion({ sesion, refProceso, tramos, marcas, terminada
   terminada: boolean
   resultado: ResultadoVista | null
   bases: Record<string, BaseFlujoVista>
+  /** El contenido de la versión base de cada documento (por documento_id), si quien mira lo puede leer. */
+  docs: Record<string, Contenido>
   fichaActual: Record<string, string>
 }) {
   const router = useRouter()
@@ -123,7 +139,7 @@ export function SesionValidacion({ sesion, refProceso, tramos, marcas, terminada
       {msg && <p className={`rounded-lg px-3 py-2 text-[12.5px] ${msg.tipo === 'error' ? 'bg-acento-50 text-acento-700' : 'bg-[#e6f4ec] text-[#1f5a3a]'}`} role="status">{msg.texto}</p>}
       {resultado?.minuta && <MinutaVista minuta={resultado.minuta} saltar={saltar} />}
       {resultado?.estado === 'listo' && resultado.propuesta && (
-        <PropuestaVista sesion={sesion} refProceso={refProceso} propuesta={resultado.propuesta} bases={bases} fichaActual={fichaActual} aplicada={resultado.aplicada_en ? resultado.aplicada : null} saltar={saltar} />
+        <PropuestaVista sesion={sesion} refProceso={refProceso} propuesta={resultado.propuesta} bases={bases} docs={docs} fichaActual={fichaActual} aplicada={resultado.aplicada_en ? resultado.aplicada : null} saltar={saltar} />
       )}
       {!!resultado?.transcripcion?.length && <Transcripcion frases={resultado.transcripcion} hablantes={resultado.minuta?.hablantes ?? []} saltar={saltar} />}
     </div>
@@ -166,17 +182,19 @@ function Transcripcion({ frases, hablantes, saltar }: { frases: { t_ms: number; 
   )
 }
 
-function PropuestaVista({ sesion, refProceso, propuesta, bases, fichaActual, aplicada, saltar }: {
+function PropuestaVista({ sesion, refProceso, propuesta, bases, docs, fichaActual, aplicada, saltar }: {
   sesion: string
   refProceso: string
   propuesta: Propuesta
   bases: Record<string, BaseFlujoVista>
+  docs: Record<string, Contenido>
   fichaActual: Record<string, string>
   aplicada: ResultadoVista['aplicada']
   saltar: (ms: number) => void
 }) {
   const router = useRouter()
-  const todos = useMemo(() => new Set([...propuesta.flujos.flatMap((f) => f.cambios.map((c) => c.id)), ...propuesta.caracterizacion.map((c) => c.id)]), [propuesta])
+  const documentos = propuesta.documentos ?? []
+  const todos = useMemo(() => new Set([...propuesta.flujos.flatMap((f) => f.cambios.map((c) => c.id)), ...propuesta.caracterizacion.map((c) => c.id), ...(propuesta.documentos ?? []).flatMap((d) => d.cambios.map((c) => c.id))]), [propuesta])
   const [marcados, setMarcados] = useState<Set<string>>(todos)
   const [textos, setTextos] = useState<Record<string, string>>(() => Object.fromEntries(propuesta.caracterizacion.map((c) => [c.id, c.propuesto])))
   const [motivo, setMotivo] = useState('')
@@ -190,6 +208,7 @@ function PropuestaVista({ sesion, refProceso, propuesta, bases, fichaActual, apl
     const r = await aplicarPropuesta(sesion, {
       flujos: Object.fromEntries(propuesta.flujos.map((f) => [f.clave, f.cambios.filter((c) => marcados.has(c.id)).map((c) => c.id)])),
       campos: propuesta.caracterizacion.filter((c) => marcados.has(c.id)).map((c) => ({ id: c.id, texto: textos[c.id] ?? c.propuesto })),
+      documentos: documentos.flatMap((d) => d.cambios.filter((c) => marcados.has(c.id)).map((c) => c.id)),
       motivo,
     })
     setMsg(r.error ? { tipo: 'error', texto: r.error } : { tipo: 'ok', texto: r.ok ?? '' })
@@ -201,7 +220,7 @@ function PropuestaVista({ sesion, refProceso, propuesta, bases, fichaActual, apl
     router.refresh()
   })
 
-  if (!propuesta.flujos.length && !propuesta.caracterizacion.length) {
+  if (!propuesta.flujos.length && !propuesta.caracterizacion.length && !documentos.length) {
     return <p className="rounded-lg bg-marca-50 px-3 py-2 text-[12.5px] text-marca-600" data-propuesta-vacia>La IA no encontró cambios acordados en la sesión: lo que se habló se confirmó tal cual o quedó pendiente (ver la minuta).</p>
   }
 
@@ -215,6 +234,7 @@ function PropuestaVista({ sesion, refProceso, propuesta, bases, fichaActual, apl
         const resaltar = tobe ? [...elegidos.filter((c) => c.tipo !== 'quitar' && c.tipo !== 'agregar_despues').map((c) => c.paso_id), ...Object.values(tobe.nuevos)] : []
         const quitados = elegidos.filter((c) => c.tipo === 'quitar').map((c) => c.paso_id)
         const textoPaso = (id: string) => base?.contenido.nodos.find((n) => n.id === id)?.texto ?? id
+        const etiquetaHoy = (de: string, a: string) => base?.contenido.aristas.find((x) => x.de === de && x.a === a)?.etiqueta
         const carrilPaso = (id: string) => nombreCarril(base?.contenido.carriles.find((k) => k.clave === base?.contenido.nodos.find((n) => n.id === id)?.carril))
         return (
           <article key={f.clave} className="grid gap-2 rounded-lg border border-[var(--borde)] p-3" data-propuesta-flujo={f.clave}>
@@ -234,8 +254,18 @@ function PropuestaVista({ sesion, refProceso, propuesta, bases, fichaActual, apl
                   <label className="flex items-start gap-2">
                     <input type="checkbox" className="mt-0.5" checked={marcados.has(c.id)} disabled={bloqueada} onChange={() => cambiar(c.id)} />
                     <span className="grid gap-0.5">
-                      <span><b>{TIPO[c.tipo]}</b> · {c.tipo === 'agregar_despues' ? <>después de «{textoPaso(c.paso_id)}»</> : <>«{textoPaso(c.paso_id)}» ({carrilPaso(c.paso_id)})</>}</span>
-                      {c.texto && <span className="text-[#1f5a3a]">→ {c.texto}</span>}
+                      <span><b>{TIPO[c.tipo] ?? c.tipo}</b> · {c.tipo === 'agregar_despues' || c.tipo === 'agregar_decision' ? <>después de «{textoPaso(c.paso_id)}»</> : <>«{textoPaso(c.paso_id)}» ({carrilPaso(c.paso_id)})</>}</span>
+                      {c.texto && <span className="text-[#1f5a3a]">→ {c.tipo === 'agregar_decision' ? '¿' : ''}{c.texto.replace(/^¿/, '')}</span>}
+                      {c.documento && (
+                        <span className="text-[#1f5a3a]" data-cambio-documento>
+                          → {c.documento_resuelto ? <>{c.documento_resuelto.codigo} · {c.documento_resuelto.titulo}</> : <>«{c.documento}» (no está en el SGC: queda por nombre)</>}{c.tipo === 'agregar_documento' && c.rol ? ` · ${ROL_DOC[c.rol] ?? c.rol}` : ''}
+                        </span>
+                      )}
+                      {!!c.salidas?.length && (
+                        <span className="grid text-[#1f5a3a]" data-cambio-salidas>
+                          {c.salidas.map((x) => <span key={x.a}>→ «{x.etiqueta}» hacia «{textoPaso(x.a)}»{c.tipo === 'editar_salidas' && etiquetaHoy(c.paso_id, x.a) ? <span className="text-marca-500"> (hoy: «{etiquetaHoy(c.paso_id, x.a)}»)</span> : null}</span>)}
+                        </span>
+                      )}
                       {c.ejecutor && <span className="text-[#1f5a3a]">→ lo hace: {c.ejecutor}{c.ejecutor_resuelto === null ? ' (no está en el catálogo: queda por confirmar)' : ''}</span>}
                       <span className="text-marca-600">{c.motivo}</span>
                     </span>
@@ -264,9 +294,46 @@ function PropuestaVista({ sesion, refProceso, propuesta, bases, fichaActual, apl
           ))}
         </article>
       )}
+      {!!documentos.length && (
+        <article className="grid gap-2 rounded-lg border border-[var(--borde)] p-3" data-propuesta-documentos>
+          <b className="text-[13px]">Documentos del SGC</b>
+          {documentos.map((d) => {
+            const base = docs[d.documento_id]
+            return (
+              <div key={d.documento_id} className="grid gap-2" data-propuesta-documento={d.codigo}>
+                <header className="flex flex-wrap items-baseline justify-between gap-2">
+                  <Link className="text-[12.5px] font-semibold underline" href={`/sistema/nucleo/documentos/${d.documento_id}`}>{d.codigo} · {d.titulo}</Link>
+                  <span className="text-[11.5px] text-marca-500">Sobre la versión {d.numero} ({d.estado === 'transcripcion' ? 'transcripción' : d.estado})</span>
+                </header>
+                {d.cambios.map((c) => {
+                  const sec = base?.secciones[c.seccion]
+                  const hoy = c.tipo === 'agregar_bloque' ? (c.bloque >= 0 ? sec?.bloques[c.bloque] : null) : sec?.bloques[c.bloque]
+                  return (
+                    <div key={c.id} className="grid gap-1 rounded-lg bg-marca-50/60 p-2 text-[12.5px]" data-cambio={c.id}>
+                      <label className="flex items-start gap-2">
+                        <input type="checkbox" className="mt-0.5" checked={marcados.has(c.id)} disabled={bloqueada} onChange={() => cambiar(c.id)} />
+                        <span><b>{TIPO_DOC[c.tipo]}</b> · {sec ? `«${sec.titulo}»` : `sección ${c.seccion + 1}`}{c.tipo === 'agregar_bloque' ? (c.bloque < 0 ? ', al comienzo' : ', después del bloque de abajo') : ''} <span className="text-marca-600">· {c.motivo}</span></span>
+                      </label>
+                      <div className="grid gap-2 pl-6 lg:grid-cols-2">
+                        <div className="grid content-start gap-0.5"><span className="font-mono text-[10.5px] uppercase tracking-wider text-marca-500">Hoy</span><pre className={`whitespace-pre-wrap rounded border border-[var(--borde)] bg-white p-2 font-sans text-[12.5px] text-marca-600 ${c.tipo === 'quitar_bloque' ? 'line-through' : ''}`}>{base ? (hoy ? textoBloque(hoy) : c.tipo === 'agregar_bloque' ? '(comienzo de la sección)' : '(no se encontró)') : '(no tienes acceso a este documento)'}</pre></div>
+                        <div className="grid content-start gap-0.5"><span className="font-mono text-[10.5px] uppercase tracking-wider text-[#1f5a3a]">To-be</span><pre className="whitespace-pre-wrap rounded border border-[var(--borde)] bg-white p-2 font-sans text-[12.5px]">{c.tipo === 'quitar_bloque' ? '(se quita)' : textoBloque(c.nuevo)}</pre></div>
+                      </div>
+                      <span className="flex gap-2 pl-6 text-[12px] text-marca-500"><Minuto t={c.minuto} saltar={saltar} /><q>{c.cita}</q></span>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })}
+        </article>
+      )}
       {bloqueada ? (
         <div className="grid gap-2 rounded-lg bg-[#e6f4ec] p-3 text-[12.5px] text-[#1f5a3a]" data-aplicada>
-          <span><b>Ya se pasó a borradores.</b> {(aplicada?.flujos ?? []).map((f) => <Link key={f.version} className="underline" href={`/sistema/nucleo/procesos/${refProceso}?p=flujo&r=${f.clave}&fv=${f.version}`}>recorrido {f.clave}</Link>).reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ', ', x] : [x]), [])}{aplicada?.campos?.length ? <> · <Link className="underline" href={`/sistema/nucleo/procesos/${refProceso}?p=caracterizacion`}>{aplicada.campos.length} campo(s) de la caracterización</Link></> : null}</span>
+          <span><b>Ya se pasó a borradores.</b> {[
+            ...(aplicada?.flujos ?? []).map((f) => <Link key={f.version} className="underline" href={`/sistema/nucleo/procesos/${refProceso}?p=flujo&r=${f.clave}&fv=${f.version}`}>recorrido {f.clave}</Link>),
+            ...(aplicada?.campos?.length ? [<Link key="ficha" className="underline" href={`/sistema/nucleo/procesos/${refProceso}?p=caracterizacion`}>{aplicada.campos.length} campo(s) de la caracterización</Link>] : []),
+            ...(aplicada?.documentos ?? []).map((d) => <Link key={d.version} className="underline" href={`/sistema/nucleo/documentos/${d.documento_id}`}>{d.codigo}</Link>),
+          ].reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ' · ', x] : [x]), [])}</span>
           {!!aplicada?.avisos?.length && <span className="text-acento-700">{aplicada.avisos.join(' ')}</span>}
           <button type="button" className={`${BOTON_PRINCIPAL} justify-self-start`} disabled={pendiente} onClick={enviar} data-enviar-aplicado>Enviar a revisión</button>
         </div>

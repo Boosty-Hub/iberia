@@ -17,7 +17,13 @@ import { crearServicio } from '../../asistente/motor/servicio'
 import { aContenido } from '../../plataforma/flujos'
 import { armarBloques, borrarBloques, type Bloque } from './audio'
 import { borrarTrabajo, crearTrabajo, estadoTrabajo, frasesDelTrabajo, type Frase } from './azure'
-import { depurar, pedirPropuesta, type FlujoBase, type Medida } from './analisis'
+import { depurar, pedirPropuesta, type DocBase, type DocCatalogo, type FlujoBase, type Medida } from './analisis'
+import type { Contenido } from '../../plataforma/procesos-vivos'
+
+const aContenidoDoc = (j: unknown): Contenido => {
+  const o = (j ?? {}) as Partial<Contenido>
+  return { control: o.control, secciones: Array.isArray(o.secciones) ? o.secciones : [] }
+}
 
 export const CAPACIDAD_VALIDACION = 'NUC-PRO-IA-05'
 const RESERVA_USD = 1.5
@@ -63,17 +69,21 @@ async function leerEntrada(db: Db, sesion: string) {
   if (!v) throw new Error('El proceso no existe.')
   const ids = (flujos ?? []).map((f) => f.id)
   const { data: fvs } = ids.length
-    ? await sgc.from('flujo_version').select('id, flujo_id, numero, estado, creado_por, contenido').in('flujo_id', ids).order('numero', { ascending: false })
-    : { data: [] as { id: string; flujo_id: string; numero: number; estado: string; creado_por: string | null; contenido: Json }[] }
+    ? await sgc.from('flujo_version').select('id, flujo_id, numero, estado, creado_por, contenido, fuentes').in('flujo_id', ids).order('numero', { ascending: false })
+    : { data: [] as { id: string; flujo_id: string; numero: number; estado: string; creado_por: string | null; contenido: Json; fuentes: Json }[] }
   // La versión de cada recorrido es la que la pestaña Flujo le mostraba a quien grabó (flujo.tsx · elegir).
   const base: FlujoBase[] = []
+  const fuentes = new Set<string>()
   for (const f of flujos ?? []) {
     const vs = (fvs ?? []).filter((x) => x.flujo_id === f.id)
     const e = vs.find((x) => x.estado === 'borrador' && x.creado_por === s.creado_por) ?? vs.find((x) => x.estado === 'vigente') ?? vs.find((x) => x.estado === 'en_revision') ?? vs.find((x) => x.estado === 'propuesta')
     if (e) base.push({ clave: f.clave, nombre: f.nombre ?? f.clave, version_id: e.id, numero: e.numero, estado: e.estado, contenido: aContenido(e.contenido) })
+    // Los documentos de los que salió el recorrido (el procedimiento que lo describe) son los primeros que hay que ajustar.
+    if (e) for (const m of JSON.stringify(e.fuentes ?? null).matchAll(/"documento_id":"([0-9a-f-]{36})"/g)) fuentes.add(m[1])
   }
   const participantes = (Array.isArray(s.participantes) ? s.participantes : []) as { nombre: string; cargo?: string; rol?: string }[]
   const dueno = participantes.find((p) => p.rol === 'dueno')
+  const { documentos, catalogoDocs } = await leerDocumentos(db, ref, base, fuentes)
   return {
     ref,
     proceso: { nombre: v.nombre, codigo: v.codigo_sgc, dueno: dueno ? `${dueno.nombre}${dueno.cargo ? ` (${dueno.cargo})` : ''}` : null },
@@ -83,7 +93,59 @@ async function leerEntrada(db: Db, sesion: string) {
     flujos: base,
     marcas: (marcas ?? []) as { t_ms: number; estado: string; nota: string | null; flujo_clave: string | null; paso_id: string | null }[],
     cargos: (cargos ?? []) as { id: string; nombre: string }[],
+    documentos,
+    catalogoDocs,
   }
+}
+
+const MAX_DOCS = 8
+const TOPE_TOTAL = 140_000 // caracteres de contenido entre todos los documentos
+
+/**
+ * Los documentos del SGC que rigen el proceso: de los que salió cada recorrido, los enlazados al proceso (el principal
+ * primero) y los que citan los pasos del flujo,
+ * en la versión que se lee y que un borrador copiaría: la vigente o, si no hay, la transcripción por validar. Solo los de perímetro general y sin
+ * datos sensibles: la IA no lee lo que no ve cualquiera que edita procesos. Más el catálogo (código, título, alias) para
+ * resolver un documento que se nombró en la sesión.
+ */
+async function leerDocumentos(db: Db, ref: string, flujos: FlujoBase[], fuentes: Set<string>): Promise<{ documentos: DocBase[]; catalogoDocs: DocCatalogo[] }> {
+  const sgc = db.schema('sgc')
+  const { data: enlaces } = await sgc.from('documento_proceso').select('documento_id, rol, estado').eq('proceso_ref', ref).neq('estado', 'descartado')
+  // El catálogo entero, de a mil (la API corta en mil filas).
+  type Doc = { id: string; codigo: string; titulo: string; alias: string[] | null; estado: string; perimetro: string; datos_sensibles: boolean; proceso_ref: string | null }
+  const cat: Doc[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sgc.from('documento').select('id, codigo, titulo, alias, estado, perimetro, datos_sensibles, proceso_ref').not('estado', 'in', '(obsoleto,retirado)').order('id').range(desde, desde + 999)
+    if (error) throw new Error(`No se pudo leer el catálogo de documentos: ${error.message}`)
+    cat.push(...((data ?? []) as Doc[]))
+    if (!data || data.length < 1000) break
+  }
+  const peso = new Map<string, number>()
+  for (const id of fuentes) peso.set(id, 4)
+  for (const e of enlaces ?? []) peso.set(e.documento_id, Math.max(peso.get(e.documento_id) ?? 0, e.rol === 'principal' ? 3 : e.estado === 'confirmado' ? 2 : 1))
+  for (const d of cat) if (d.proceso_ref === ref) peso.set(d.id, Math.max(peso.get(d.id) ?? 0, 3))
+  for (const f of flujos) for (const n of f.contenido.nodos) for (const d of n.documentos ?? []) if (d.documento_id) peso.set(d.documento_id, Math.max(peso.get(d.documento_id) ?? 0, 2))
+  const elegibles = cat.filter((d) => peso.has(d.id) && d.perimetro === 'general' && !d.datos_sensibles)
+    .sort((a, b) => (peso.get(b.id) ?? 0) - (peso.get(a.id) ?? 0) || a.codigo.localeCompare(b.codigo))
+  const ids = elegibles.map((d) => d.id)
+  const { data: versiones } = ids.length
+    ? await sgc.from('documento_version').select('id, documento_id, numero, estado, contenido').in('documento_id', ids).in('estado', ['vigente', 'transcripcion']).order('numero', { ascending: false })
+    : { data: [] as { id: string; documento_id: string; numero: number; estado: string; contenido: Json }[] }
+  const documentos: DocBase[] = []
+  let total = 0
+  for (const d of elegibles) {
+    if (documentos.length >= MAX_DOCS) break
+    const vs = (versiones ?? []).filter((v) => v.documento_id === d.id)
+    const v = vs.find((x) => x.estado === 'vigente') ?? vs.find((x) => x.estado === 'transcripcion')
+    if (!v) continue
+    const contenido = aContenidoDoc(v.contenido)
+    if (!contenido.secciones.length) continue
+    const largo = JSON.stringify(contenido.secciones).length
+    if (total + Math.min(largo, 30_000) > TOPE_TOTAL) continue
+    total += Math.min(largo, 30_000)
+    documentos.push({ ref: `d${documentos.length + 1}`, id: d.id, codigo: d.codigo, titulo: d.titulo, version_id: v.id, numero: v.numero, estado: v.estado, contenido })
+  }
+  return { documentos, catalogoDocs: cat.map((d) => ({ id: d.id, codigo: d.codigo, titulo: d.titulo, alias: d.alias ?? [] })) }
 }
 
 function mensaje(e: unknown): string {
@@ -142,7 +204,11 @@ export async function procesarValidacion(sesion: string, limite: number, db: Db 
       }
       if (estado === 'analizando') {
         const entrada = await leerEntrada(db, sesion)
-        const base = { proceso_version_id: entrada.version.id, version: entrada.version.numero, estado: entrada.version.estado, flujos: Object.fromEntries(entrada.flujos.map((f) => [f.clave, { version_id: f.version_id, numero: f.numero, estado: f.estado }])) }
+        const base = {
+          proceso_version_id: entrada.version.id, version: entrada.version.numero, estado: entrada.version.estado,
+          flujos: Object.fromEntries(entrada.flujos.map((f) => [f.clave, { version_id: f.version_id, numero: f.numero, estado: f.estado }])),
+          documentos: entrada.documentos.map((d) => ({ id: d.id, codigo: d.codigo, version_id: d.version_id, numero: d.numero })),
+        }
         const perfil = fila.pedido_por
         const { data: reserva, error: eRes } = perfil
           ? await db.schema('ia').rpc('reservar_llamada_servicio', { p_perfil: perfil, p_capacidad: CAPACIDAD_VALIDACION, p_reserva_usd: RESERVA_USD })
@@ -157,8 +223,8 @@ export async function procesarValidacion(sesion: string, limite: number, db: Db 
         try {
           const r = await pedirPropuesta({ ...entrada, frases: frases ?? [], cargos: entrada.cargos.map((c) => c.nombre) })
           medida = r.medida
-          const propuesta = depurar(r.crudo, entrada.flujos, entrada.cargos)
-          const cambios = propuesta.flujos.reduce((n, f) => n + f.cambios.length, 0) + propuesta.caracterizacion.length
+          const propuesta = depurar(r.crudo, entrada.flujos, entrada.cargos, entrada.documentos, entrada.catalogoDocs)
+          const cambios = propuesta.flujos.reduce((n, f) => n + f.cambios.length, 0) + propuesta.caracterizacion.length + (propuesta.documentos ?? []).reduce((n, d) => n + d.cambios.length, 0)
           await db.schema('ia').rpc('registrar_llamada_servicio', {
             p_perfil: perfil!, p_reserva: reserva as string, p_capacidad: CAPACIDAD_VALIDACION, p_accion: 'respondio',
             p_resumen: `Propuesta de la validación grabada: ${cambios} cambio(s) y ${r.crudo.minuta?.acuerdos?.length ?? 0} acuerdo(s).`,
