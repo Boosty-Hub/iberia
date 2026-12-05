@@ -64,6 +64,25 @@ Lo completo está en `PENDIENTES.md`. Aquí, lo urgente:
 
 ---
 
+## 5 de diciembre · Sesión 78 — Comercial F0, los cimientos de datos (en pruebas)
+
+- **Pedido de Gabriel** (Telegram): arrancar el plan de Comercial (F0–F9, el artefacto con la investigación de XSale y del
+  anaquel). Respondió: `ri` = facturas y `rt` = retenciones; Olympia y Granco son marcas propias; «do» = docena; el PMVP se
+  marca; **el anaquel lo hacen los asesores en sus visitas**; hay agencias de trade (la información, después); pidió que se le
+  explique la autoventa. Y por voz: **la conexión con JD (espejo y orquestaciones) va de último**; construir todo antes y usar
+  los datos del PR de GitHub si los hay.
+- **Hecho** (rama `comercial/f0`, solo PRUEBAS; cómo funciona, en `AGENTS.md`, «Comercial»): migraciones `20261205100000` y
+  `110000` (maestros canónicos en `nucleo`, esquema `comercial` con estructura de venta con vigencia, rutas, catálogos K-21 a
+  K-24 y visita con anaquel), tres casillas, alcance por territorio en la RLS, columnas de JD no editables con sesión, cuatro
+  cifras del registro y las pantallas Clientes, Ubicación, Estructura de venta, Rutas, Catálogo y Visitas. Datos: semillas de
+  marcas y líneas, territorio de demostración en Caracas (zonas 9xx) y el cargador de la extracción de XSale.
+- **Los datos del PR #2 no están en ningún lado al alcance**: el PR trae el catálogo de orquestaciones y el visor, no filas;
+  ni en GitHub, ni en las bases, ni en los buckets (`jde-mapa` solo tiene la estructura). La extracción del 11-nov
+  (TESTDTA) vive en la máquina de Martha: pedida (`PENDIENTES.md`).
+- **Verificado**: `probar-comercial.mjs` 28/28 (asesor, comercial y lector con sesiones reales), `probar-modulos-permisos`
+  bien, tipos y lint limpios, 12 capturas en escritorio y teléfono.
+- ⚠️ La estructura de venta se escribe directo solo en pruebas; antes de producción pasa al pipeline de cambios.
+
 ## 4 de diciembre · Sesión 77 (noche) — fases 2 y 3 en producción; la propuesta toca documentos y decisiones
 
 - **Publicado** con el «si hazlo» de Gabriel: respaldo `produccion-2026-12-05T01-00-05`, migraciones `20261204120000` y
@@ -462,67 +481,17 @@ cosa: `AGENTS.md` («Mis archivos», «El asistente de IA», «Los tutoriales»,
 
 ## 26 de noviembre · Sesión 61 — el asistente de IA, las siete fases
 
-**Pedido de Gabriel** (Telegram, notas de voz): un chat de IA como el de Claude web dentro de la plataforma, para que el
-personal administrativo no use licencias sueltas. Se investigó, se le hicieron tres rondas de preguntas y **el plan quedó en
-Claude Docs** (<https://claude.ai/artifact/LBR5GVKVkj2E8TTXGyba3U>): 7 fases y 22 decisiones. Después: «Sigue con el plan,
-publicamos al final». Cómo funciona todo: `AGENTS.md`, «El asistente de IA».
+Compactada el 5/12; la versión larga: `git show 8d5ae07:BITACORA.md`. Plan en Claude Docs
+(<https://claude.ai/artifact/LBR5GVKVkj2E8TTXGyba3U>): 7 fases y 22 decisiones. Cómo funciona: `AGENTS.md`, «El asistente de IA».
 
-- **Decidió Gabriel** (lo completo, en el plan): ~20 usuarios administrativos, habilitados por la casilla del rol; Anthropic
-  por defecto con **Opus 5.5 medio** y OpenAI como alternativa (**Iberia ya aceptó OpenAI**); alcance de datos por rol con
-  excepciones; topes por persona y **US$ 600 al mes para la empresa**; archivos siempre por Anthropic; **nadie lee los chats
-  salvo Boosty para soporte**, con aviso de resguardo; en un chat compartido cada mensaje consulta con los permisos de quien lo
-  escribe y se ve todo lo anterior; sin aprobaciones para las fuentes sensibles; Resend para el correo; Microsoft 365 al
-  final. A mitad de camino: los HTML son **artefactos como los de Claude** y se rediseña sin preguntar. **Después del espejo de
-  JD**: preguntar desde cada ficha y asistentes por área.
-- **Construido y probado contra pruebas**, una fase por commit (migraciones `20261126100000` a `190000`):
-  | Fase | Qué | Prueba |
-  |---|---|---|
-  | 1 | Chat en segundo plano con Realtime, dos motores, Excel grandes, artefactos, Mis archivos, administración | `probar-chat` 19 |
-  | 2 | Datos de la plataforma con el token de la persona, alcance, documentos del SGC (13.517 páginas), red team | `probar-datos` |
-  | 3 | Proyectos, memoria, atajos «/», dictado | `probar-f3` 11 |
-  | 4 | Chats compartidos, compartir con revisión de linaje | `probar-f4` 18 |
-  | 5 | Tareas programadas (reloj pg_cron), tableros vivos, investigación profunda por tramos | `probar-f5` 35 |
-  | 6 | Motor local (Chat Completions) y matriz de capacidades | `probar-f6` 16 |
-  | 7 | Conector de Microsoft 365, delegado, con certificado y Vault | `probar-f7` 21 |
-  Medido: Excel de 3.000 filas en 38–46 s y US$ 0,07; una tarea con Haiku, US$ 0,002; una investigación con 38 fuentes en
-  3 tramos, US$ 0,31.
-- 🔴 **Lo que se encontró y se corrigió**: el trigger que valida las tareas es `security definer` y preguntaba por
-  `current_user`: **toda la validación de la política se saltaba** (la prueba lo cazó; ahora lee el rol de la petición); las
-  fechas con `Intl` en componentes de cliente rompían la hidratación; los chats de cada corrida llenaban la lista. Antes: dos
-  `next dev` en la misma carpeta no conviven; un dev viejo sirve código viejo; la búsqueda web `20260209` no va junto a la
-  ejecución de código; **la compilación local de Netlify no termina en Windows** (el middleware), así que la prueba de la
-  función de fondo es el primer turno largo en producción.
-- **Lo que no se pudo probar sin Iberia**: el motor local se probó contra el endpoint compatible de OpenAI, y Microsoft 365
-  contra un simulador de Entra y Graph que valida la firma del certificado. El certificado de la app está generado
-  (`plataforma/microsoft/`, vence el 25-nov-2028) y el paso a paso para el administrador de Microsoft de Iberia, listo para
-  mandar.
-- **Repaso de Gabriel** (su usuario de prueba con «Usuario Iberia» veía todo Administración): **el menú solo muestra lo que se
-  puede marcar en Roles** (Aprobaciones y Gobierno de IA ganaron su casilla; lo planificado, solo con la hoja de ruta); un rol
-  sin «Panel» caía en `/sin-acceso`; **la excepción por persona no abría las pantallas** (ahora va en la sesión). Recorrido con
-  sus dos cuentas, alcance TODO / LIMITADO / NADA puesto desde el admin (`recorrido-cuentas.mjs`).
-- **Pedidos de la misma tarde**, decididos por Gabriel: **ventanas de 5 horas** (el tope diario se reparte en al menos dos
-  ventanas, 2 de fábrica); **«Preguntar a la IA» abre el asistente al costado** con el contexto de la pantalla, y las seis
-  capacidades que solo respondían preguntas quedan «Resueltas por el asistente» (el Gobierno de IA sigue siendo el control).
-  Quedaron para después, en ese orden: el piloto del ejecutor en **Supabase Edge Functions** (investigado: viable con
-  `EdgeRuntime.waitUntil`, límite de 400 s en Pro) y el **módulo de archivos** tipo SharePoint (personal y compartidas, «/» en el
-  chat).
-- **En producción el 26/11** con el OK de Gabriel («despliega todo y publica todo en main»): respaldo, las 15 migraciones
-  `20261126*`, esquema `asistente` expuesto, Storage a 100 MB por archivo, variables en Netlify, 13.517 páginas indexadas, la
-  habilidad subida y **el reloj montado** (pg_cron, 200). `main` en `3a0ce15`.
-  - ⚠️ **El certificado de Microsoft no cabe en el entorno de Netlify**: AWS Lambda limita a 4 KB todas las variables juntas.
-    Va en Supabase Vault (`subir-certificado-microsoft.mjs`).
-  - 🔴 **El primer recorrido en producción encontró que el chat no respondía**: el `proxy.ts` mandaba a `/login` la llamada
-    interna a la función de fondo (`/.netlify/functions/…`), y como `fetch` sigue redirecciones, el 200 del login pasaba por
-    arrancado y el turno quedaba `en_cola`. En local no se ve (el turno corre en el mismo servidor). El matcher excluye
-    `.netlify/` y quien lanza exige el 202 (`redirect: 'manual'`). Tres turnos atascados se cerraron como fallidos.
-- **Recorrido en producción** con las cuentas de Gabriel (`recorrido-produccion.mjs`), todo bien: las seis pantallas de la
-  administración, «Preguntar a la IA», el Excel en la función de fondo (47 s, US$ 0,095), el usuario con modelo y adjuntos,
-  alcance TODO / LIMITADO / NADA, su uso en % y las URL de administración cerradas. ⚠️ **«Usuario Iberia» solo ve Mi día,
-  Tasas, Panel y el asistente**: el asistente no le da cifras de Plazas, Procesos ni Documentos aunque se encienda el alcance,
-  porque nunca ve más que la persona. La prueba le da esas tres pantallas mientras dura y las devuelve.
-- **Dónde quedamos**: en producción y verificado. Lo que sigue, en `PENDIENTES.md` («Asistente de IA»): lo de Iberia
-  (Microsoft 365, Resend, WhatsApp), dar la casilla y el alcance a los roles reales, el piloto en Edge Functions y el módulo de
-  archivos.
+- **Decidió Gabriel**: ~20 usuarios por casilla del rol; Opus 5.5 medio con OpenAI de alternativa; alcance por rol; topes por
+  persona y US$ 600 al mes; nadie lee los chats salvo Boosty para soporte; ventanas de 5 horas; «Preguntar a la IA» al costado.
+- **Construido y probado en pruebas** (migraciones `20261126100000` a `190000`): chat en segundo plano, datos con el token de la
+  persona, proyectos y memoria, chats compartidos, tareas programadas, motor local y Microsoft 365.
+- 🔴 **Encontrado**: el trigger `security definer` de las tareas preguntaba por `current_user` y se saltaba la validación; el
+  `proxy.ts` mandaba a `/login` la llamada a la función de fondo y el chat no respondía en producción; el certificado de
+  Microsoft no cabe en el entorno de Netlify (va en Vault); el menú mostraba lo que no se podía marcar en Roles.
+- **En producción el 26/11** («despliega todo y publica todo en main»), `main` `3a0ce15`, recorrido con las cuentas de Gabriel.
 
 ---
 

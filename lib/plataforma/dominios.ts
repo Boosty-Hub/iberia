@@ -153,6 +153,7 @@ export const MODULOS_MI_DIA: ModuloPlan[] = [
  * la primera pestaña que la sesión puede abrir.
  */
 export const RECURSOS_ALTERNOS: Record<string, string[]> = {
+  'COM-CLI': ['sistema:comercial-config'],
   'PRG-PLN': ['modulo:calendario'],
   'PRG-LEV': ['modulo:archivos'],
   // La Biblioteca: el programa, el calendario, el expediente o alguna sección del informe («informe:*»).
@@ -434,6 +435,15 @@ export const PESTANAS: Record<string, Pestana[]> = {
   ],
   'DAT-SEM': [{ etiqueta: 'Métricas', href: '/sistema/datos/metricas', recurso: 'sistema:inicio' }],
   'FIN-TAS': [{ etiqueta: 'Tasas', href: '/sistema/finanzas/tasas', recurso: 'sistema:tasas' }],
+  // Comercial · F0 (5-dic-2026): maestros, estructura de venta, rutas y catálogo. La configuración también los abre.
+  'COM-CLI': [
+    { etiqueta: 'Clientes', href: '/sistema/comercial/clientes', recurso: 'sistema:comercial', alternos: [{ recurso: 'sistema:comercial-config' }] },
+    { etiqueta: 'Ubicación', href: '/sistema/comercial/clientes/ubicacion', recurso: 'sistema:comercial', alternos: [{ recurso: 'sistema:comercial-config' }] },
+    { etiqueta: 'Estructura de venta', href: '/sistema/comercial/clientes/estructura', recurso: 'sistema:comercial', alternos: [{ recurso: 'sistema:comercial-config' }] },
+    { etiqueta: 'Rutas', href: '/sistema/comercial/clientes/rutas', recurso: 'sistema:comercial', alternos: [{ recurso: 'sistema:comercial-config' }] },
+    { etiqueta: 'Catálogo', href: '/sistema/comercial/clientes/catalogo', recurso: 'sistema:comercial', alternos: [{ recurso: 'sistema:comercial-config' }] },
+  ],
+  'COM-VEN': [{ etiqueta: 'Visitas', href: '/sistema/comercial/fuerza-de-venta', recurso: 'sistema:comercial' }],
   'MI-ARC': [
     { etiqueta: 'Mis carpetas', href: '/sistema/archivos', recurso: 'sistema:archivos' },
     { etiqueta: 'Compartido conmigo', href: '/sistema/archivos/compartido', recurso: 'sistema:archivos' },

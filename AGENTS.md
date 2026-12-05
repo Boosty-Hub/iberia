@@ -1675,6 +1675,47 @@ ficha» decía 48/205 en Mi día y 46/185 en Procesos › Resumen porque cada p�
 - `node --env-file=.env.local scripts/plataforma/probar-r5.mjs [--como lector]` comprueba que la misma
   cifra diga lo mismo en Mi día y en su módulo, Ctrl K sin tildes → ficha, «?», «g p» y los tiempos.
 
+## Comercial (`/sistema/comercial`, F0 desde el 5 de diciembre de 2026)
+
+El plan por fases de Comercial (F0–F9, con la investigación de XSale y del anaquel) vive en
+`plataforma/propuestas/comercial/` (fuera de git) y publicado como artefacto. F0 «Cimientos de datos» se construye en la rama
+`comercial/f0`, contra PRUEBAS. Migraciones `20261205100000_comercial_f0_modelo.sql` y `…110000_comercial_f0_vistas.sql`.
+**La conexión con JD (espejo y orquestaciones) va al final, por decisión de Gabriel (5-dic-2026)**: todo se construye antes,
+con datos de demostración o de la extracción de XSale.
+
+- **Dónde vive cada cosa**: `nucleo` es lo canónico (plan cap. 03 §8): `marca` → `linea` → `articulo` (caja de venta,
+  docena de inventario, `factor_venta`), `cliente` (AN8), `punto_venta` (ship-to, con su ubicación propia) y
+  `cliente_contacto` (varios por cliente; `acceso_portal` + `perfil_id` para el portal de F4). `comercial` es el trabajo:
+  `nodo_venta` (región → distrito → zona con `modalidad` maletín, distribuidor o entrega directa, y vigencia; un código no se
+  repite en vigencias que se solapan), `asignacion` (quién atiende cada nodo; una zona, un asesor a la vez), `ruta_cliente`
+  (punto de venta × zona × día × frecuencia, con `semana_ciclo` para quincenal y mensual), los catálogos K-21 (`portafolio`,
+  `meta_anaquel`, `peso_tienda_perfecta`), K-22 (`articulo_competencia`), K-23 (`motivo`), K-24 (`frecuencia_clase`) y la
+  visita (`visita` con id del teléfono, `anaquel`, `anaquel_linea` con precio en Bs, PMVP, hablador y vencimiento, y
+  `anaquel_foto` con huella). El esquema `comercial` está expuesto en la API (`pasar-a-produccion.mjs` lo agrega).
+- 🔴 **Un campo de JD manda JD**: con sesión solo se escriben las columnas propias (privilegio por columna): del cliente,
+  `canal`, `clase` y `nota`; del punto de venta, la ubicación, el horario y la foto de fachada; del artículo, marca, línea,
+  presentación, EAN, imagen y vida útil. Lo demás lo escribe el cargador del espejo con la clave de servicio.
+- **Tres casillas** (`lib/permisos.ts`): `sistema:comercial` (ver todo el país; editar lo propio, contactos y rutas),
+  `sistema:comercial-config` (estructura, asignaciones, catálogos; sensible) y `sistema:comercial-campo` (el asesor: ve la
+  cartera de sus zonas —o de las que cuelgan de su distrito o región— y registra visitas, anaquel y contactos a su nombre).
+  El alcance sale de `privado.mis_zonas()` sobre `asignacion` y `public.mi_empleado()`. El acceso al portal de un contacto
+  solo lo da `sistema:comercial` · editar (trigger `portal_protegido`). La visita se corrige hasta el día siguiente.
+- ⚠️ **La estructura de venta se escribe directo (auditada) solo en pruebas**: antes de producción pasa al pipeline de
+  cambios con aprobación, porque define el alcance por territorio (PENDIENTES).
+- **Pantallas** (COM-CLI): Clientes · Ubicación · Estructura de venta · Rutas · Catálogo, sobre las vistas `comercial.v_*`
+  (`security_invoker`, `lib/plataforma/tablas-comercial.ts`); COM-VEN: Visitas. Las páginas piden `requerirAlguno()` de
+  `lib/auth.ts` (comercial o configuración). `AvisoDatosComerciales` dice si se ven datos de demostración o de XSale. Cifras
+  del registro: `com_clientes_activos`, `com_puntos_ubicados` (meta F0: 95 % verificada), `com_puntos_en_ruta`,
+  `com_zonas_con_asesor`.
+- **Los datos**: `scripts/plataforma/comercial/sembrar-comercial.mjs` carga marcas, líneas y artículos conocidos de
+  `plataforma/semillas/comercial.json` (fuera de git) y, con `--demo` (solo pruebas), un territorio ficticio de Caracas (códigos
+  9xx, «(demo)», ids deterministas; `--limpiar` lo borra). `cargar-xsale.mjs --dir <carpeta>` lee la extracción de XSale
+  (un JSON por orquestación, fuera del repositorio) con las claves del catálogo del PR #2; sin `--cargar` solo revisa y lista
+  las columnas que no usa. ⚠️ Esa extracción salió del ambiente de pruebas de JD, y el día de visita todavía no está mapeado.
+- `node --env-file=.env.local scripts/plataforma/comercial/probar-comercial.mjs`: 28 comprobaciones con sesiones reales
+  (territorio, campos de JD, contactos y portal, visita idempotente, anaquel, cifras). Crea los roles y las cuentas
+  `asesor.pruebas` y `comercial.pruebas`.
+
 ## El asistente de IA (`/sistema/asistente`, desde el 26 de noviembre de 2026)
 
 Pedido de Gabriel: un chat de IA como el de Claude web dentro de la plataforma, para que el personal administrativo

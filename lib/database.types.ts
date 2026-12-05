@@ -1618,6 +1618,936 @@ export type Database = {
       [_ in never]: never
     }
   }
+  comercial: {
+    Tables: {
+      anaquel: {
+        Row: {
+          calculado_en: string | null
+          creado_en: string
+          fecha_tasa: string | null
+          id: string
+          indice_precio: number | null
+          obligatorios: number | null
+          presentes: number | null
+          share_propio: number | null
+          tasa_bcv: number | null
+          tienda_perfecta: number | null
+          version_pesos: string | null
+          visita_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          calculado_en?: string | null
+          creado_en?: string
+          fecha_tasa?: string | null
+          id?: string
+          indice_precio?: number | null
+          obligatorios?: number | null
+          presentes?: number | null
+          share_propio?: number | null
+          tasa_bcv?: number | null
+          tienda_perfecta?: number | null
+          version_pesos?: string | null
+          visita_id: string
+        }
+        Update: {
+          calculado_en?: string | null
+          creado_en?: string
+          fecha_tasa?: string | null
+          id?: string
+          indice_precio?: number | null
+          obligatorios?: number | null
+          presentes?: number | null
+          share_propio?: number | null
+          tasa_bcv?: number | null
+          tienda_perfecta?: number | null
+          version_pesos?: string | null
+          visita_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "anaquel_visita_id_fkey"
+            columns: ["visita_id"]
+            isOneToOne: true
+            referencedRelation: "v_visitas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anaquel_visita_id_fkey"
+            columns: ["visita_id"]
+            isOneToOne: true
+            referencedRelation: "visita"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      anaquel_foto: {
+        Row: {
+          anaquel_id: string
+          creado_en: string
+          dispositivo: string | null
+          en_vivo: boolean
+          huella: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          ruta: string
+          tomada_en: string
+          tramo: number
+        }
+        ComputedFields: never
+        Insert: {
+          anaquel_id: string
+          creado_en?: string
+          dispositivo?: string | null
+          en_vivo?: boolean
+          huella?: string | null
+          id: string
+          lat?: number | null
+          lng?: number | null
+          ruta: string
+          tomada_en: string
+          tramo?: number
+        }
+        Update: {
+          anaquel_id?: string
+          creado_en?: string
+          dispositivo?: string | null
+          en_vivo?: boolean
+          huella?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          ruta?: string
+          tomada_en?: string
+          tramo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "anaquel_foto_anaquel_id_fkey"
+            columns: ["anaquel_id"]
+            isOneToOne: false
+            referencedRelation: "anaquel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      anaquel_linea: {
+        Row: {
+          anaquel_id: string
+          articulo_id: string | null
+          competencia_id: string | null
+          danado: boolean
+          en_deposito: boolean | null
+          frentes: number | null
+          hablador: string | null
+          id: string
+          motivo_ausencia_id: string | null
+          nivel: string | null
+          obligatorio: boolean
+          origen_dato: string
+          pmvp_bs: number | null
+          precio_bs: number | null
+          precio_usd: number | null
+          presente: boolean
+          vence_en: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anaquel_id: string
+          articulo_id?: string | null
+          competencia_id?: string | null
+          danado?: boolean
+          en_deposito?: boolean | null
+          frentes?: number | null
+          hablador?: string | null
+          id?: string
+          motivo_ausencia_id?: string | null
+          nivel?: string | null
+          obligatorio?: boolean
+          origen_dato?: string
+          pmvp_bs?: number | null
+          precio_bs?: number | null
+          precio_usd?: number | null
+          presente: boolean
+          vence_en?: string | null
+        }
+        Update: {
+          anaquel_id?: string
+          articulo_id?: string | null
+          competencia_id?: string | null
+          danado?: boolean
+          en_deposito?: boolean | null
+          frentes?: number | null
+          hablador?: string | null
+          id?: string
+          motivo_ausencia_id?: string | null
+          nivel?: string | null
+          obligatorio?: boolean
+          origen_dato?: string
+          pmvp_bs?: number | null
+          precio_bs?: number | null
+          precio_usd?: number | null
+          presente?: boolean
+          vence_en?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "anaquel_linea_anaquel_id_fkey"
+            columns: ["anaquel_id"]
+            isOneToOne: false
+            referencedRelation: "anaquel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anaquel_linea_articulo_id_fkey"
+            columns: ["articulo_id"]
+            isOneToOne: false
+            referencedRelation: "v_articulos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anaquel_linea_competencia_id_fkey"
+            columns: ["competencia_id"]
+            isOneToOne: false
+            referencedRelation: "articulo_competencia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anaquel_linea_motivo_ausencia_id_fkey"
+            columns: ["motivo_ausencia_id"]
+            isOneToOne: false
+            referencedRelation: "motivo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      articulo_competencia: {
+        Row: {
+          activo: boolean
+          creado_en: string
+          creado_por: string | null
+          ean: string | null
+          equivalente_id: string | null
+          fabricante: string
+          foto_ruta: string | null
+          id: string
+          linea_id: string | null
+          marca: string
+          nombre: string
+          presentacion: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          creado_en?: string
+          creado_por?: string | null
+          ean?: string | null
+          equivalente_id?: string | null
+          fabricante: string
+          foto_ruta?: string | null
+          id?: string
+          linea_id?: string | null
+          marca: string
+          nombre: string
+          presentacion?: string | null
+        }
+        Update: {
+          activo?: boolean
+          creado_en?: string
+          creado_por?: string | null
+          ean?: string | null
+          equivalente_id?: string | null
+          fabricante?: string
+          foto_ruta?: string | null
+          id?: string
+          linea_id?: string | null
+          marca?: string
+          nombre?: string
+          presentacion?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "articulo_competencia_equivalente_id_fkey"
+            columns: ["equivalente_id"]
+            isOneToOne: false
+            referencedRelation: "v_articulos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articulo_competencia_linea_id_fkey"
+            columns: ["linea_id"]
+            isOneToOne: false
+            referencedRelation: "v_articulos"
+            referencedColumns: ["linea_id"]
+          },
+        ]
+      }
+      asignacion: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          empleado_id: string
+          id: string
+          nodo_id: string
+          rol: string
+          vigencia: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          empleado_id: string
+          id?: string
+          nodo_id: string
+          rol: string
+          vigencia?: unknown
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          empleado_id?: string
+          id?: string
+          nodo_id?: string
+          rol?: string
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asignacion_nodo_id_fkey"
+            columns: ["nodo_id"]
+            isOneToOne: false
+            referencedRelation: "nodo_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asignacion_nodo_id_fkey"
+            columns: ["nodo_id"]
+            isOneToOne: false
+            referencedRelation: "v_estructura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      frecuencia_clase: {
+        Row: {
+          canal: string | null
+          clase: string
+          frecuencia: string
+          id: string
+          por_confirmar: boolean
+          vigencia: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          canal?: string | null
+          clase: string
+          frecuencia: string
+          id?: string
+          por_confirmar?: boolean
+          vigencia?: unknown
+        }
+        Update: {
+          canal?: string | null
+          clase?: string
+          frecuencia?: string
+          id?: string
+          por_confirmar?: boolean
+          vigencia?: unknown
+        }
+        Relationships: []
+      }
+      meta_anaquel: {
+        Row: {
+          canal: string
+          clase: string | null
+          id: string
+          linea_id: string
+          meta_share: number
+          nivel_objetivo: string | null
+          vigencia: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          canal: string
+          clase?: string | null
+          id?: string
+          linea_id: string
+          meta_share: number
+          nivel_objetivo?: string | null
+          vigencia?: unknown
+        }
+        Update: {
+          canal?: string
+          clase?: string | null
+          id?: string
+          linea_id?: string
+          meta_share?: number
+          nivel_objetivo?: string | null
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_anaquel_linea_id_fkey"
+            columns: ["linea_id"]
+            isOneToOne: false
+            referencedRelation: "v_articulos"
+            referencedColumns: ["linea_id"]
+          },
+        ]
+      }
+      motivo: {
+        Row: {
+          activo: boolean
+          clave: string
+          etiqueta: string
+          familia: string
+          id: string
+          orden: number
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          clave: string
+          etiqueta: string
+          familia: string
+          id?: string
+          orden?: number
+        }
+        Update: {
+          activo?: boolean
+          clave?: string
+          etiqueta?: string
+          familia?: string
+          id?: string
+          orden?: number
+        }
+        Relationships: []
+      }
+      nodo_venta: {
+        Row: {
+          codigo: string
+          creado_en: string
+          creado_por: string | null
+          id: string
+          modalidad: string | null
+          nombre: string
+          padre_id: string | null
+          tipo: string
+          vigencia: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          modalidad?: string | null
+          nombre: string
+          padre_id?: string | null
+          tipo: string
+          vigencia?: unknown
+        }
+        Update: {
+          codigo?: string
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          modalidad?: string | null
+          nombre?: string
+          padre_id?: string | null
+          tipo?: string
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nodo_venta_padre_id_fkey"
+            columns: ["padre_id"]
+            isOneToOne: false
+            referencedRelation: "nodo_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nodo_venta_padre_id_fkey"
+            columns: ["padre_id"]
+            isOneToOne: false
+            referencedRelation: "v_estructura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      peso_tienda_perfecta: {
+        Row: {
+          componente: string
+          id: string
+          peso: number
+          por_confirmar: boolean
+          vigencia: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          componente: string
+          id?: string
+          peso: number
+          por_confirmar?: boolean
+          vigencia?: unknown
+        }
+        Update: {
+          componente?: string
+          id?: string
+          peso?: number
+          por_confirmar?: boolean
+          vigencia?: unknown
+        }
+        Relationships: []
+      }
+      portafolio: {
+        Row: {
+          articulo_id: string
+          canal: string
+          clase: string | null
+          id: string
+          vigencia: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          articulo_id: string
+          canal: string
+          clase?: string | null
+          id?: string
+          vigencia?: unknown
+        }
+        Update: {
+          articulo_id?: string
+          canal?: string
+          clase?: string | null
+          id?: string
+          vigencia?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portafolio_articulo_id_fkey"
+            columns: ["articulo_id"]
+            isOneToOne: false
+            referencedRelation: "v_articulos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ruta_cliente: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          dia_semana: number
+          frecuencia: string
+          id: string
+          orden: number | null
+          origen: string
+          punto_venta_id: string
+          semana_ciclo: number | null
+          vigencia: unknown
+          zona_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          dia_semana: number
+          frecuencia?: string
+          id?: string
+          orden?: number | null
+          origen?: string
+          punto_venta_id: string
+          semana_ciclo?: number | null
+          vigencia?: unknown
+          zona_id: string
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          dia_semana?: number
+          frecuencia?: string
+          id?: string
+          orden?: number | null
+          origen?: string
+          punto_venta_id?: string
+          semana_ciclo?: number | null
+          vigencia?: unknown
+          zona_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ruta_cliente_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "v_puntos_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "v_visitas"
+            referencedColumns: ["punto_venta_id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "nodo_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "v_estructura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      visita: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          dispositivo: string | null
+          distancia_m: number | null
+          empleado_id: string
+          en_frecuencia: boolean | null
+          entrada_en: string | null
+          fecha: string
+          id: string
+          lat: number | null
+          lng: number | null
+          motivo_id: string | null
+          nota: string | null
+          origen: string
+          punto_venta_id: string
+          resultado: string
+          salida_en: string | null
+          zona_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          dispositivo?: string | null
+          distancia_m?: number | null
+          empleado_id: string
+          en_frecuencia?: boolean | null
+          entrada_en?: string | null
+          fecha: string
+          id: string
+          lat?: number | null
+          lng?: number | null
+          motivo_id?: string | null
+          nota?: string | null
+          origen?: string
+          punto_venta_id: string
+          resultado?: string
+          salida_en?: string | null
+          zona_id?: string | null
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          dispositivo?: string | null
+          distancia_m?: number | null
+          empleado_id?: string
+          en_frecuencia?: boolean | null
+          entrada_en?: string | null
+          fecha?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          motivo_id?: string | null
+          nota?: string | null
+          origen?: string
+          punto_venta_id?: string
+          resultado?: string
+          salida_en?: string | null
+          zona_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_motivo_id_fkey"
+            columns: ["motivo_id"]
+            isOneToOne: false
+            referencedRelation: "motivo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "v_puntos_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "v_visitas"
+            referencedColumns: ["punto_venta_id"]
+          },
+          {
+            foreignKeyName: "visita_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "nodo_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "v_estructura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      v_articulos: {
+        Row: {
+          activo: boolean | null
+          busqueda: string | null
+          ean: string | null
+          factor_venta: number | null
+          id: string | null
+          itm: number | null
+          linea: string | null
+          linea_id: string | null
+          litm: string | null
+          marca: string | null
+          marca_id: string | null
+          nombre: string | null
+          origen: string | null
+          presentacion: string | null
+          propia: boolean | null
+          unidad_inventario: string | null
+          unidad_venta: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_clientes: {
+        Row: {
+          activo: boolean | null
+          an8: number | null
+          busqueda: string | null
+          canal: string | null
+          canal_nombre: string | null
+          ciudad: string | null
+          clase: string | null
+          condicion_pago: string | null
+          contactos: number | null
+          contactos_portal: number | null
+          estado_geo: string | null
+          id: string | null
+          lista_precio: string | null
+          nombre: string | null
+          origen: string | null
+          plazo_dias: number | null
+          puntos: number | null
+          puntos_ubicados: number | null
+          rif: string | null
+          ubicacion: string | null
+          zonas: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_estructura: {
+        Row: {
+          busqueda: string | null
+          codigo: string | null
+          desde: string | null
+          distrito: string | null
+          hasta: string | null
+          id: string | null
+          modalidad: string | null
+          nombre: string | null
+          padre_codigo: string | null
+          padre_id: string | null
+          padre_nombre: string | null
+          puntos: number | null
+          region: string | null
+          responsable: string | null
+          responsable_rol: string | null
+          tipo: string | null
+          vigente: boolean | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "nodo_venta_padre_id_fkey"
+            columns: ["padre_id"]
+            isOneToOne: false
+            referencedRelation: "nodo_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nodo_venta_padre_id_fkey"
+            columns: ["padre_id"]
+            isOneToOne: false
+            referencedRelation: "v_estructura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_puntos_venta: {
+        Row: {
+          activo: boolean | null
+          an8: number | null
+          an8_envio: number | null
+          busqueda: string | null
+          canal: string | null
+          ciudad: string | null
+          clase: string | null
+          cliente: string | null
+          cliente_id: string | null
+          dia_semana: number | null
+          direccion: string | null
+          estado_geo: string | null
+          frecuencia: string | null
+          geo_confianza: number | null
+          geo_estado: string | null
+          geo_fuente: string | null
+          geo_verificada_en: string | null
+          id: string | null
+          lat: number | null
+          lng: number | null
+          nombre: string | null
+          origen: string | null
+          zona: string | null
+          zona_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "punto_venta_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "v_clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "punto_venta_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "v_rutas"
+            referencedColumns: ["cliente_id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "nodo_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "v_estructura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_rutas: {
+        Row: {
+          an8: number | null
+          busqueda: string | null
+          canal: string | null
+          clase: string | null
+          cliente: string | null
+          cliente_id: string | null
+          desde: string | null
+          dia_semana: number | null
+          frecuencia: string | null
+          geo_estado: string | null
+          id: string | null
+          modalidad: string | null
+          orden: number | null
+          punto_venta: string | null
+          punto_venta_id: string | null
+          semana_ciclo: number | null
+          zona: string | null
+          zona_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "ruta_cliente_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "v_puntos_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "v_visitas"
+            referencedColumns: ["punto_venta_id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "nodo_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ruta_cliente_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "v_estructura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_visitas: {
+        Row: {
+          asesor: string | null
+          busqueda: string | null
+          canal: string | null
+          clase: string | null
+          cliente: string | null
+          distancia_m: number | null
+          en_frecuencia: boolean | null
+          entrada_en: string | null
+          fecha: string | null
+          id: string | null
+          indice_precio: number | null
+          minutos: number | null
+          motivo: string | null
+          obligatorios: number | null
+          origen: string | null
+          presentes: number | null
+          punto_venta: string | null
+          punto_venta_id: string | null
+          resultado: string | null
+          salida_en: string | null
+          share_propio: number | null
+          tienda_perfecta: number | null
+          zona: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   control: {
     Tables: {
       auditoria: {
@@ -3114,6 +4044,372 @@ export type Database = {
           vence?: string | null
         }
         Relationships: []
+      }
+      articulo: {
+        Row: {
+          activo: boolean
+          creado_en: string
+          ean: string | null
+          factor_venta: number | null
+          id: string
+          imagen_ruta: string | null
+          itm: number | null
+          jde_actualizado_en: string | null
+          linea_id: string | null
+          litm: string | null
+          marca_id: string | null
+          nombre: string
+          origen: string
+          presentacion: string | null
+          unidad_inventario: string
+          unidad_venta: string
+          vida_util_dias: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          creado_en?: string
+          ean?: string | null
+          factor_venta?: number | null
+          id?: string
+          imagen_ruta?: string | null
+          itm?: number | null
+          jde_actualizado_en?: string | null
+          linea_id?: string | null
+          litm?: string | null
+          marca_id?: string | null
+          nombre: string
+          origen?: string
+          presentacion?: string | null
+          unidad_inventario?: string
+          unidad_venta?: string
+          vida_util_dias?: number | null
+        }
+        Update: {
+          activo?: boolean
+          creado_en?: string
+          ean?: string | null
+          factor_venta?: number | null
+          id?: string
+          imagen_ruta?: string | null
+          itm?: number | null
+          jde_actualizado_en?: string | null
+          linea_id?: string | null
+          litm?: string | null
+          marca_id?: string | null
+          nombre?: string
+          origen?: string
+          presentacion?: string | null
+          unidad_inventario?: string
+          unidad_venta?: string
+          vida_util_dias?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "articulo_linea_id_fkey"
+            columns: ["linea_id"]
+            isOneToOne: false
+            referencedRelation: "linea"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articulo_marca_id_fkey"
+            columns: ["marca_id"]
+            isOneToOne: false
+            referencedRelation: "marca"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cliente: {
+        Row: {
+          activo: boolean
+          an8: number | null
+          canal: string | null
+          canal_cat: string | null
+          ciudad: string | null
+          clase: string | null
+          condicion_pago: string | null
+          creado_en: string
+          direccion: string | null
+          estado_geo: string | null
+          id: string
+          jde_actualizado_en: string | null
+          lista_precio: string | null
+          nombre: string
+          nota: string | null
+          origen: string
+          padre_id: string | null
+          plazo_dias: number | null
+          rif: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          an8?: number | null
+          canal?: string | null
+          canal_cat?: never
+          ciudad?: string | null
+          clase?: string | null
+          condicion_pago?: string | null
+          creado_en?: string
+          direccion?: string | null
+          estado_geo?: string | null
+          id?: string
+          jde_actualizado_en?: string | null
+          lista_precio?: string | null
+          nombre: string
+          nota?: string | null
+          origen?: string
+          padre_id?: string | null
+          plazo_dias?: number | null
+          rif?: string | null
+        }
+        Update: {
+          activo?: boolean
+          an8?: number | null
+          canal?: string | null
+          canal_cat?: never
+          ciudad?: string | null
+          clase?: string | null
+          condicion_pago?: string | null
+          creado_en?: string
+          direccion?: string | null
+          estado_geo?: string | null
+          id?: string
+          jde_actualizado_en?: string | null
+          lista_precio?: string | null
+          nombre?: string
+          nota?: string | null
+          origen?: string
+          padre_id?: string | null
+          plazo_dias?: number | null
+          rif?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_padre_id_fkey"
+            columns: ["padre_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cliente_contacto: {
+        Row: {
+          acceso_portal: boolean
+          activo: boolean
+          cargo: string | null
+          cliente_id: string
+          correo: string | null
+          creado_en: string
+          creado_por: string | null
+          id: string
+          nombre: string
+          perfil_id: string | null
+          principal: boolean
+          punto_venta_id: string | null
+          telefono: string | null
+          whatsapp: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          acceso_portal?: boolean
+          activo?: boolean
+          cargo?: string | null
+          cliente_id: string
+          correo?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          nombre: string
+          perfil_id?: string | null
+          principal?: boolean
+          punto_venta_id?: string | null
+          telefono?: string | null
+          whatsapp?: boolean
+        }
+        Update: {
+          acceso_portal?: boolean
+          activo?: boolean
+          cargo?: string | null
+          cliente_id?: string
+          correo?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          nombre?: string
+          perfil_id?: string | null
+          principal?: boolean
+          punto_venta_id?: string | null
+          telefono?: string | null
+          whatsapp?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_contacto_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_contacto_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "punto_venta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      linea: {
+        Row: {
+          activo: boolean
+          clave: string
+          creado_en: string
+          id: string
+          marca_id: string
+          nombre: string
+          orden: number
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          clave: string
+          creado_en?: string
+          id?: string
+          marca_id: string
+          nombre: string
+          orden?: number
+        }
+        Update: {
+          activo?: boolean
+          clave?: string
+          creado_en?: string
+          id?: string
+          marca_id?: string
+          nombre?: string
+          orden?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "linea_marca_id_fkey"
+            columns: ["marca_id"]
+            isOneToOne: false
+            referencedRelation: "marca"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marca: {
+        Row: {
+          activo: boolean
+          clave: string
+          creado_en: string
+          id: string
+          nombre: string
+          orden: number
+          propia: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          clave: string
+          creado_en?: string
+          id?: string
+          nombre: string
+          orden?: number
+          propia?: boolean
+        }
+        Update: {
+          activo?: boolean
+          clave?: string
+          creado_en?: string
+          id?: string
+          nombre?: string
+          orden?: number
+          propia?: boolean
+        }
+        Relationships: []
+      }
+      punto_venta: {
+        Row: {
+          activo: boolean
+          an8_envio: number | null
+          ciudad: string | null
+          cliente_id: string
+          creado_en: string
+          direccion: string | null
+          estado_geo: string | null
+          foto_fachada_ruta: string | null
+          geo_confianza: number | null
+          geo_estado: string
+          geo_fuente: string | null
+          geo_verificada_en: string | null
+          geo_verificada_por: string | null
+          horario: string | null
+          id: string
+          jde_actualizado_en: string | null
+          lat: number | null
+          lng: number | null
+          nombre: string
+          origen: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          an8_envio?: number | null
+          ciudad?: string | null
+          cliente_id: string
+          creado_en?: string
+          direccion?: string | null
+          estado_geo?: string | null
+          foto_fachada_ruta?: string | null
+          geo_confianza?: number | null
+          geo_estado?: string
+          geo_fuente?: string | null
+          geo_verificada_en?: string | null
+          geo_verificada_por?: string | null
+          horario?: string | null
+          id?: string
+          jde_actualizado_en?: string | null
+          lat?: number | null
+          lng?: number | null
+          nombre: string
+          origen?: string
+        }
+        Update: {
+          activo?: boolean
+          an8_envio?: number | null
+          ciudad?: string | null
+          cliente_id?: string
+          creado_en?: string
+          direccion?: string | null
+          estado_geo?: string | null
+          foto_fachada_ruta?: string | null
+          geo_confianza?: number | null
+          geo_estado?: string
+          geo_fuente?: string | null
+          geo_verificada_en?: string | null
+          geo_verificada_por?: string | null
+          horario?: string | null
+          id?: string
+          jde_actualizado_en?: string | null
+          lat?: number | null
+          lng?: number | null
+          nombre?: string
+          origen?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "punto_venta_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -9580,6 +10876,42 @@ export type Database = {
       }
     }
     Functions: {
+      m_com_clientes_activos: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
+      m_com_puntos_en_ruta: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
+      m_com_puntos_ubicados: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
+      m_com_zonas_con_asesor: {
+        Args: { p_al?: string; p_escenario?: string }
+        Returns: {
+          calculado_en: string
+          detalle: Json
+          total: number
+          valor: number
+        }[]
+      }
       alertas_organizacion: { Args: { p_al?: string }; Returns: Json }
       buscar: {
         Args: {

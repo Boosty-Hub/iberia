@@ -212,6 +212,13 @@ export async function requerirPermiso(recurso: string, accion: Accion = 'ver'): 
   return sesion
 }
 
+/** Exige al menos una de varias casillas (ver o la acción dada); sin ninguna, se comporta como `requerirPermiso` de la primera. */
+export async function requerirAlguno(recursos: string[], accion: Accion = 'ver'): Promise<Sesion> {
+  const sesion = await requerirSesion()
+  if (recursos.some((r) => puede(sesion, r, accion))) return sesion
+  return requerirPermiso(recursos[0], accion)
+}
+
 /**
  * Diseñar escenarios de estructura (30-nov-2026, Organización y personas · fase 5): la casilla «Escenarios» o editar la
  * estructura. La misma regla que `org.puede_disenar()` en la base. Descartar sigue pidiendo «Escenarios · eliminar», y

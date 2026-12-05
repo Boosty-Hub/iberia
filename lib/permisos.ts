@@ -176,6 +176,31 @@ export const MODULOS: Recurso[] = [
     acciones: ['ver'],
     subtitulo: 'Las tablas de JD, su esquema y sus dependencias, leídas del AS400 en solo lectura',
   },
+  // ── Comercial (F0, 5-dic-2026): maestros, estructura de venta, rutas y la visita con su anaquel.
+  {
+    clave: 'sistema:comercial',
+    nombre: 'Comercial',
+    grupo: 'sistema',
+    acciones: ['ver', 'editar'],
+    detalle: { ver: 'Clientes, puntos de venta, rutas y visitas de todo el país', editar: 'Canal, clase, contactos, ubicación y rutas' },
+    subtitulo: 'COM-CLI y COM-VEN, sin límite de territorio',
+  },
+  {
+    clave: 'sistema:comercial-config',
+    nombre: 'Configuración comercial',
+    grupo: 'sistema',
+    acciones: ['ver', 'editar'],
+    detalle: { editar: 'Estructura de venta, asignaciones, catálogo de productos, portafolio, metas del anaquel, competencia y motivos' },
+    subtitulo: 'Sensible: la estructura de venta define el alcance por territorio',
+  },
+  {
+    clave: 'sistema:comercial-campo',
+    nombre: 'Fuerza de venta en la calle',
+    grupo: 'sistema',
+    acciones: ['ver', 'crear'],
+    detalle: { ver: 'La cartera de sus zonas (o de su distrito o región)', crear: 'Registrar visitas, anaquel y contactos' },
+    subtitulo: 'El asesor y su gerente de territorio',
+  },
   {
     clave: 'sistema:tasas',
     nombre: 'Tasas de cambio',

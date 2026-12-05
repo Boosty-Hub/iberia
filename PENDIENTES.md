@@ -54,6 +54,26 @@ diario, tablas sin descripción) está en el propio módulo, no aquí: el reposi
 
 ---
 
+## 🟠 Comercial · F0 «Cimientos de datos» (desde el 5 de diciembre de 2026)
+
+✅ **Modelo, permisos, pantallas y datos de demostración en PRUEBAS** (rama `comercial/f0`, sin pasar a `main` ni a producción):
+cómo funciona, en `AGENTS.md` («Comercial»). `probar-comercial.mjs`: 28/28. **El espejo de JD y las orquestaciones van al final**
+(Gabriel, 5-dic): se construye todo antes con demostración o con la extracción de XSale.
+
+| Qué | De quién | Estado |
+|---|---|---|
+| 🔴 **La carpeta de la extracción de XSale del 11-nov** (`json/` y los `.txt`, la `JDE_DATOS_DIR` del PR #2): no está en GitHub, ni en las bases, ni en los buckets | Martha vía Gabriel | 🔴 Pedir. Con ella: `cargar-xsale.mjs --dir <carpeta>` en modo revisar y cerrar el mapeo (día de visita, dirección, coordenadas) |
+| Explicarle a Gabriel la autoventa (zonas 230–239) y decidir si es una cuarta modalidad | Equipo Boosty → Gabriel | Pendiente |
+| Las agencias de trade (quiénes son y qué registran) | Gabriel | Las pasa más adelante |
+| De qué marca cuelga cada línea de XSale (en las semillas, las 12 líneas cuelgan de Iberia) | Iberia (Comercial / Trade) | Por confirmar |
+| Contenido real de K-21 (portafolio por canal y clase, metas de anaquel) y K-22 (competencia) | Iberia (Trade) | Pendiente: hoy son de demostración |
+| Geocodificar los puntos de venta para llegar al 95 % verificado (Mapbox, de pago) | Equipo Boosty, con OK del costo | Pendiente |
+| Pasar la estructura de venta y las asignaciones al pipeline de cambios con aprobación (hoy se escriben directo, solo en pruebas) | Equipo Boosty | 🔴 Antes de producción |
+| Producción: las dos migraciones y exponer el esquema `comercial` (`pasar-a-produccion.mjs` ya lo incluye) | Equipo Boosty, con OK de Gabriel | Pendiente |
+| Las descripciones de `control.modulo` en PRUEBAS tienen tildes dañadas (mojibake, previo a F0) | Equipo Boosty | Pendiente |
+
+---
+
 ## 🟠 Procesos y documentos vivos (rediseño, desde el 28 de noviembre de 2026)
 
 ✅ **Los 20 macroprocesos en producción desde el 29-nov**, con tipologías, imágenes, hojas de seguridad y formatos por
